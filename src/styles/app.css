@@ -197,6 +197,35 @@
   .hd-say-t{margin:0; font-family:var(--display); font-size:19px; font-weight:800; font-style:italic; line-height:1.25; letter-spacing:-.01em; color:var(--head); text-wrap:balance}
   .hd-say-t em{font-style:italic; color:var(--hot1)}
   @keyframes sayIn{from{opacity:0; transform:translateX(-8px)} to{opacity:1; transform:none}}
+  /* le chrono, sous la phrase : une capsule de verre. Le rond lance ou met en pause (anneau des secondes
+     quand il tourne), le reste ouvre la fenêtre Chrono (tours, remise à zéro, minuteur). */
+  .hd-chr{position:relative; align-self:flex-start; display:flex; align-items:center; height:46px; margin:10px 0 0 2px; padding:0 0 0 5px; border-radius:999px; background:rgba(255,255,255,.8); box-shadow:0 6px 18px rgba(70,46,150,.10), inset 0 0 0 1px rgba(123,77,230,.10); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); pointer-events:auto; transition:box-shadow .3s ease, background .3s ease}
+  .hd-chr button{display:flex; align-items:center; margin:0; border:0; padding:0; background:none; color:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent}
+  .hd-chr .hd-chr-go{position:relative; flex:none; justify-content:center; width:36px; height:36px; border-radius:50%; background:var(--grad); color:#fff; box-shadow:0 4px 12px rgba(123,77,230,.32); transition:transform .14s var(--ease)}
+  .hd-chr .hd-chr-go::before{content:''; position:absolute; inset:-5px; border-radius:50%}  /* zone de toucher de 46 px */
+  .hd-chr .hd-chr-go:active{transform:scale(.9)}
+  .hd-chr .hc-pause,.hd-chr[data-st="run"] .hc-play{display:none}
+  .hd-chr[data-st="run"] .hc-pause{display:block}
+  .hd-chr .hc-play{margin-left:2px}
+  .hd-chr .hd-chr-v{height:46px; padding:0 17px 0 11px; border-radius:0 999px 999px 0}
+  .hd-chr .hd-chr-v:active{opacity:.7}
+  .hc-t{font-family:var(--display); font-size:14.5px; font-weight:700; letter-spacing:-.01em; color:var(--head); font-variant-numeric:tabular-nums; white-space:nowrap}
+  /* en marche : rond blanc, anneau violet des secondes, temps en violet ; en pause : temps en gris */
+  .hd-chr[data-st="run"]{background:rgba(255,255,255,.92); box-shadow:0 8px 24px rgba(123,77,230,.24), inset 0 0 0 1px rgba(123,77,230,.24)}
+  .hd-chr[data-st="run"] .hd-chr-go{background:#fff; color:var(--hot1); box-shadow:none}
+  .hd-chr[data-st="run"] .hd-chr-go::after{content:''; position:absolute; inset:0; border-radius:50%; pointer-events:none;
+    background:conic-gradient(var(--hot1) var(--a,0deg), rgba(123,77,230,.16) 0);
+    -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px))}
+  .hd-chr:not([data-st="idle"]) .hd-chr-v{padding-left:12px}
+  .hd-chr:not([data-st="idle"]) .hc-t{font-size:17px; font-weight:800}
+  .hd-chr[data-st="run"] .hc-t{color:var(--hot1)}
+  .hd-chr[data-st="pause"] .hc-t{color:var(--muted)}
+  .hd.enter .hd-chr{animation:upIn .5s var(--ease) .1s both}
+  .hd-chr button:focus-visible{outline:none}
+  .hd-chr .hd-chr-go:focus-visible{box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--hot1)}
+  .hd-chr:has(.hd-chr-v:focus-visible){box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--hot1)}
+  /* petits écrans : la capsule se fait plus compacte, pour ne pas mordre sur le personnage */
+  @media (max-width:360px){ .hd-chr{height:42px; padding-left:4px} .hd-chr .hd-chr-go{width:32px; height:32px} .hd-chr .hd-chr-v{height:42px; padding:0 14px 0 9px} .hc-t{font-size:13.5px} .hd-chr:not([data-st="idle"]) .hc-t{font-size:15.5px} }
   .hd-hint{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); margin:0; padding:7px 12px; border-radius:999px; background:rgba(255,255,255,.7); font-size:12px; font-weight:650; color:var(--hot1); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px)}
 
   /* en bas : le panneau blanc, posé sur la scène, au-dessus de la barre de navigation */

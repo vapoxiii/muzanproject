@@ -56,6 +56,11 @@ setTimeout(function(){document.documentElement.classList.remove("boot");var s=do
           <p class="hd-next"><span id="hzNext"></span><span class="hd-rk-nx" id="hzRankNx"></span></p>
         </header>
         <div class="hd-say" id="hdSay"><p class="hd-say-w vh-only" id="hdSayW">Ren</p><p class="hd-say-t" id="hdSayT" aria-live="polite"></p></div>
+        <!-- Le chrono, sous la phrase : le rond lance ou met en pause, le reste ouvre la fenêtre Chrono (src/legacy/18-chrono.js) -->
+        <div class="hd-chr" id="hdChr" data-st="idle" role="group" aria-label="Chrono">
+          <button type="button" class="hd-chr-go" id="hdChrGo" aria-label="Lancer le chrono"><svg class="hc-play" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4c.6-.4.6-1.3 0-1.7l-10-6.4c-.7-.5-1.6 0-1.6.8z" fill="currentColor"/></svg><svg class="hc-pause" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/></svg></button>
+          <button type="button" class="hd-chr-v" id="hdChrV" aria-label="Chrono et minuteur"><b class="hc-t" id="hdChrT">Chrono</b></button>
+        </div>
         <p class="hd-hint" id="hdHint">Touche Ren pour choisir où aller</p>
       </div>
       <div class="hd-low">

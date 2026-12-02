@@ -12,7 +12,8 @@ const CHR=(function(){
     close:null, tab:'sw', t:null,
   };
 })();
-function chrSave(){ try{ localStorage.setItem(CHR_KEY,JSON.stringify({sw:CHR.sw,ses:CHR.ses,pre:CHR.pre})); }catch(e){} }
+const HC={el:document.getElementById('hdChr'),t:null,txt:''};   // la capsule de l'accueil (plus bas)
+function chrSave(){ try{ localStorage.setItem(CHR_KEY,JSON.stringify({sw:CHR.sw,ses:CHR.ses,pre:CHR.pre})); }catch(e){} hcPaint(); }
 function chrDay(){ const n=new Date(); return n.getFullYear()+'-'+(n.getMonth()+1)+'-'+n.getDate(); }
 function chrEl(c){ return c.acc+(c.run?Math.max(0,Date.now()-c.t0):0); }
 // 75 300 ms → « 1:15,3 » ; au-delà d'une heure « 1:02:05 »
@@ -78,6 +79,39 @@ function chrPaint(){
 }
 document.getElementById('chronoOpen').onclick=()=>chrOpen();
 
+// ---- sur l'accueil : la capsule sous la phrase de Ren ----
+// Le rond lance ou met en pause le chronomètre sans rien ouvrir ; le reste ouvre la fenêtre (tours,
+// remise à zéro, minuteur). Elle ne se rafraîchit que si le chrono tourne et que l'accueil est à l'écran.
+function hcSpoken(ms){ const s=Math.floor(ms/1000), h=Math.floor(s/3600), m=Math.floor(s/60)%60; return (h?h+' h ':'')+(h||m?m+' min ':'')+(s%60)+' s'; }
+function hcPaint(){
+  const el=HC.el; if(!el)return;
+  const sw=CHR.sw, ms=chrEl(sw), st=sw.run?'run':ms>0?'pause':'idle';
+  if(el.dataset.st!==st)el.dataset.st=st;
+  el.style.setProperty('--a',((ms%60000)/60000*360).toFixed(1)+'deg');   // l'anneau : un tour par minute
+  const t=st==='idle'?'Chrono':chrFmt(ms,false);
+  if(HC.txt!==st+t){
+    HC.txt=st+t;
+    document.getElementById('hdChrT').textContent=t;
+    document.getElementById('hdChrGo').setAttribute('aria-label',st==='run'?'Mettre le chrono en pause':st==='pause'?'Reprendre le chrono':'Lancer le chrono');
+    document.getElementById('hdChrV').setAttribute('aria-label',st==='idle'?'Chrono et minuteur':'Chrono, '+hcSpoken(ms)+(st==='pause'?', en pause':'')+' : ouvrir');
+  }
+  const on=sw.run&&!document.hidden&&document.documentElement.classList.contains('at-home');
+  if(on&&!HC.t)HC.t=setInterval(hcPaint,250);
+  if(!on&&HC.t){ clearInterval(HC.t); HC.t=null; }
+}
+if(HC.el){
+  document.getElementById('hdChrGo').addEventListener('click',()=>{
+    const sw=CHR.sw;
+    if(sw.run){ sw.acc=chrEl(sw); sw.run=false; } else { sw.t0=Date.now(); sw.run=true; }
+    chrSave(); chrPaint();
+    try{ if(navigator.vibrate)navigator.vibrate(8); }catch(e){}
+  });
+  document.getElementById('hdChrV').addEventListener('click',()=>chrOpen(chrEl(CHR.sw)>0||CHR.sw.run?'sw':null));
+  // l'accueil apparaît ou disparaît (classe at-home) : la capsule repart ou s'arrête
+  new MutationObserver(hcPaint).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+  hcPaint();
+}
+
 // ---- durée de la séance : démarre au toucher ou à la première série validée, s'arrête quand tout est fait ----
 function sesCur(){ const c=CHR.ses; return c&&c.sid===openCard&&c.day===chrDay()?c:null; }
 function sesDone(sid){ const f=state&&state.training&&state.training[sid], s=tdById(sid); return !!(s&&f&&s.ex.length&&s.ex.every((x,k)=>f[k])); }
@@ -111,4 +145,4 @@ lgOk=function(f,row){
 const _renderChr=render;
 render=function(){ const r=_renderChr.apply(this,arguments); sesPaint(); return r; };
 setInterval(()=>{ const ps=document.querySelector('#v-training > .ps'); if(ps&&!ps.hidden)sesPaint(); },1000);
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ sesPaint(); chrPaint(); } });
+document.addEventListener('visibilitychange',()=>{ hcPaint(); if(!document.hidden){ sesPaint(); chrPaint(); } });

@@ -120,7 +120,10 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   au repos, prêt, concentré, en forme, dans la zone ; ou ton avatar si tu l’as choisi dans *Profil →
   Accueil*), avec le rang et sa marche suivante (« Rang A dans … XP »), le niveau, la barre d’XP en
   segments, sa phrase du jour dans une bulle, et deux infos du jour : la séance (ou le sport, ou le
-  repos) et les calories qui restent avec les protéines. Le toucher ouvre une roue de six parts autour
+  repos) et les calories qui restent avec les protéines. Sous sa phrase, le chrono : le rond le lance
+  ou le met en pause sans rien ouvrir (pendant qu’il tourne, le temps s’affiche et un anneau fait le
+  tour de la minute), le reste ouvre la fenêtre *Chrono* (tours, remise à zéro, minuteur), la même que
+  dans *Training*. Le toucher ouvre une roue de six parts autour
   de lui : *Progression* en haut, *Training* et *Sports* à droite, *Corps* en bas, *Social* et
   *Nutrition* à gauche (le *Profil* est dans la barre du bas). On peut aussi appuyer sur lui, glisser jusqu’à une part et lâcher ; au clavier,
   Entrée l’ouvre, les flèches passent d’une part à l’autre, Échap la referme. Chaque partie a une

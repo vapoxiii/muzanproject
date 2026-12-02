@@ -58,6 +58,45 @@ test('chrono libre et minuteur depuis l’entrée de Training', async ({ browser
   await context.close();
 });
 
+test('chrono depuis l’accueil : lancer, pause, la fenêtre au même temps, remise à zéro', async ({ browser }) => {
+  const { context, page, errors } = await open(browser);
+  const cap = page.locator('#hdChr');
+  await expect(cap).toBeInViewport();
+  await expect(cap).toHaveAttribute('data-st', 'idle');
+  await expect(page.locator('#hdChrT')).toHaveText('Chrono');
+  await page.locator('#hdChrGo').click();                       // un toucher : il tourne, sans rien ouvrir
+  await expect(cap).toHaveAttribute('data-st', 'run');
+  await expect(page.locator('.sheet.chr')).toHaveCount(0);
+  await page.clock.runFor(65_000);
+  await expect(page.locator('#hdChrT')).toHaveText('1:05');
+  await expect(page.locator('#hdChrGo')).toHaveAttribute('aria-label', 'Mettre le chrono en pause');
+  await page.screenshot({ path: 'test-results/chrono-accueil.png' });
+  await page.locator('#hdChrGo').click();                       // pause
+  await expect(cap).toHaveAttribute('data-st', 'pause');
+  await page.clock.runFor(30_000);
+  await expect(page.locator('#hdChrT')).toHaveText('1:05');
+  await page.locator('#hdChrV').click();                        // le reste : la fenêtre, sur le chronomètre
+  const sheet = page.locator('.sheet.chr');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('[data-tab="sw"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(sheet.locator('#chrSw')).toHaveText(/^1:05/);
+  await sheet.locator('[data-c="go"]').click();                 // reprise dans la fenêtre : la capsule suit
+  await expect(cap).toHaveAttribute('data-st', 'run');
+  await sheet.locator('[data-c="go"]').click();
+  await sheet.locator('[data-c="lap"]').click();                // remise à zéro
+  await sheet.locator('[data-c="x"]').click();
+  await expect(cap).toHaveAttribute('data-st', 'idle');
+  await expect(page.locator('#hdChrT')).toHaveText('Chrono');
+  // la roue ouverte passe par-dessus : toucher à l'endroit de la capsule ne lance rien
+  const box = await page.locator('#hdChrGo').boundingBox();
+  await page.locator('#menuBtn').click();
+  await expect(page.locator('#hd')).toHaveClass(/wh-on/);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(cap).toHaveAttribute('data-st', 'idle');
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
 test('durée de la séance : au toucher, en pause, reprise', async ({ browser }) => {
   const { context, page, errors } = await open(browser);
   await openSession(page, 'hautB');
