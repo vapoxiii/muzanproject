@@ -346,11 +346,12 @@ setTimeout(function(){document.documentElement.classList.remove("boot");var s=do
       <div class="pf-row"><span class="pf-k">Protéines</span><span class="pf-v" id="pfProt">190 g par jour</span></div>
       <div class="pf-row pf-prog"><span class="pf-k">Programme</span><span class="pf-v" id="pfProgS">4 séances par semaine</span><button type="button" class="pf-b" id="pfProgB" aria-label="Modifier le programme">Modifier</button></div>
     </div>
-    <h2 class="grp-t">Avatar et coach</h2>
+    <h2 class="grp-t">Profil et coach</h2>
     <div class="grp">
-      <div class="pf-row"><span class="pf-k">Mon profil et mon avatar</span><button type="button" class="pf-b" id="pfAvB">Créer</button></div>
+      <div class="pf-row"><span class="pf-k">Mon profil</span><button type="button" class="pf-b" id="pfAvB">Créer</button></div>
       <div class="pf-row"><span class="pf-k">Coach</span><span class="pf-s" id="pfCoachS">Aucun</span><button type="button" class="pf-b" id="pfCoachB" aria-label="Choisir le coach">Choisir</button></div>
-      <div class="pf-row"><span class="pf-k">Accueil</span><div class="seg2" id="pfHero" aria-label="Personnage de l’accueil"><button type="button" data-hero="illus">Illustré</button><button type="button" data-hero="avatar">Mon avatar</button></div></div>
+      <!-- choix du personnage de l'accueil : caché tant que la création de personnage est mise de côté (AVATAR_ON) -->
+      <div class="pf-row" id="pfHeroRow" hidden><span class="pf-k">Accueil</span><div class="seg2" id="pfHero" aria-label="Personnage de l’accueil"><button type="button" data-hero="illus">Illustré</button><button type="button" data-hero="avatar">Mon avatar</button></div></div>
     </div>
     <h2 class="grp-t">Assistant IA</h2>
     <div class="grp">

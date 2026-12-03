@@ -109,7 +109,7 @@ if (AVCFG && AVCFG.base === 'male') { AVCFG = AV.normalizeConfig(AVCFG, AV_CAT, 
 let heroTok = 0;
 renderHeroAvatar = async function () {
   const hd = document.getElementById('hd'); if (!hd) return;
-  const on = sget('ui:hero') === 'avatar' && !!AVCFG; hd.classList.toggle('av-on', on);
+  const on = AVATAR_ON && sget('ui:hero') === 'avatar' && !!AVCFG; hd.classList.toggle('av-on', on);
   if (!on) { heroAvHash = ''; return; }
   let cv = document.getElementById('hdAv');
   if (!cv) { cv = document.createElement('canvas'); cv.id = 'hdAv'; cv.className = 'hd-av'; cv.setAttribute('aria-hidden', 'true'); document.querySelector('.hd-fig').appendChild(cv); }

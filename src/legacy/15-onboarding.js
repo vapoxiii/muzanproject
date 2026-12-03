@@ -22,6 +22,9 @@ const OQ = [
   { id: 'programme', step: 5, pose: 'forme', type: 'programme', q: 'Côté programme…', sub: '' },
   { id: 'final', step: 6, pose: 'zone', fx: true, type: 'final', q: 'Bienvenue dans l’équipe !', sub: 'Première mission : valider ta prochaine séance.' },
 ];
+// Sans création de personnage : pas de questions d'avatar ; la barre n'a que les étapes restantes
+if (!AVATAR_ON) for (let i = OQ.length - 1; i >= 0; i--) if (OQ[i].id === 'morpho' || OQ[i].id === 'perso') OQ.splice(i, 1);
+const OQ_SEGS = [...new Set(OQ.map(x => x.step))];
 const OQ_REACT = {
   sex: { male: 'Noté.', female: 'Noté.' },
   job: { assis: 'Assis toute la journée : on compensera à l’entraînement.', debout: 'Debout, c’est déjà une bonne dépense.', physique: 'Physique ! Il faudra bien manger.' },
@@ -39,7 +42,7 @@ function oqBuild() {
   O.innerHTML = '<div class="oq-stage"><div class="hd-bg"></div><div class="oq-glow" id="oqGlow"></div><div class="oq-lines" id="oqLines"></div>'
     + '<img class="oq-c" id="oqC0" alt="" aria-hidden="true"><img class="oq-c" id="oqC1" alt="" aria-hidden="true"><canvas class="oq-av" id="oqAv" aria-hidden="true"></canvas><div class="oq-shade"></div></div>'
     + '<button type="button" class="oq-back" id="oqBack" aria-label="Question précédente"><svg width="11" height="18" viewBox="0 0 11 18" aria-hidden="true"><path d="M9 2 2 9l7 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
-    + '<div class="oq-prog" id="oqProg" aria-hidden="true">' + '<i><b></b></i>'.repeat(7) + '</div>'
+    + '<div class="oq-prog" id="oqProg" aria-hidden="true">' + '<i><b></b></i>'.repeat(OQ_SEGS.length) + '</div>'
     + '<div class="oq-bub" id="oqBub" role="status" aria-live="polite"><span class="oq-who" id="oqWho">Coach Ren</span><p class="oq-q" id="oqQ"></p><p class="oq-sub" id="oqSub"></p></div>'
     + '<div class="oq-sheet" id="oqSheet"><div class="oq-ctl" id="oqCtl"></div><button type="button" class="oq-go" id="oqGo"><span id="oqGoT">Continuer</span>' + oqArrow + '</button><button type="button" class="oq-alt" id="oqAlt" hidden></button></div>';
   document.getElementById('oqGo').onclick = oqNext;
@@ -85,10 +88,10 @@ function oqSay(text, react) {
   setTimeout(() => { s.textContent = text; s.classList.toggle('react', !!react); s.style.opacity = 1; }, 160);
 }
 function oqProgress() {
-  const q = oqCur(), bars = document.querySelectorAll('#oqProg b');
+  const q = oqCur(), bars = document.querySelectorAll('#oqProg b'), si = OQ_SEGS.indexOf(q.step);
   bars.forEach((b, i) => {
-    if (i < q.step) b.style.width = '100%';
-    else if (i > q.step) b.style.width = '0%';
+    if (i < si) b.style.width = '100%';
+    else if (i > si) b.style.width = '0%';
     else { const inStep = OQ.filter(x => x.step === q.step && x.type !== 'intro'), k = inStep.indexOf(q); b.style.width = (k < 0 ? 10 : Math.round((k + 1) / inStep.length * 100)) + '%'; }
   });
 }
@@ -157,7 +160,11 @@ function oqCtlHtml(q) {
         + opt('coach', 'Le construire avec ' + esc(cn), 'Quelques questions, et ' + (cn === 'Aya' ? 'elle' : 'il') + ' te propose des séances adaptées')
         + opt('create', 'Le construire seul', 'Tes exercices, tes séries, ton temps de repos') + '</div>';
     }
-    case 'final': { const xp = totalXP(); return '<div class="oq-fin"><canvas id="oqFin"></canvas><div><b>Niveau ' + lvlOf(xp) + ' · Rang ' + RANKS[rankIdx(xp)][0] + '</b><p>' + computeTargets(p).base.toLocaleString('fr-FR') + ' kcal au repos, ' + computeTargets(p).protein + ' g de protéines</p></div></div><label class="oq-check"><input type="checkbox" id="oqHero"' + (ONB.heroAvatar ? ' checked' : '') + '> Afficher mon avatar dans l’accueil</label>'; }
+    case 'final': {
+      const xp = totalXP(), rk = RANKS[rankIdx(xp)][0], txt = '<div><b>Niveau ' + lvlOf(xp) + ' · Rang ' + rk + '</b><p>' + computeTargets(p).base.toLocaleString('fr-FR') + ' kcal au repos, ' + computeTargets(p).protein + ' g de protéines</p></div>';
+      if (!AVATAR_ON) return '<div class="oq-fin"><span class="rk-em oq-fin-em" data-tier="' + RANK_T[rk][0] + '" aria-hidden="true"><span class="rk-em-in"><span class="rk-em-k">Rang</span><span class="rk-em-l">' + rk + '</span></span></span>' + txt + '</div>';
+      return '<div class="oq-fin"><canvas id="oqFin"></canvas>' + txt + '</div><label class="oq-check"><input type="checkbox" id="oqHero"' + (ONB.heroAvatar ? ' checked' : '') + '> Afficher mon avatar dans l’accueil</label>';
+    }
   }
   return '';
 }
@@ -186,7 +193,7 @@ function oqRender(full) {
   if (q.type === 'ruler') oqRulerBind(q);
   if (q.type === 'morpho') onbThumbs();
   if (q.type === 'targets') { const t = computeTargets(ONB.p); setTimeout(() => { animNum(document.getElementById('oqTk'), t.base); animNum(document.getElementById('oqTp'), t.protein); }, REDUCED ? 0 : 350); }
-  if (q.type === 'final') { const cv = document.getElementById('oqFin'); AV.renderAvatar(avConfigNow(AV.normalizeConfig(ONB.av, AV_CAT, AVINV).config), AV_CAT, AV_ASSETS, { expression: 'joy', scale: 0.2, canvas: cv }); }
+  if (q.type === 'final' && AVATAR_ON) { const cv = document.getElementById('oqFin'); AV.renderAvatar(avConfigNow(AV.normalizeConfig(ONB.av, AV_CAT, AVINV).config), AV_CAT, AV_ASSETS, { expression: 'joy', scale: 0.2, canvas: cv }); }
   if (q.type === 'text' && full) setTimeout(() => { const t = document.getElementById('oqText'); if (t && !('ontouchstart' in window)) t.focus(); }, 400);
 }
 async function oqAvatarStage() {
@@ -299,7 +306,7 @@ oqBuild = function () {
     + '<div class="oq-hint" id="oqHint" aria-hidden="true">Fais glisser pour tourner autour de Ren</div>'
     + '<div class="oq-brand" id="oqBrand" hidden>' + BRAND.brandMark({ size: 'm' }) + '</div>'
     + '<button type="button" class="oq-back" id="oqBack" aria-label="Question précédente"><svg width="11" height="18" viewBox="0 0 11 18" aria-hidden="true"><path d="M9 2 2 9l7 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
-    + '<div class="oq-prog" id="oqProg" aria-hidden="true">' + '<i><b></b></i>'.repeat(7) + '</div>'
+    + '<div class="oq-prog" id="oqProg" aria-hidden="true">' + '<i><b></b></i>'.repeat(OQ_SEGS.length) + '</div>'
     + '<div class="oq-bub" id="oqBub" role="status" aria-live="polite"><span class="oq-who" id="oqWho">Coach Ren</span><p class="oq-q" id="oqQ"></p><p class="oq-sub" id="oqSub"></p></div>'
     + '<div class="oq-sheet" id="oqSheet"><div class="oq-ctl" id="oqCtl"></div><button type="button" class="oq-go" id="oqGo"><span id="oqGoT">Continuer</span>' + oqArrow + '</button><button type="button" class="oq-alt" id="oqAlt" hidden></button></div>';
   document.getElementById('oqGo').onclick = () => oqNext();

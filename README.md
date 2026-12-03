@@ -117,13 +117,17 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   exercices* (séances vides, la bibliothèque s’ouvre sur la première).
   Rien n’est remplacé sans confirmation, et ses réponses sont reprises la fois suivante.
 - **Accueil : le personnage, et sa roue** : l’accueil, c’est Ren en grand (sa pose suit la semaine :
-  au repos, prêt, concentré, en forme, dans la zone ; ou ton avatar si tu l’as choisi dans *Profil →
-  Accueil*), avec le rang et sa marche suivante (« Rang A dans … XP »), le niveau, la barre d’XP en
+  au repos, prêt, concentré, en forme, dans la zone), avec le rang et sa marche suivante (« Rang A dans … XP »), le niveau, la barre d’XP en
   segments, sa phrase du jour dans une bulle, et deux infos du jour : la séance (ou le sport, ou le
   repos) et les calories qui restent avec les protéines. Sous sa phrase, le chrono : le rond le lance
   ou le met en pause sans rien ouvrir (pendant qu’il tourne, le temps s’affiche et un anneau fait le
   tour de la minute), le reste ouvre la fenêtre *Chrono* (tours, remise à zéro, minuteur), la même que
-  dans *Training*. Le toucher ouvre une roue de six parts autour
+  dans *Training*.
+- **Création de personnage mise de côté** : pour l’instant, l’accueil et l’onboarding montrent les
+  illustrations du coach, et le profil l’initiale du prénom. L’onboarding ne pose plus les questions d’avatar (morphologie,
+  style) et se termine sur le rang ; *Profil → Mon profil* rouvre les questions. Les avatars déjà créés
+  restent enregistrés : il suffit de repasser `AVATAR_ON` à `true` (`src/legacy/14-profil-coach.js`) et
+  de réafficher la ligne *Accueil* du profil pour les retrouver. Le toucher ouvre une roue de six parts autour
   de lui : *Progression* en haut, *Training* et *Sports* à droite, *Corps* en bas, *Social* et
   *Nutrition* à gauche (le *Profil* est dans la barre du bas). On peut aussi appuyer sur lui, glisser jusqu’à une part et lâcher ; au clavier,
   Entrée l’ouvre, les flèches passent d’une part à l’autre, Échap la referme. Chaque partie a une
@@ -143,8 +147,8 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   provisoires : l’illustration d’un exercice de la séance, sinon un motif et un mot.
 - **Interface « Dark Manga Premium »** : noir profond, cartes graphite sans contour, violet réservé à
   l’action, à la progression et à la sélection. *Nutrition* : une carte pour le jour (calories restantes, protéines, activité),
-  puis les repas ; « Ajouter un aliment » en action principale. *Profil* : une carte d’identité (avatar ou
-  initiale, rang en médaillon, niveau). Un nouveau rang s’affiche dans le moment « Séance validée ».
+  puis les repas ; « Ajouter un aliment » en action principale. *Profil* : une carte d’identité (initiale,
+  rang en médaillon, niveau). Un nouveau rang s’affiche dans le moment « Séance validée ».
 - **Glucides et lipides** : chaque aliment a ses protéines, glucides (hors fibres, comme sur les
   étiquettes) et lipides par portion. Les aliments de base les ont d'office (ceux déjà enregistrés
   les reçoivent à l'ouverture, s'ils n'ont pas été modifiés) ; un aliment créé à la main les a en

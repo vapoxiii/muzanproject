@@ -1,4 +1,8 @@
 // ===== Phase 1 : profil, onboarding, avatar dans l'accueil, coach, déblocages =====
+// Création de personnage mise de côté pour l'instant : l'app montre les illustrations du coach
+// (accueil, onboarding, profil). Les avatars déjà créés restent enregistrés, rien n'est effacé.
+// Remettre à true pour la retrouver (et réafficher la ligne « Accueil » du profil, dans index.html).
+const AVATAR_ON = false;
 const AV_ASSETS = new AV.PlaceholderAssets(AV_CAT, 0.5);
 const COACHES = { ren: { name: 'Ren', base: 'male', desc: 'Ton personnage illustré' }, aya: { name: 'Aya', base: 'female', desc: 'Portrait provisoire' } };
 const ONB_STEPS = ['profil', 'objectifs', 'morpho', 'perso', 'coach', 'programme', 'accueil'];
@@ -136,7 +140,7 @@ function coachIntoHome() {
 // ---- Avatar dans l'accueil ----
 async function renderHeroAvatar() {
   const hd = document.getElementById('hd'); if (!hd) return;
-  const on = sget('ui:hero') === 'avatar' && !!AVCFG;
+  const on = AVATAR_ON && sget('ui:hero') === 'avatar' && !!AVCFG;
   hd.classList.toggle('av-on', on);
   if (!on) { heroAvHash = ''; return; }
   let cv = document.getElementById('hdAv');
@@ -150,7 +154,7 @@ function avCheckUnlocks(xp, silent) {
   const L = lvlOf(xp);
   if (lastLvlP1 != null && L > lastLvlP1 && !silent) coachEvent('levelup', { niveau: L });
   lastLvlP1 = L;
-  if (!AVCFG) return;
+  if (!AVCFG || !AVATAR_ON) return;
   const fresh = AV.evaluateUnlocks(AV_CAT, { level: L, rank: RANKS[rankIdx(xp)][0], counters: realCounters() }, AVINV);
   if (!fresh.length) return;
   AVINV.push(...fresh); jset('avatar:inv', AVINV);
@@ -164,7 +168,7 @@ function avCheckUnlocks(xp, silent) {
 function onbDefaults() {
   const p = Object.assign({ firstName: '', birthYear: '', sex: 'male', height: '', weight: '', job: 'assis', sportDays: 4, goal: 'recompo', experience: 'intermediaire', sessions: 4, zones: [], parentOk: false }, PROFILE || {});
   return { i: 0, p, av: AVCFG ? structuredClone(AVCFG) : structuredClone(AV_CAT.defaultConfig), buildChosen: !!AVCFG,
-    coach: COACH ? Object.assign({}, COACH) : { id: 'ren', tone: 'bienveillant' }, heroAvatar: true };
+    coach: COACH ? Object.assign({}, COACH) : { id: 'ren', tone: 'bienveillant' }, heroAvatar: AVATAR_ON };
 }
 function onbOpen(startAt) {
   ONB = jget('onb:draft', null) || onbDefaults();
@@ -281,10 +285,10 @@ function onbFinish() {
   PROFILE = Object.assign({}, p, { protein: t.protein, calBase: t.base, updatedAt: new Date().toISOString() });
   jset('profile', PROFILE);
   calbase = t.base; sset('calbase', String(calbase));
-  AVCFG = AV.normalizeConfig(ONB.av, AV_CAT, AVINV).config; jset('avatar:config', AVCFG);
+  if (AVATAR_ON) { AVCFG = AV.normalizeConfig(ONB.av, AV_CAT, AVINV).config; jset('avatar:config', AVCFG); }
   COACH = Object.assign({}, ONB.coach); jset('coach', COACH);
   jset('coach:event', { date: todayStr(), text: coachSay('hello') });
-  sset('ui:hero', ONB.heroAvatar ? 'avatar' : 'illus');
+  sset('ui:hero', AVATAR_ON && ONB.heroAvatar ? 'avatar' : 'illus');
   sset('onb:done', '1'); sdel('onb:draft');
   onbClose(); applyProfile(); heroAvHash = '';
   try { renderMeals(); } catch (e) {}
@@ -295,14 +299,14 @@ let pfFaceHash = '';
 async function renderPfFace() {
   const box = document.getElementById('pfFace'); if (!box) return;
   const nm = document.getElementById('pfName'); if (nm) nm.textContent = PROFILE && PROFILE.firstName ? PROFILE.firstName : 'Ton profil';
-  if (!AVCFG) { pfFaceHash = ''; box.innerHTML = '<b>' + esc(((PROFILE && PROFILE.firstName) || '?').trim().charAt(0).toUpperCase() || '?') + '</b>'; return; }
+  if (!AVCFG || !AVATAR_ON) { pfFaceHash = ''; box.innerHTML = '<b>' + esc(((PROFILE && PROFILE.firstName) || '?').trim().charAt(0).toUpperCase() || '?') + '</b>'; return; }
   const cfg = avConfigNow(), h = AV.hashOf([cfg, 'pf']); if (h === pfFaceHash) return; pfFaceHash = h;
   let cv = box.querySelector('canvas'); if (!cv) { box.innerHTML = ''; cv = document.createElement('canvas'); box.appendChild(cv); }
   try { await AV.renderAvatar(cfg, AV_CAT, AV_ASSETS, { expression: 'neutral', scale: 0.5, canvas: cv }); } catch (e) { pfFaceHash = ''; }
 }
 function renderProfileP1() {
   renderPfFace();
-  const b = document.getElementById('pfAvB'); if (b) b.textContent = AVCFG ? 'Modifier' : 'Créer';
+  const b = document.getElementById('pfAvB'); if (b) b.textContent = (AVATAR_ON ? AVCFG : PROFILE) ? 'Modifier' : 'Créer';
   const s = document.getElementById('pfCoachS'); if (s) s.textContent = COACH ? COACHES[COACH.id].name + ', ' + COACH.tone : 'Aucun';
   const hero = sget('ui:hero') || 'illus';
   document.querySelectorAll('#pfHero button').forEach(x => { x.setAttribute('aria-pressed', String(x.getAttribute('data-hero') === hero)); x.disabled = x.getAttribute('data-hero') === 'avatar' && !AVCFG; });
@@ -339,7 +343,7 @@ document.getElementById('onbBody').addEventListener('click', e => {
 document.getElementById('onbGo').onclick = () => onbNext();
 document.getElementById('onbSkip').onclick = () => { ONB.i++; jset('onb:draft', ONB); onbRender(); };
 document.getElementById('onbBack').onclick = () => { if (ONB.i > 0) { ONB.i--; onbRender(); } };
-document.getElementById('pfAvB').onclick = () => onbOpen(AVCFG ? 3 : 0);
+document.getElementById('pfAvB').onclick = () => onbOpen(AVATAR_ON && AVCFG ? 3 : 0);
 document.getElementById('pfCoachB').onclick = () => onbOpen(4);
 document.getElementById('pfHero').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; sset('ui:hero', b.getAttribute('data-hero')); renderProfileP1(); heroAvHash = ''; renderHeroAvatar(); renderHeroTexts(); coachIntoHome(); });
 
