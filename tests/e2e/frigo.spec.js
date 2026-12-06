@@ -58,8 +58,9 @@ test('les bocaux ouvrent le frigo : les portes, puis les aliments de l’utilisa
   await expect(fz).toHaveClass(/steady/);
   await expect(page.locator('.fz-door-g')).toBeHidden();
 
-  // la journée de la fixture : récents (avoine, poulet, riz, skyr, saumon) et un favori (skyr myrtilles)
-  await expect(page.locator('.fz-it')).toHaveCount(6);
+  // la journée de la fixture : récents (avoine, whey, poulet, riz, skyr, saumon) et un favori (skyr myrtilles)
+  await expect(page.locator('.fz-it')).toHaveCount(7);
+  expect(await slotOf(page, 'f12')).toMatch(/^1\./);            // compléments, en haut
   expect(await slotOf(page, 'f4')).toMatch(/^3\./);             // viandes et poissons
   expect(await slotOf(page, 'f20')).toMatch(/^3\./);
   expect(await slotOf(page, 'f1')).toMatch(/^2\./);             // produits laitiers
@@ -69,9 +70,9 @@ test('les bocaux ouvrent le frigo : les portes, puis les aliments de l’utilisa
   // jamais deux fois la même image : les deux skyrs ont chacun la leur
   const srcs = await page.locator('.fz-it img').evaluateAll((ns) => ns.map((n) => n.getAttribute('src')));
   expect(new Set(srcs).size).toBe(srcs.length);
-  await expect(page.locator('#fzSub')).toHaveText('6 aliments · 1 favori');
-  // Whey et « Bowl poulet riz » n'ont pas d'illustration : ils attendent, ils ne sont pas inventés
-  await expect(page.locator('.fz [data-a="wait"]')).toContainText('2');
+  await expect(page.locator('#fzSub')).toHaveText('7 aliments · 1 favori');
+  // « Bowl poulet riz » (un plat) n'a pas d'illustration : il attend, rien n'est inventé
+  await expect(page.locator('.fz [data-a="wait"]')).toContainText('1');
 
   // le centre de l'intérieur est à l'écran, les produits ne se chevauchent pas
   await page.waitForFunction(() => [...document.querySelectorAll('.fz-it')].every((n) => n.classList.contains('ld')));
@@ -110,7 +111,7 @@ test('la fiche d’un produit : noter, favori, déplacer, retirer ; tout reste a
   await page.locator('.fz-card [data-k="fav"]').click();
   await page.clock.runFor(100);
   expect((await store(page, 'foodlib')).find((f) => f.id === 'f4').fav).toBe(1);
-  await expect(page.locator('#fzSub')).toHaveText('6 aliments · 2 favoris');
+  await expect(page.locator('#fzSub')).toHaveText('7 aliments · 2 favoris');
 
   // changer de place : toutes les places s'affichent, on touche la nouvelle
   await item(page, 'f4').click();
@@ -148,7 +149,7 @@ test('la fiche d’un produit : noter, favori, déplacer, retirer ; tout reste a
   await expect(item(page, 'f4')).toHaveAttribute('data-slot', '1.4');
   await expect(item(page, 'f20')).toHaveAttribute('data-slot', f8);
   await expect(item(page, 'f6')).toHaveCount(0);
-  await expect(page.locator('.fz-it')).toHaveCount(5);
+  await expect(page.locator('.fz-it')).toHaveCount(6);
   // déjà vus : ils ne retombent pas à chaque ouverture
   await page.clock.runFor(2500);
   await expect(page.locator('.fz-it.new')).toHaveCount(0);
@@ -194,19 +195,20 @@ test('ajouter : un favori tombe dans son bac ; un aliment sans illustration atte
   // la banane, rangée à la main, ne dépend pas des favoris
   await expect(item(page, 'f9')).toHaveCount(1);
 
-  // en attente : la whey n'a pas d'illustration ; on lui en choisit une, elle rejoint le frigo
+  // en attente : le bowl n'a pas d'illustration ; on lui en choisit une, il rejoint le frigo
+  const bowl = 'c1760000000001';
   await page.locator('.fz [data-a="wait"]').click();
   const wait = page.locator('.fz-waitsh');
-  await expect(wait.locator('.fz-row')).toHaveCount(2);
-  await wait.locator('[data-img="f12"]').click();
+  await expect(wait.locator('.fz-row')).toHaveCount(1);
+  await wait.locator(`[data-img="${bowl}"]`).click();
   const pick = page.locator('.fz-imgs');
   await expect(pick).toBeVisible();
-  await pick.locator('[data-img="barre-proteinee"]').click();
-  await expect(item(page, 'f12')).toHaveAttribute('data-slot', /^1\./);
-  await expect(page.locator('.fz [data-a="wait"]')).toContainText('1');
+  await pick.locator('[data-img="poelee-legumes"]').click();
+  await expect(item(page, bowl)).toHaveAttribute('data-slot', /^6\.2\./);   // le bac à légumes
+  await expect(page.locator('.fz [data-a="wait"]')).toHaveCount(0);
   const etat = await store(page, 'frigo');
-  expect(etat.img.f12).toBe('barre-proteinee');
-  expect(etat.pin.f12).toBeTruthy();
+  expect(etat.img[bowl]).toBe('poelee-legumes');
+  expect(etat.pin[bowl]).toBeTruthy();
   expect(errors).toEqual([]);
   await context.close();
 });
@@ -248,7 +250,7 @@ test('mouvement réduit : pas d’animation, le frigo est ouvert tout de suite',
   await page.clock.runFor(50);
   await expect(page.locator('.fz')).toHaveClass(/steady/);
   await expect(page.locator('.fz-door-g')).toBeHidden();
-  await expect(page.locator('.fz-it')).toHaveCount(6);
+  await expect(page.locator('.fz-it')).toHaveCount(7);
   const anim = await page.locator('.fz-it img').first().evaluate((n) => getComputedStyle(n).animationName);
   expect(anim).toBe('none');
   expect(errors).toEqual([]);

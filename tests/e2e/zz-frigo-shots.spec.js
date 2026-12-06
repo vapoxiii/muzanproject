@@ -23,6 +23,20 @@ function fullData() {
   return d;
 }
 
+// la deuxième série d'illustrations, dans une journée ordinaire (produits de marque compris)
+function nouveauxData() {
+  const d = buildData();
+  const lib = JSON.parse(d.foodlib);
+  for (const f of lib) if (['f5', 'f12', 'f17'].includes(f.id)) f.fav = 1;
+  const add = [['Kinder Country', '1 barre'], ['Nutella', '15 g'], ['Café au lait', '1 tasse'], ['Baguette tradition', '1/4'], ['Camembert', '30 g'],
+    ['Saucisson sec', '30 g'], ['Salade verte', '1 bol'], ['Courgettes', '200 g'], ['Haricots verts', '150 g'], ['Raisin', '1 grappe'], ['Ananas', '2 tranches'],
+    ['Heineken', '33 cl'], ['Sirop de grenadine', '2 cl'], ['Crème fraîche épaisse', '1 c. à soupe'], ['Créatine', '5 g'], ['Pain au chocolat', '1'],
+    ['Danette chocolat', '1 pot'], ['Saumon fumé', '2 tranches'], ['Blancs d’œufs', '100 ml'], ['Prince goût chocolat', '2 biscuits']];
+  add.forEach(([n, u], i) => lib.push({ id: 'c17710000000' + String(i).padStart(2, '0'), n, k: 100, p: 5, g: 10, l: 3, u, fav: 1 }));
+  d.foodlib = JSON.stringify(lib);
+  return d;
+}
+
 async function open(browser, size, data) {
   const context = await browser.newContext({ viewport: size, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   await offlineThirdParties(context, srv.url);
@@ -77,6 +91,15 @@ test('frigo', async ({ browser }) => {
   await partiel.page.locator('#fzView').evaluate((v) => { v.scrollLeft = 0; });
   await shot(partiel.page, '13-partiel-porte');
   await partiel.context.close();
+
+  const nv = await open(browser, { width: 390, height: 844 }, nouveauxData());
+  await nv.page.locator('#kzJars').click();
+  await shot(nv.page, '14-nouveaux', 2600);
+  await nv.context.close();
+  const nvt = await open(browser, { width: 1024, height: 768 }, nouveauxData());
+  await nvt.page.locator('#kzJars').click();
+  await shot(nvt.page, '15-nouveaux-tablette', 2600);
+  await nvt.context.close();
 
   const se = await open(browser, { width: 375, height: 667 }, fullData());
   await se.page.locator('#kzJars').click();

@@ -198,11 +198,12 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   passe devant et les autres attendent (*En attente*). Toucher un produit ouvre sa fiche : ses valeurs
   (celles de *Mes aliments*, jamais inventées ; pour 100 g quand la portion le permet), *Noter une
   portion*, favori, *Changer de place* (les places s’affichent, on touche la nouvelle ; échange si elle
-  est prise), *Changer l’image*, *Retirer du frigo*. Un aliment sans illustration (Whey, Thon, Jambon…)
-  attend qu’on lui en choisisse une. *Liste* ouvre la recherche d’aliments par-dessus. Sur un téléphone,
+  est prise), *Changer l’image*, *Retirer du frigo*. Un produit de marque prend l’image du produit
+  générique (Kinder Country → barre chocolatée, Nutella → pâte à tartiner) ; un aliment sans illustration
+  (un plat maison, un produit pas encore dessiné) attend qu’on lui en choisisse une. *Liste* ouvre la recherche d’aliments par-dessus. Sur un téléphone,
   l’intérieur tient à l’écran et l’on glisse pour voir les portes ; le mouvement réduit du téléphone est
   respecté. Clé `frigo` (places, ajouts et retraits à la main, images choisies), synchronisée ; logique
-  dans `src/nutrition/frigo/` (bibliothèque des 90 produits, plan des 34 emplacements, placement, usages,
+  dans `src/nutrition/frigo/` (bibliothèque des 146 produits, plan des 34 emplacements, placement, usages,
   inventaire), cadrage dans `src/nutrition/scene.js` (réutilisable pour le livre), écrans dans
   `src/legacy/22-frigo.js`, styles dans `src/styles/frigo.css`. Les images ne sont pas téléchargées à
   l’installation : gardées au premier affichage, puis disponibles hors ligne.
@@ -281,7 +282,7 @@ Structure :
 | `src/ui/account.js` | bloc Compte, fenêtre de connexion, bandeaux |
 | `src/assets/` | images extraites de l’ancien fichier (poses de Ren, calques du master avatar), portrait recadré de Ren pour les pastilles du coach, Ren qui montre sa montre (`img/ren-montre.webp`, provisoire : découpé dans la maquette, écran vidé ; la place du cadran sur le poignet tient dans les variables `--rw-*` de `.rr-ren`) |
 | `public/` | icônes, manifeste, QuaggaJS, notice de confidentialité ; `exos/` : une illustration par exercice (480 × 480, nom avec empreinte) ; `frigo/` : un produit par image (fond transparent, 300 px au plus, nom avec empreinte) |
-| `scripts/frigo.py` | `python3 -I scripts/frigo.py <dossier des planches>` : découpe les planches d’aliments (6 par planche, fond détouré au besoin) en images de `public/frigo/`, et écrit le fond du frigo et ses calques (bords d’étagère, bacs, balconnets posés devant les produits) dans `src/assets/img/frigo/` |
+| `scripts/frigo.py` | `python3 -I scripts/frigo.py <dossier des planches>` : découpe les planches d’aliments (6 par planche, fond détouré au besoin) en images de `public/frigo/`, et écrit le fond du frigo et ses calques (bords d’étagère, bacs, balconnets posés devant les produits) dans `src/assets/img/frigo/`. Direction artistique des planches : manga semi-réaliste, emballages génériques sans marque ni imitation d’un emballage connu ; le noir et violet de Grind est réservé aux produits fitness (whey, barres et desserts protéinés…), les produits du quotidien ont des couleurs neutres |
 | `illustrations/` | demandes envoyées à ChatGPT (`lots.json`, `descriptions.js` ; couvertures de séance, emblèmes de rang, expressions de Ren et écran de repos dans `direction-artistique.js`), planches reçues (`recues/`), cases refaites (`retouches.json`) ; `python3 scripts/illustrations.py` découpe les planches en images d'exercices et écrit `src/training/illus-index.json` |
 | `supabase/` | migrations SQL (comptes et synchronisation ; Social), fonctions `ai` et `account` |
 | `tests/` | tests unitaires, de bout en bout, et serveur local de test |

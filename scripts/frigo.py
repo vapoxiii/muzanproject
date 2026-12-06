@@ -45,6 +45,18 @@ PLANCHES = {
     'fruits': ['fraises', 'bananes', 'myrtilles', 'pommes', 'oranges', 'kiwis'],
     'laitiers': ['skyr', 'yaourt-grec', 'fromage-blanc', 'lait-bouteille', 'oeufs', 'cottage-cheese'],
     'viandes-crues': ['poulet-cru', 'saumon-cru', 'boeuf-hache-cru', 'poisson-blanc-cru', 'escalopes-crues', 'crevettes-crues'],
+    # deuxième série (décembre 2026). None : produit écarté (emballage trop proche d'une marque connue,
+    # à redessiner) ; la planche garde ses 6 places pour que l'ordre reste juste.
+    'complements': ['whey', 'creatine', 'boisson-proteinee', 'creme-de-riz', 'vitamines', 'pre-workout'],
+    'charcuterie': ['jambon-blanc', 'jambon-cru', 'saucisson', 'saucisses', 'lardons', 'pate'],
+    'poissons-proteines': ['thon', 'sardines', 'saumon-fume', 'surimi', 'tofu', 'nuggets'],
+    'laitiers-2': ['creme-fraiche', 'camembert', 'chevre', 'fromage-frais', 'creme-dessert', 'blancs-oeufs'],
+    'gourmandises-2': ['barre-chocolat', 'biscuits-chocolat', 'petits-beurre', None, 'bonbons', None],
+    'boulangerie': ['baguette', 'viennoiseries', 'brioche', 'chocolat-noisette', 'cacao', 'crepes'],
+    'boissons-2': [None, None, 'cafe', 'biere', 'vin', 'sirop'],
+    'legumes-2': ['laitue', 'courgettes', 'haricots-verts', 'champignons', 'epinards', 'oignons'],
+    'fruits-2': ['raisin', 'poires', 'ananas', 'mangue', 'peches', 'framboises'],
+    'legumes-3': ['aubergines', 'chou-fleur', 'petits-pois', 'poireaux', 'poelee-legumes', 'butternut'],
 }
 MAX = 300        # plus grand côté d'un aliment (px)
 A_MIN = 16       # alpha en dessous : bruit de l'export, mis à zéro
@@ -146,8 +158,9 @@ for planche, ids in PLANCHES.items():
     if not p.exists():
         raise SystemExit(f'planche manquante : {p.name}')
     for fid, im in zip(ids, split6(sheet_rgba(p), planche)):
-        index[fid] = save_food(im, fid)
-    print(f'{planche} : {", ".join(ids)}')
+        if fid:
+            index[fid] = save_food(im, fid)
+    print(f'{planche} : {", ".join(i or "—" for i in ids)}')
 (OUT_DATA / 'images.json').write_text(json.dumps(index, ensure_ascii=False, separators=(',', ':')) + '\n')
 
 # Le fond, et les calques côte à côte dans une seule image (un seul téléchargement)
