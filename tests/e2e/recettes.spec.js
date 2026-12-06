@@ -118,13 +118,15 @@ test('écrire une recette, en noter une part en un geste, la retrouver partout',
   log = (await store(page, 'foodlog'))[today()];
   expect(log.find((e) => e.fid === food.id).q).toBe(3.5);
 
-  // la recherche d'aliments : les recettes d'abord ; « Gérer mes aliments » ne les montre pas
-  await page.locator('#kzJars').click();
+  // la recherche d'aliments (la liste du frigo) : les recettes d'abord ; « Gérer mes aliments » ne les montre pas
+  await page.locator('#kzJars').click(); await page.clock.runFor(1500);
+  await page.locator('.fz [data-a="list"]').click();
   await expect(page.locator('#foodresults .fr').first()).toContainText('Bolo maison');
   await expect(page.locator('#foodresults .fr').first().locator('.fr-rc')).toHaveText('Recette');
   await page.locator('#managetgl').click();
   await expect(page.locator('#managelist .mgr', { hasText: 'Bolo maison' })).toHaveCount(0);
   await page.locator('#pickclose').click();
+  await page.locator('.fz [data-a="close"]').click(); await page.clock.runFor(600);
 
   // modifier une recette déjà notée : les jours notés gardent leurs calories
   await page.locator('#kzBook').click();

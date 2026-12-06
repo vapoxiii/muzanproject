@@ -189,6 +189,23 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   *Mes aliments* (recherche, aliments fréquents) ; la modifier ou la supprimer ne change pas les jours
   déjà notés (l’ancienne version reste pour l’historique). Clé `recettes`, synchronisée ; calculs dans
   `src/nutrition/recettes.js`, écrans dans `src/legacy/20-recettes.js`.
+- **Mon frigo** (Nutrition, les bocaux de la cuisine : « Mes aliments ») : les portes s’ouvrent, la caméra
+  avance, puis tes aliments apparaissent, chacun à son étage — compléments et en-cas en haut, produits
+  laitiers, viandes et poissons, féculents, fruits et légumes dans les bacs, boissons et sauces dans les
+  portes. Y entrent tes favoris, ce que tu manges souvent (3 fois en 30 jours) ou récemment (7 jours), et
+  ce que tu y ranges toi-même (*+*). Un nouveau favori y tombe à sa place ; un aliment retiré des favoris
+  reste si tu en prends souvent ; jamais deux fois le même produit ; faute de place, le plus important
+  passe devant et les autres attendent (*En attente*). Toucher un produit ouvre sa fiche : ses valeurs
+  (celles de *Mes aliments*, jamais inventées ; pour 100 g quand la portion le permet), *Noter une
+  portion*, favori, *Changer de place* (les places s’affichent, on touche la nouvelle ; échange si elle
+  est prise), *Changer l’image*, *Retirer du frigo*. Un aliment sans illustration (Whey, Thon, Jambon…)
+  attend qu’on lui en choisisse une. *Liste* ouvre la recherche d’aliments par-dessus. Sur un téléphone,
+  l’intérieur tient à l’écran et l’on glisse pour voir les portes ; le mouvement réduit du téléphone est
+  respecté. Clé `frigo` (places, ajouts et retraits à la main, images choisies), synchronisée ; logique
+  dans `src/nutrition/frigo/` (bibliothèque des 90 produits, plan des 34 emplacements, placement, usages,
+  inventaire), cadrage dans `src/nutrition/scene.js` (réutilisable pour le livre), écrans dans
+  `src/legacy/22-frigo.js`, styles dans `src/styles/frigo.css`. Les images ne sont pas téléchargées à
+  l’installation : gardées au premier affichage, puis disponibles hors ligne.
 - **Social** (la roue de l’accueil, à gauche ; il faut un compte, puis un profil social) : un *@pseudo*, un
   prénom, une couleur, une bio ; compte **privé** par défaut (on accepte chaque abonné), ou public. On
   cherche quelqu’un par pseudo ou prénom, on le suit (*Demandes* à accepter ou refuser dans *Amis*).
@@ -254,15 +271,17 @@ Structure :
 |---|---|
 | `index.html` | balisage de l’app (l’accueil du personnage, les parties et leurs catégories, la maison) |
 | `src/main.js` | démarrage : stockage, reprise, compte, puis l’app |
-| `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes) et `SOC` (cartes du Social). |
+| `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes), `FRG` (frigo) et `SOC` (cartes du Social). |
 | `src/training/` | bibliothèque d’exercices et leurs cibles (portion, fonction : `exercises.js`), programme (`program.js`), programme du coach : types, séances par cible, dosage, remplaçants de la même cible (`coach.js`), semaine enregistrée avec l’instantané de son programme (`week.js`), séries, conseil de charge et records (`log.js`), catalogue des sports et leur dépense (`sports.js`), minuteur de repos (`rest.js`) ; `ui/` : constructeur, catalogue et réglages des sports, questions du coach, curseurs, fenêtres, écran de repos (`rest.js` ; ses huit éléments — salle, Ren, boîtier, écran de la montre, décompte, commandes, avancée, carte de la suite — se règlent chacun dans `training.css`, « Écran de repos ») |
 | `src/core/` | stockage (`storage.js`), fusion (`merge.js`), photos, sauvegarde, compte (`auth.js`), synchronisation (`sync.js`, `remote.js`, `cloud.js`), IA (`ai.js`), service worker (`pwa.js`), scanner (`quagga.js`) |
+| `src/nutrition/frigo/` | le frigo : bibliothèque des produits illustrés, leurs catégories et compartiments, reconnaissance d’un aliment par son nom (`bibliotheque.js`), plan du frigo mesuré sur l’image du fond (`plan.js`), taille et position d’un produit (`placement.js`), usages des 30 derniers jours (`usage.js`), choix et rangement de l’inventaire, retouches à la main (`inventaire.js`) ; `images.json` et `calques.json` sont écrits par `scripts/frigo.py` |
 | `src/social/` | le Social : accès au serveur (`api.js`), cartes partagées (`cards.js`) |
 | `src/home/` | roue de l’accueil : les six parts, la part sous le doigt, la taille selon l’écran, les gestes (toucher, glisser, clavier) (`wheel.js`) |
-| `src/styles/` | `app.css` (système visuel : jetons de couleur, typographie, composants partagés — surtitre, en-tête de section, statut, barre, tuiles —, pages), `training.css` (séance, constructeur, curseurs), `cloud.css` (compte), `social.css` (Social) |
+| `src/styles/` | `app.css` (système visuel : jetons de couleur, typographie, composants partagés — surtitre, en-tête de section, statut, barre, tuiles —, pages), `training.css` (séance, constructeur, curseurs), `cloud.css` (compte), `social.css` (Social), `frigo.css` (frigo) |
 | `src/ui/account.js` | bloc Compte, fenêtre de connexion, bandeaux |
 | `src/assets/` | images extraites de l’ancien fichier (poses de Ren, calques du master avatar), portrait recadré de Ren pour les pastilles du coach, Ren qui montre sa montre (`img/ren-montre.webp`, provisoire : découpé dans la maquette, écran vidé ; la place du cadran sur le poignet tient dans les variables `--rw-*` de `.rr-ren`) |
-| `public/` | icônes, manifeste, QuaggaJS, notice de confidentialité ; `exos/` : une illustration par exercice (480 × 480, nom avec empreinte) |
+| `public/` | icônes, manifeste, QuaggaJS, notice de confidentialité ; `exos/` : une illustration par exercice (480 × 480, nom avec empreinte) ; `frigo/` : un produit par image (fond transparent, 300 px au plus, nom avec empreinte) |
+| `scripts/frigo.py` | `python3 -I scripts/frigo.py <dossier des planches>` : découpe les planches d’aliments (6 par planche, fond détouré au besoin) en images de `public/frigo/`, et écrit le fond du frigo et ses calques (bords d’étagère, bacs, balconnets posés devant les produits) dans `src/assets/img/frigo/` |
 | `illustrations/` | demandes envoyées à ChatGPT (`lots.json`, `descriptions.js` ; couvertures de séance, emblèmes de rang, expressions de Ren et écran de repos dans `direction-artistique.js`), planches reçues (`recues/`), cases refaites (`retouches.json`) ; `python3 scripts/illustrations.py` découpe les planches en images d'exercices et écrit `src/training/illus-index.json` |
 | `supabase/` | migrations SQL (comptes et synchronisation ; Social), fonctions `ai` et `account` |
 | `tests/` | tests unitaires, de bout en bout, et serveur local de test |

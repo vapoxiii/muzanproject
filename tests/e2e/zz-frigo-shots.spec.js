@@ -1,0 +1,85 @@
+// Captures du frigo (pas un test : ignoré sans CAPTURES=1).
+//   CAPTURES=1 npx playwright test tests/e2e/zz-frigo-shots.spec.js  ->  .tmp/frigo/*.png
+import { test } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { buildData, FIXED_NOW } from '../fixtures/data-v1.js';
+import { startServer, offlineThirdParties, seedLocalStorage, showView } from './helpers.js';
+
+test.skip(!process.env.CAPTURES, 'captures seulement sur demande (CAPTURES=1)');
+let srv; test.beforeAll(async () => { srv = await startServer(); }); test.afterAll(async () => { srv && srv.server.close(); });
+const OUT = '.tmp/frigo/';
+
+// un frigo bien rempli : des favoris dans toutes les catégories
+function fullData() {
+  const d = buildData();
+  const lib = JSON.parse(d.foodlib);
+  const fav = ['f1', 'f15', 'f2', 'f3', 'f4', 'f19', 'f20', 'f8', 'f9', 'f10', 'f22', 'f13', 'f16', 'f14', 'f6', 'f7'];
+  for (const f of lib) if (fav.includes(f.id)) f.fav = 1;
+  const add = [['Crevettes', 'barquette'], ['Fraises', '125 g'], ['Brocoli', '100 g'], ['Tomates cerises', '100 g'], ['Ketchup', '1 c. à soupe'],
+    ['Eau minérale', '50 cl'], ['Jus d’orange', '20 cl'], ['Beurre de cacahuète', '15 g'], ['Barre protéinée', '1 barre'], ['Chocolat noir 70%', '20 g'],
+    ['Carottes', '100 g'], ['Myrtilles', '100 g'], ['Pesto', '1 c. à soupe'], ['Quinoa', '100 g']];
+  add.forEach(([n, u], i) => lib.push({ id: 'c17700000000' + String(i).padStart(2, '0'), n, k: 100, p: 5, g: 10, l: 3, u, fav: 1 }));
+  d.foodlib = JSON.stringify(lib);
+  return d;
+}
+
+async function open(browser, size, data) {
+  const context = await browser.newContext({ viewport: size, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  await offlineThirdParties(context, srv.url);
+  await seedLocalStorage(context, data);
+  const page = await context.newPage();
+  await page.clock.install({ time: FIXED_NOW });
+  await page.goto(srv.url + '/index.html');
+  await page.waitForLoadState('load'); await page.clock.runFor(1500);
+  await page.waitForFunction(() => !!document.querySelector('.wh-sl')); await page.clock.runFor(500);
+  await showView(page, 'nutrition'); await page.clock.runFor(1200);
+  return { context, page };
+}
+const shot = async (page, name, ms = 400) => { await page.clock.runFor(ms); await page.waitForTimeout(ms); await page.screenshot({ path: OUT + name + '.png' }); };
+
+test('frigo', async ({ browser }) => {
+  test.setTimeout(240_000);
+  mkdirSync(OUT, { recursive: true });
+  const { context, page } = await open(browser, { width: 390, height: 844 }, fullData());
+  await page.locator('#kzJars').click();
+  await page.clock.runFor(120); await page.waitForTimeout(120);
+  await page.screenshot({ path: OUT + '01-portes.png' });
+  await page.clock.runFor(350); await page.waitForTimeout(350);
+  await page.screenshot({ path: OUT + '02-ouverture.png' });
+  await shot(page, '03-ouvert', 1600);
+  await page.locator('#fzView').evaluate((v) => { v.scrollLeft = 0; });
+  await shot(page, '04-porte-gauche');
+  await page.locator('#fzView').evaluate((v) => { v.scrollLeft = v.scrollWidth; });
+  await shot(page, '05-porte-droite');
+  await page.locator('#fzView').evaluate((v) => { v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2; });
+  await page.locator('.fz-it').first().click();
+  await shot(page, '06-fiche');
+  await page.locator('.fz-card [data-k="move"]').click();
+  await shot(page, '07-deplacer');
+  await page.locator('[data-a="move-end"]').click();
+  await page.locator('.fz-plus').click();
+  await shot(page, '08-ajouter');
+  await context.close();
+
+  const vide = await open(browser, { width: 390, height: 844 }, (() => { const d = buildData(); d.foodlog = '{}'; d.foodlib = JSON.stringify(JSON.parse(d.foodlib).map((f) => ({ ...f, fav: 0 }))); return d; })());
+  await vide.page.locator('#kzJars').click();
+  await shot(vide.page, '09-vide', 1800);
+  await vide.context.close();
+
+  const large = await open(browser, { width: 1024, height: 768 }, fullData());
+  await large.page.locator('#kzJars').click();
+  await shot(large.page, '10-tablette', 1800);
+  await large.context.close();
+
+  const partiel = await open(browser, { width: 390, height: 844 }, buildData());
+  await partiel.page.locator('#kzJars').click();
+  await shot(partiel.page, '12-partiel', 1800);
+  await partiel.page.locator('#fzView').evaluate((v) => { v.scrollLeft = 0; });
+  await shot(partiel.page, '13-partiel-porte');
+  await partiel.context.close();
+
+  const se = await open(browser, { width: 375, height: 667 }, fullData());
+  await se.page.locator('#kzJars').click();
+  await shot(se.page, '11-petit-ecran', 1800);
+  await se.context.close();
+});

@@ -77,7 +77,8 @@ test('livre de recettes', async ({ browser }) => {
   await page.clock.runFor(2500);
   await page.locator('#kzScale').click(); await shot(page, '9-balance');
   await page.keyboard.press('Escape');
-  await page.locator('#kzJars').click(); await shot(page, '10-recherche');
+  await page.locator('#kzJars').click(); await page.clock.runFor(1500);
+  await page.locator('.fz [data-a="list"]').click(); await shot(page, '10-recherche');
   await expect(page.locator('#foodresults .fr').first()).toContainText(/Bolo|Omelette|Porridge/);
   await context.close();
 });

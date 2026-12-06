@@ -1,7 +1,7 @@
 // ---- La cuisine de la Nutrition ----
 // L'ambiance suit le soleil (jour, coucher de soleil, nuit : src/nutrition/kitchen.js, sous le nom KIT) ;
 // la balance affiche les calories notées aujourd'hui et, touchée, propose les façons de noter un repas ;
-// les bocaux ouvrent « Mes aliments ».
+// les bocaux ouvrent « Mes aliments », le frigo (22-frigo.js).
 let KZ_T = null;
 function renderKitchen() {
   const hub = document.getElementById('nutHub'), img = document.getElementById('kzImg'); if (!hub || !img) return;
@@ -51,7 +51,7 @@ function kitchenScaleSheet() {
   });
 }
 document.getElementById('kzScale').onclick = kitchenScaleSheet;
-document.getElementById('kzJars').onclick = () => { goToday(); openPicker(); };
+// les bocaux : le frigo, « Mes aliments » (22-frigo.js)
 // à l'arrivée dans la Nutrition, l'heure a pu changer : on relit l'ambiance ; et une première fois au lancement
 const _svKZ = showView;
 showView = function (v) { const r = _svKZ.apply(this, arguments); if (v === 'nutrition') try { renderKitchen(); } catch (e) { console.error(e); } return r; };

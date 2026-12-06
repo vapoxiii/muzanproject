@@ -1,0 +1,175 @@
+/* ===== Le frigo de la Nutrition (Mes aliments) : src/legacy/22-frigo.js =====
+   Une scène plein écran, gardée en mémoire entre deux visites. Le frigo est une seule image (le fond),
+   les produits sont posés dessus en pixels de cette image (« monde », 1199 × 1312) puis le tout est mis à
+   l'échelle de l'écran. Bords d'étagère, bacs et balconnets repassent devant les produits (calques
+   découpés dans le fond). Ouverture : portes, lumière, léger rapprochement de la caméra. */
+
+html.fz-lock, html.fz-lock body{overflow:hidden}
+/* depuis le frigo, la liste d'aliments et le scanner s'ouvrent par-dessus */
+html.fz-lock #picker, html.fz-lock .scanner{z-index:86}
+
+.fz{position:fixed; inset:0; z-index:78; display:flex; flex-direction:column; overflow:hidden; background:#EEE8FA; opacity:0; transition:opacity .24s ease; -webkit-user-select:none; user-select:none}
+.fz.vis{opacity:1}
+.fz-bg{position:absolute; inset:-48px; background:#E6DDF7 50% 46% / cover no-repeat; filter:blur(24px) saturate(1.08) brightness(1.06); opacity:.85; pointer-events:none}
+.fz-bg::after{content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(246,244,251,.9) 0, rgba(246,244,251,.42) 22%, rgba(246,244,251,.3) 70%, rgba(246,244,251,.9) 100%)}
+
+/* barre du haut : retour, titre, ajouter */
+.fz-top{position:relative; z-index:3; display:flex; align-items:center; gap:6px; padding:calc(6px + env(safe-area-inset-top)) 10px 4px}
+.fz-back{display:inline-flex; align-items:center; gap:7px; min-width:44px; min-height:40px; padding:0 12px 0 10px; border:0; border-radius:999px; background:rgba(255,255,255,.72); color:var(--head); font-size:14px; font-weight:650; cursor:pointer; box-shadow:0 4px 14px rgba(70,46,150,.08)}
+.fz-tt{flex:1; min-width:0; text-align:center}
+.fz-t{margin:0; font-family:var(--display); font-size:20px; font-weight:800; letter-spacing:-.015em; line-height:1.15; color:var(--head)}
+.fz-s{margin:1px 0 0; font-size:12px; font-weight:550; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.fz-plus{flex:0 0 auto; display:grid; place-items:center; width:40px; height:40px; padding:0; border:0; border-radius:50%; background:var(--hot1); color:#fff; cursor:pointer; box-shadow:var(--sh-cta)}
+.fz-back:active, .fz-plus:active{transform:scale(.95)}
+.fz-top .fz-side{min-width:92px; display:flex}
+.fz-top .fz-side.r{justify-content:flex-end}
+
+/* la vue : défile de côté sur un téléphone (portes), centrée sur l'intérieur */
+.fz-view{position:relative; z-index:2; flex:1; min-height:0; overflow-x:auto; overflow-y:hidden; overscroll-behavior:contain; scrollbar-width:none; -webkit-overflow-scrolling:touch; scroll-snap-type:x proximity; touch-action:pan-x}
+.fz-view::-webkit-scrollbar{display:none}
+.fz-track{position:relative; height:100%}
+.fz-snap{position:absolute; top:0; width:1px; height:1px; scroll-snap-align:center; pointer-events:none}
+.fz-cam{position:absolute; inset:0; overflow:hidden; transform-origin:var(--cx, 50%) var(--cy, 50%); transition:transform .95s cubic-bezier(.2,.72,.14,1)}
+.fz.shut .fz-cam{transform:scale(.93); transition:none}
+.fz.leaving .fz-cam{transform:scale(.965); transition:transform .3s ease}
+.fz-world{position:absolute; left:0; top:0; width:1199px; height:1312px; transform-origin:0 0; perspective:2400px; perspective-origin:748px 590px}
+.fz-fond{position:absolute; left:0; top:0; width:1199px; height:1312px; max-width:none; pointer-events:none; -webkit-user-drag:none;
+  /* bords fondus dans le flou du fond (écrans larges, où l'image ne remplit pas tout) */
+  -webkit-mask-image:linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%), linear-gradient(180deg, transparent 0, #000 3%, #000 96%, transparent 100%);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%), linear-gradient(180deg, transparent 0, #000 3%, #000 96%, transparent 100%);
+  mask-composite:intersect}
+
+/* la lumière de l'intérieur s'allume à l'ouverture */
+.fz-light{position:absolute; left:486px; top:170px; width:526px; height:866px; z-index:75; pointer-events:none; border-radius:8px;
+  background:radial-gradient(ellipse 70% 40% at 50% 8%, rgba(36,20,74,.35), rgba(26,14,58,.72)); opacity:0; transition:opacity .5s ease .12s}
+.fz.shut .fz-light{opacity:1; transition:none}
+
+/* les produits */
+.fz-items{position:absolute; inset:0}
+.fz-it{position:absolute; left:0; top:0; padding:0; border:0; background:none; cursor:pointer; transform:translate(var(--x), var(--y)); transition:transform .4s var(--ease); touch-action:manipulation}
+.fz-it img{display:block; width:100%; height:100%; object-fit:contain; pointer-events:none; -webkit-user-drag:none; filter:drop-shadow(0 7px 5px rgba(42,22,92,.26)); opacity:0; transition:opacity .28s ease, transform .2s ease}
+.fz-it.ld img{opacity:1}
+.fz-it:active img{transform:scale(.96)}
+.fz-it:focus-visible{outline:4px solid var(--hot1); outline-offset:6px; border-radius:18px}
+.fz-it.sel img{filter:drop-shadow(0 0 10px rgba(178,140,246,.95)) drop-shadow(0 7px 5px rgba(42,22,92,.26))}
+/* entrée à l'ouverture : les produits se posent, l'un après l'autre */
+.fz.reveal .fz-it.ld img{animation:fzSettle .42s cubic-bezier(.2,.8,.2,1) both; animation-delay:var(--d, 0ms)}
+@keyframes fzSettle{from{opacity:0; transform:translateY(8px) scale(.97)} to{opacity:1; transform:none}}
+/* un nouveau venu est déposé sur l'étagère, avec un petit rebond */
+.fz-it.new.ld img, .fz.reveal .fz-it.new.ld img{animation:fzDrop .66s cubic-bezier(.3,.62,.3,1) both; animation-delay:var(--d, 0ms)}
+@keyframes fzDrop{0%{opacity:0; transform:translateY(-46px) scale(.92)} 50%{opacity:1; transform:translateY(4px) scale(1.01)} 68%{transform:translateY(-4px)} 84%{transform:translateY(1.5px)} 100%{opacity:1; transform:none}}
+/* sortie discrète */
+.fz-it.out{pointer-events:none}
+.fz-it.out img{opacity:0 !important; transform:translateY(-8px) scale(.9); transition:opacity .22s ease, transform .22s ease; animation:none}
+
+/* calques : bords d'étagère, bacs, balconnets (repassent devant les produits) */
+.fz-cq{position:absolute; background-repeat:no-repeat; pointer-events:none}
+
+/* noms des compartiments : discrets, pour se repérer quand un étage est vide ou pendant un déplacement */
+.fz-lab{position:absolute; z-index:80; transform:translate(-50%, -50%); padding:6px 16px; border-radius:999px; background:rgba(255,255,255,.8); color:var(--head); font-size:21px; font-weight:650; letter-spacing:-.005em; white-space:nowrap; pointer-events:none; opacity:0; transition:opacity .3s ease; box-shadow:0 6px 18px rgba(70,46,150,.12)}
+.fz-lab.porte{width:124px; padding:8px 10px; border-radius:18px; white-space:normal; text-align:center; line-height:1.2}
+.fz-lab.vide{opacity:.85}
+.fz-lab.porte.vide{opacity:0}
+.fz.voit-g:not(.moving) .fz-lab.porte.vide[data-comp="pg"], .fz.voit-d:not(.moving) .fz-lab.porte.vide[data-comp="pd"]{opacity:.85}
+.fz.moving .fz-lab{opacity:0}
+
+/* déplacement : les emplacements apparaissent */
+.fz-slots{position:absolute; inset:0; z-index:96; display:none}
+.fz.moving .fz-slots{display:block}
+.fz-slot{position:absolute; padding:0; border:3px dashed rgba(123,77,230,.55); border-radius:18px; background:rgba(123,77,230,.08); cursor:pointer; transition:background .15s ease}
+.fz-slot.pris{border-style:solid; border-color:rgba(123,77,230,.32); background:rgba(123,77,230,.04)}
+.fz-slot.ici{border-color:var(--hot1); background:rgba(123,77,230,.18)}
+.fz-slot:active{background:rgba(123,77,230,.24)}
+
+/* portes fermées (avant l'ouverture) : acier brossé lavande, poignées au milieu */
+.fz-door{position:absolute; top:104px; width:419px; height:976px; z-index:90; border-radius:12px; pointer-events:none; backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  background:
+    linear-gradient(90deg, rgba(255,255,255,0) 0, rgba(255,255,255,.34) 16%, rgba(255,255,255,0) 30%, rgba(255,255,255,.16) 58%, rgba(255,255,255,0) 74%),
+    linear-gradient(180deg, rgba(255,255,255,.22) 0, rgba(255,255,255,0) 14%, rgba(0,0,0,0) 86%, rgba(30,16,70,.18) 100%),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.045) 0 1px, rgba(20,10,50,.04) 1px 3px),
+    linear-gradient(180deg, #A79DCB 0%, #9086B8 45%, #7B71A4 100%);
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.2), inset 0 0 46px rgba(30,16,70,.28), 0 24px 46px rgba(30,16,70,.22);
+  transition:transform .7s cubic-bezier(.36,0,.18,1), opacity .24s ease .5s}
+.fz-door-g{left:330px; transform-origin:0 50%}
+.fz-door-d{left:749px; transform-origin:100% 50%}
+.fz-door i{position:absolute; top:360px; width:18px; height:300px; border-radius:9px; background:linear-gradient(90deg, #7f76a8, #f4f0ff 46%, #a59dcb 62%, #655c8e); box-shadow:0 6px 12px rgba(20,10,50,.34)}
+.fz-door-g i{right:24px}
+.fz-door-d i{left:24px}
+.fz-seam{position:absolute; left:744px; top:120px; width:10px; height:944px; z-index:91; border-radius:5px; pointer-events:none; background:linear-gradient(180deg, rgba(214,190,255,0), rgba(214,190,255,.95) 30%, rgba(214,190,255,.95) 70%, rgba(214,190,255,0)); filter:blur(3px); opacity:0}
+.fz.shut .fz-door{transform:none; opacity:1; transition:none}
+.fz.opening .fz-seam{animation:fzSeam .5s ease both}
+@keyframes fzSeam{0%{opacity:0} 30%{opacity:1} 100%{opacity:0}}
+.fz-door-g{transform:rotateY(-116deg); opacity:0}
+.fz-door-d{transform:rotateY(116deg); opacity:0}
+.fz.steady .fz-door, .fz.steady .fz-seam{visibility:hidden}
+.fz.closing .fz-door{transition:transform .34s cubic-bezier(.5,0,.6,1), opacity .12s ease}
+.fz.closing .fz-door-g, .fz.closing .fz-door-d{transform:none; opacity:1}
+
+/* barre du bas : conseil, attente, liste */
+.fz-bar{position:relative; z-index:3; display:flex; align-items:center; gap:8px; min-height:54px; padding:6px 12px calc(8px + var(--sab))}
+.fz-hint{flex:1; min-width:0; margin:0; font-size:12.5px; font-weight:550; color:var(--muted); line-height:1.35}
+.fz-pill{flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:0 14px; border:0; border-radius:999px; background:rgba(255,255,255,.82); color:var(--head); font-size:13px; font-weight:650; cursor:pointer; box-shadow:0 4px 14px rgba(70,46,150,.08)}
+.fz-pill b{display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:999px; background:var(--hot1); color:#fff; font-size:11.5px}
+.fz-pill.on{background:var(--hot1); color:#fff}
+
+/* frigo vide */
+.fz-empty{position:absolute; left:50%; top:50%; z-index:4; width:min(84%, 300px); transform:translate(-50%, -46%); padding:18px 18px 16px; border-radius:24px; background:rgba(255,255,255,.9); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); text-align:center; box-shadow:var(--sh-float)}
+.fz-empty b{display:block; font-family:var(--display); font-size:18px; font-weight:800; color:var(--head); letter-spacing:-.01em}
+.fz-empty p{margin:6px 0 12px; font-size:13.5px; color:var(--muted)}
+
+/* fiche d'un produit */
+.fz-card .sheeth .st{min-width:0; overflow-wrap:anywhere}
+.fz-hero{display:flex; align-items:center; gap:14px; margin:-2px 0 12px}
+.fz-hero img{flex:0 0 auto; width:108px; height:108px; object-fit:contain; filter:drop-shadow(0 8px 8px rgba(42,22,92,.18))}
+.fz-tags{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px}
+.fz-tag{display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:999px; background:var(--tint); color:var(--hot1); font-size:12px; font-weight:650}
+.fz-tag.g{background:var(--surf2); color:var(--muted)}
+.fz-nut{margin:0; font-size:14px; color:var(--txt)}
+.fz-nut b{font-weight:750}
+.fz-nut small{display:block; margin-top:3px; font-size:12.5px; color:var(--muted)}
+.fz-where{margin:2px 0 0; font-size:12.5px; color:var(--muted)}
+.fz-acts{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px}
+.fz-acts .tr-btn{min-height:46px; padding:0 10px; gap:6px; font-size:14px}
+.fz-acts .tr-btn.ghost{font-size:13.5px}
+.fz-acts .main{grid-column:1 / -1}
+.fz-acts .tr-btn.ghost svg{color:var(--hot1)}
+
+/* ajouter au frigo, en attente */
+.fz-q{display:flex; align-items:center; gap:8px; height:44px; padding:0 12px; margin:0 0 10px; border-radius:14px; background:var(--surf2); color:var(--muted)}
+.fz-q input{flex:1; min-width:0; height:100%; border:0; background:none; color:var(--txt); font-size:16px; outline:none}
+.fz-sec{margin:14px 0 6px; font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted2)}
+.fz-row{display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--line)}
+.fz-row:last-child{border-bottom:0}
+.fz-th{flex:0 0 auto; display:grid; place-items:center; width:46px; height:46px; border-radius:12px; background:var(--surf2); overflow:hidden; color:var(--muted); font-weight:700; font-size:16px}
+.fz-th img{width:42px; height:42px; object-fit:contain}
+.fz-rn{flex:1; min-width:0}
+.fz-rn b{display:block; font-size:14.5px; font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.fz-rn small{display:block; font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.fz-star, .fz-in{flex:0 0 auto; display:grid; place-items:center; width:38px; height:38px; padding:0; border:0; border-radius:50%; background:var(--surf2); color:var(--muted2); cursor:pointer}
+.fz-star.on{color:#E2A400; background:#FFF6DC}
+.fz-in.on{background:var(--tint); color:var(--hot1)}
+.fz-in.add{background:var(--hot1); color:#fff}
+.fz-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(78px, 1fr)); gap:8px}
+.fz-pick{display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 4px 6px; border:0; border-radius:14px; background:var(--surf2); color:var(--txt); font-size:11.5px; font-weight:600; line-height:1.2; text-align:center; cursor:pointer}
+.fz-pick img{width:56px; height:56px; object-fit:contain}
+.fz-pick.on{background:var(--tint); box-shadow:inset 0 0 0 2px var(--hot1)}
+.fz-form{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.fz-form label{display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:var(--muted)}
+.fz-form label.w{grid-column:1 / -1}
+.fz-form input{height:44px; padding:0 12px; border:0; border-radius:12px; background:var(--surf2); color:var(--txt); font-size:16px}
+.fz-ref{margin:10px 0 0; padding:10px 12px; border-radius:14px; background:var(--tint2); font-size:12.5px; color:var(--txt)}
+.fz-ref button{margin-top:6px; padding:0; border:0; background:none; color:var(--hot1); font-weight:700; font-size:13px; cursor:pointer}
+.fz-note{margin:6px 0 0; font-size:12.5px; color:var(--muted)}
+
+@media (min-width:700px){
+  .fz-top{padding-left:18px; padding-right:18px}
+  .fz-bar{justify-content:center}
+  .fz-hint{flex:0 1 auto}
+}
+@media (prefers-reduced-motion:reduce){
+  .fz-door, .fz-seam, .fz-light{display:none}
+  .fz-cam, .fz.shut .fz-cam, .fz.leaving .fz-cam{transform:none; transition:none}
+  .fz-it, .fz-it img{transition:none}
+  .fz .fz-it img{animation:none !important}
+}

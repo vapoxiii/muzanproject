@@ -3,8 +3,8 @@
      sans réseau, instantanément.
    - Ouverture de l'app (navigation) : page en cache, puis réseau si absente.
    - Autres fichiers du site : cache d'abord.
-   - Illustrations des exercices (exos/) : gardées au premier affichage dans un cache à part,
-     qui survit aux mises à jour (leurs noms changent quand l'image change).
+   - Illustrations des exercices (exos/) et aliments du frigo (frigo/) : gardés au premier affichage
+     dans un cache à part, qui survit aux mises à jour (leurs noms changent quand l'image change).
    - Rien n'est intercepté hors du site (serveur du compte, IA, Open Food Facts). */
 
 const VERSION = '__VERSION__';
@@ -12,6 +12,7 @@ const FILES = __FILES__;
 const CACHE = 'ms-' + VERSION;
 const SHELL = './index.html';
 const EXOS = 'exos-1';
+const FRIGO = 'frigo-1';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -47,9 +48,10 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-  if (url.pathname.includes('/exos/')) {
+  const lazy = url.pathname.includes('/exos/') ? EXOS : url.pathname.includes('/frigo/') ? FRIGO : null;
+  if (lazy) {
     event.respondWith(
-      caches.open(EXOS).then(async (cache) => {
+      caches.open(lazy).then(async (cache) => {
         const hit = await cache.match(req);
         if (hit) return hit;
         const res = await fetch(req);

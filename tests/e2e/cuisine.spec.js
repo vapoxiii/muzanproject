@@ -1,5 +1,5 @@
 // Nutrition : la cuisine. L'ambiance suit le soleil (jour, coucher de soleil, nuit, une image chacun), la balance affiche les calories du jour et propose les façons de noter un
-// repas, les bocaux ouvrent « Mes aliments », les tuiles restent là (scanner compris).
+// repas, les bocaux ouvrent « Mes aliments » (le frigo), les tuiles restent là (scanner compris).
 import { test, expect } from '@playwright/test';
 import { buildData, FIXED_NOW } from '../fixtures/data-v1.js';
 import { startServer, offlineThirdParties, seedLocalStorage, showView, collectErrors, settle } from './helpers.js';
@@ -50,8 +50,11 @@ test('la cuisine : image du jour, balance qui affiche les calories, ses quatre f
   await page.locator('.kz-sheet [data-k="meals"]').click();
   await expect(page.locator('#np-repas')).toBeVisible();
   await page.locator('#v-nutrition .ps [data-back]').click();
-  // les bocaux : mes aliments
+  // les bocaux : le frigo (Mes aliments) ; sa liste ouvre la recherche d'aliments, par-dessus
   await page.locator('#kzJars').click();
+  await expect(page.locator('.fz')).toBeVisible();
+  await page.clock.runFor(1500);
+  await page.locator('.fz [data-a="list"]').click();
   await expect(page.locator('#picker')).toBeVisible();
   expect(errors.filter((e) => !/camera|getUserMedia|NotAllowed|NotFound|Quagga|video/i.test(e))).toEqual([]);
   await context.close();
