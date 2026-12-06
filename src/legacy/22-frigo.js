@@ -276,12 +276,14 @@ function fzClick(e) {
 }
 
 // ---- Fiche d'un produit ----
+// (espaces insécables : une valeur ne se sépare jamais de sa lettre ni de son unité)
 function fzNutLine(f) {
-  const mac = 'P ' + frNum(f.p) + ' · G ' + (f.g != null ? frNum(f.g) : '–') + ' · L ' + (f.l != null ? frNum(f.l) : '–');
+  const N = '\u00a0';
+  const mac = 'P' + N + frNum(f.p) + ' · G' + N + (f.g != null ? frNum(f.g) : '–') + ' · L' + N + (f.l != null ? frNum(f.l) : '–');
   const am = RCP.unitAmount(f.u);
-  const cent = am && am.per !== 100 ? '<small>Pour 100 ' + am.unit + ' : ' + nf(f.k * 100 / am.per) + ' kcal · P ' + frNum(Math.round(f.p * 1000 / am.per) / 10) +
-    (f.g != null ? ' · G ' + frNum(Math.round(f.g * 1000 / am.per) / 10) : '') + (f.l != null ? ' · L ' + frNum(Math.round(f.l * 1000 / am.per) / 10) : '') + '</small>' : '';
-  return '<p class="fz-nut"><b>' + nf(f.k) + ' kcal</b> pour ' + esc(f.u) + ' · ' + mac + cent + '</p>';
+  const cent = am && am.per !== 100 ? '<small>Pour 100' + N + am.unit + ' : ' + nf(f.k * 100 / am.per) + N + 'kcal · P' + N + frNum(Math.round(f.p * 1000 / am.per) / 10) +
+    (f.g != null ? ' · G' + N + frNum(Math.round(f.g * 1000 / am.per) / 10) : '') + (f.l != null ? ' · L' + N + frNum(Math.round(f.l * 1000 / am.per) / 10) : '') + '</small>' : '';
+  return '<p class="fz-nut"><b>' + nf(f.k) + N + 'kcal</b> pour ' + esc(f.u).replace(/ /g, N) + ' · ' + mac + cent + '</p>';
 }
 function fzWhen(j) {
   if (!isFinite(j)) return '';
