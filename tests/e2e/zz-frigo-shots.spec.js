@@ -37,6 +37,18 @@ function nouveauxData() {
   return d;
 }
 
+// la troisième série : plats, sodas et chocolat redessinés, épicerie
+function platsData() {
+  const d = buildData();
+  const lib = JSON.parse(d.foodlib);
+  const add = [['Pizza 4 fromages', '1/2'], ['Sushis saumon', '8 pièces'], ['Coca-Cola', '33 cl'], ['Coca-Cola Zéro', '33 cl'], ['Milka', '20 g'], ['Madeleines', '2'],
+    ['Yaourt aux fruits rouges', '1 pot'], ['Kéfir', '20 cl'], ['Melon', '1/4'], ['Cerises', '150 g'], ['Citron', '1'], ['Sauce tomate', '100 g'], ['Olives vertes', '30 g'],
+    ['Biscottes', '2'], ['Muffin chocolat', '1'], ['Éclair au chocolat', '1'], ['Magnum', '1'], ['Lasagnes bolognaise', '300 g'], ['Soupe de légumes', '25 cl'], ['Smoothie', '25 cl']];
+  add.forEach(([n, u], i) => lib.push({ id: 'c17720000000' + String(i).padStart(2, '0'), n, k: 100, p: 5, g: 10, l: 3, u, fav: 1 }));
+  d.foodlib = JSON.stringify(lib);
+  return d;
+}
+
 async function open(browser, size, data) {
   const context = await browser.newContext({ viewport: size, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   await offlineThirdParties(context, srv.url);
@@ -100,6 +112,11 @@ test('frigo', async ({ browser }) => {
   await nvt.page.locator('#kzJars').click();
   await shot(nvt.page, '15-nouveaux-tablette', 2600);
   await nvt.context.close();
+
+  const pl = await open(browser, { width: 1024, height: 768 }, platsData());
+  await pl.page.locator('#kzJars').click();
+  await shot(pl.page, '16-plats-tablette', 2600);
+  await pl.context.close();
 
   const se = await open(browser, { width: 375, height: 667 }, fullData());
   await se.page.locator('#kzJars').click();

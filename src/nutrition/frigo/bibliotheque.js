@@ -27,6 +27,7 @@ export const CATEGORIES = [
   { id: 'laitiers', nom: 'Produits laitiers et fromages', zone: 'e2', alt: ['e1', 'portes'] },
   { id: 'desserts', nom: 'Desserts', zone: 'e2', alt: ['e1'] },
   { id: 'viandes', nom: 'Viandes, poissons et protéines', zone: 'e3', alt: ['e2', 'e4'] },
+  { id: 'plats', nom: 'Plats préparés', zone: 'e3', alt: ['e2', 'e4'] },
   { id: 'feculents', nom: 'Féculents et céréales', zone: 'e4', alt: ['e1', 'e3'] },
   { id: 'legumineuses', nom: 'Légumineuses et accompagnements', zone: 'e4', alt: ['e1', 'e3'] },
   { id: 'petit-dej', nom: 'Petit-déjeuner', zone: 'e4', alt: ['e1', 'portes'] },
@@ -46,17 +47,22 @@ export const ALIMENTS = [
   { id: 'fromage-blanc', n: 'Fromage blanc', cat: 'laitiers', t: 9, keys: ['fromage blanc', 'faisselle'], seed: 'f2' },
   { id: 'cottage-cheese', n: 'Cottage cheese', cat: 'laitiers', t: 9, keys: ['cottage'], var: ['cottage-cheese-a'] },
   { id: 'cottage-cheese-a', n: 'Cottage cheese', cat: 'laitiers', t: 9, keys: [], var: ['cottage-cheese'] },
-  { id: 'oeufs', n: 'Œufs', cat: 'laitiers', t: W(16), keys: ['oeuf'], seed: 'f3' },
+  { id: 'oeufs', n: 'Œufs', cat: 'laitiers', t: W(16), keys: ['oeuf', 'omelette'], seed: 'f3' },
   { id: 'mozzarella', n: 'Mozzarella', cat: 'laitiers', t: W(16), keys: ['mozzarella', 'mozza', 'burrata'] },
-  { id: 'emmental', n: 'Emmental', cat: 'laitiers', t: W(15), keys: ['emmental', 'gruyere', 'comte', 'fromage rape', 'fromage', 'babybel', 'leerdammer', 'cheddar', 'gouda', 'raclette', 'tomme', 'cantal', 'mimolette', 'beaufort', 'abondance', 'edam', 'maasdam'], seed: 'f18' },
+  { id: 'emmental', n: 'Emmental', cat: 'laitiers', t: W(15), keys: ['emmental', 'gruyere', 'comte', 'fromage', 'leerdammer', 'cheddar', 'gouda', 'raclette', 'tomme', 'cantal', 'mimolette', 'beaufort', 'abondance', 'edam', 'maasdam'], seed: 'f18' },
   { id: 'parmesan', n: 'Parmesan', cat: 'laitiers', t: 13, keys: ['parmesan', 'parmigiano', 'grana padano'] },
   { id: 'feta', n: 'Feta', cat: 'laitiers', t: 9, keys: ['feta'] },
   { id: 'beurre', n: 'Beurre', cat: 'laitiers', zone: 'portes', alt: ['e2'], t: W(15), keys: ['beurre'] },
-  { id: 'creme-fraiche', n: 'Crème fraîche', cat: 'laitiers', t: 9, keys: ['creme fraiche', 'creme epaisse', 'creme legere', 'creme liquide', 'creme entiere', 'creme semi epaisse', 'creme cuisine', 'creme aigre', 'sour cream'] },
+  { id: 'creme-fraiche', n: 'Crème fraîche', cat: 'laitiers', t: 9, keys: ['creme fraiche', 'creme epaisse', 'creme legere', 'creme entiere', 'creme semi epaisse', 'creme cuisine', 'creme aigre', 'sour cream'] },
   { id: 'camembert', n: 'Camembert', cat: 'laitiers', t: W(13), keys: ['camembert', 'brie', 'coulommiers', 'chaource', 'neufchatel', 'munster', 'reblochon', 'saint marcellin', 'mont d or', 'vacherin', 'carre de l est'] },
   { id: 'chevre', n: 'Chèvre', cat: 'laitiers', t: W(16), keys: ['chevre', 'fromage de chevre', 'buche de chevre', 'crottin', 'sainte maure', 'picodon', 'rocamadour', 'valencay', 'chabichou'] },
   { id: 'fromage-frais', n: 'Fromage frais', cat: 'laitiers', t: 9, keys: ['fromage frais', 'fromage a tartiner', 'st moret', 'saint moret', 'philadelphia', 'boursin', 'kiri', 'vache qui rit', 'carre frais', 'ricotta', 'mascarpone', 'cream cheese', 'petit suisse'] },
   { id: 'blancs-oeufs', n: 'Blancs d’œufs', cat: 'laitiers', alt: ['portes', 'e1'], t: 19, keys: ['blanc d oeuf', 'blanc oeuf', 'egg white'] },
+  { id: 'yaourt-fruits', n: 'Yaourt aux fruits', cat: 'laitiers', t: 8, keys: ['yaourt aux fruits', 'yaourt fruits', 'yaourt a la fraise', 'yaourt fraise', 'yaourt aromatise', 'activia'] },
+  { id: 'kefir', n: 'Kéfir', cat: 'laitiers', alt: ['portes', 'e1'], t: 15, keys: ['kefir', 'lait fermente', 'yaourt a boire', 'yop', 'actimel', 'lassi', 'lait ribot', 'ayran'] },
+  { id: 'fromage-rape', n: 'Fromage râpé', cat: 'laitiers', t: 18, keys: ['fromage rape', 'emmental rape', 'gruyere rape', 'parmesan rape', 'rape'] },
+  { id: 'creme-liquide', n: 'Crème liquide', cat: 'laitiers', alt: ['portes', 'e1'], t: 17, keys: ['creme liquide', 'creme fleurette', 'creme entiere liquide', 'creme de soja', 'creme cuisine liquide'] },
+  { id: 'mini-fromages', n: 'Mini fromages', cat: 'laitiers', t: 16, keys: ['mini fromage', 'babybel', 'fromage portion', 'portion de fromage', 'petit fromage', 'apericube'] },
   { id: 'lait-brique', n: 'Lait', cat: 'boissons', t: 22, keys: ['lait'], seed: 'f16', var: ['lait-bouteille'] },
   { id: 'lait-bouteille', n: 'Lait', cat: 'boissons', t: 24, keys: [], seed: 'f16', var: ['lait-brique'] },
   // viandes, poissons et protéines (barquettes ; les pièces crues sont d'autres illustrations)
@@ -86,14 +92,27 @@ export const ALIMENTS = [
   { id: 'surimi', n: 'Surimi', cat: 'viandes', t: W(16), keys: ['surimi', 'baton de crabe', 'crabe'] },
   { id: 'tofu', n: 'Tofu', cat: 'viandes', t: W(15), keys: ['tofu', 'tempeh', 'seitan', 'proteine de soja', 'soja texture', 'steak vegetal', 'hache vegetal', 'galette vegetale'] },
   { id: 'nuggets', n: 'Nuggets', cat: 'viandes', t: W(16), keys: ['nugget', 'pane', 'panee', 'poulet pane', 'escalope panee', 'poisson pane', 'cordon bleu', 'tender', 'croquette'] },
+  // plats préparés
+  { id: 'boite-repas', n: 'Boîte repas', cat: 'plats', t: W(18), keys: ['bowl', 'plat', 'meal prep', 'menu', 'repas', 'assiette', 'curry', 'risotto', 'chili', 'paella', 'tajine', 'blanquette', 'boeuf bourguignon', 'pot au feu', 'plat cuisine', 'gamelle', 'riz cantonais', 'riz saute', 'wok'] },
+  { id: 'pizza', n: 'Pizza', cat: 'plats', t: W(22), keys: ['pizza', 'calzone', 'flammekueche', 'tarte flambee'] },
+  { id: 'sandwich', n: 'Sandwich', cat: 'plats', t: 13, keys: ['sandwich', 'croque', 'croque monsieur', 'panini', 'tartine', 'club sandwich', 'jambon beurre'] },
+  { id: 'salade-composee', n: 'Salade composée', cat: 'plats', t: W(17), keys: ['salade', 'salade composee', 'salade cesar', 'poke', 'poke bowl', 'buddha', 'buddha bowl', 'taboule', 'salade nicoise', 'coleslaw', 'salade de pates', 'salade de riz', 'salade de quinoa', 'crudites'] },
+  { id: 'soupe', n: 'Soupe', cat: 'plats', t: 19, keys: ['soupe', 'veloute', 'gaspacho', 'bouillon', 'potage', 'minestrone', 'creme de legumes'] },
+  { id: 'sushis', n: 'Sushis', cat: 'plats', t: W(19), keys: ['sushi', 'maki', 'california', 'sashimi', 'chirashi', 'temaki', 'onigiri'] },
+  { id: 'burger', n: 'Burger', cat: 'plats', t: W(14), keys: ['burger', 'cheeseburger', 'hamburger', 'big mac', 'whopper', 'chicken burger'] },
+  { id: 'frites', n: 'Frites', cat: 'plats', t: 16, keys: ['frite', 'potatoes', 'pommes frites', 'pommes noisettes', 'pommes dauphines', 'pommes sautees', 'rosti'] },
+  { id: 'lasagnes', n: 'Lasagnes', cat: 'plats', t: W(20), keys: ['lasagne', 'gratin', 'gratin dauphinois', 'hachis parmentier', 'parmentier', 'moussaka', 'cannelloni', 'plat au four'] },
+  { id: 'quiche', n: 'Quiche', cat: 'plats', t: W(22), keys: ['quiche', 'tarte salee', 'quiche lorraine', 'tourte', 'tarte aux poireaux', 'tarte au thon'] },
+  { id: 'nouilles', n: 'Nouilles', cat: 'plats', t: 17, keys: ['nouille', 'ramen', 'pho', 'yum yum', 'udon', 'soba', 'pad thai', 'nouilles instantanees'] },
+  { id: 'raviolis', n: 'Raviolis', cat: 'plats', t: W(19), keys: ['ravioli', 'raviole', 'tortellini', 'gnocchi', 'cappelletti', 'gyoza', 'dim sum'] },
   // féculents et céréales
   { id: 'riz', n: 'Riz', cat: 'feculents', t: 21, keys: ['riz', 'basmati'], seed: 'f6' },
-  { id: 'pates', n: 'Pâtes', cat: 'feculents', t: 22, keys: ['pates', 'penne', 'spaghetti', 'tagliatelle', 'macaroni', 'fusilli', 'coquillettes', 'nouilles', 'linguine', 'ravioli', 'tortellini', 'gnocchi', 'farfalle', 'rigatoni'], seed: 'f7' },
+  { id: 'pates', n: 'Pâtes', cat: 'feculents', t: 22, keys: ['pates', 'penne', 'spaghetti', 'tagliatelle', 'macaroni', 'fusilli', 'coquillettes', 'linguine', 'farfalle', 'rigatoni'], seed: 'f7' },
   { id: 'flocons-avoine', n: 'Flocons d’avoine', cat: 'feculents', t: 21, keys: ['flocons d avoine', 'avoine', 'porridge'], seed: 'f8' },
   { id: 'quinoa', n: 'Quinoa', cat: 'feculents', t: 21, keys: ['quinoa'] },
   { id: 'pommes-de-terre', n: 'Pommes de terre', cat: 'feculents', alt: ['legumes', 'e1'], t: 21, keys: ['pomme de terre', 'patate', 'puree'], seed: 'f23' },
   { id: 'patates-douces', n: 'Patates douces', cat: 'feculents', alt: ['legumes', 'e1'], t: 21, keys: ['patate douce'] },
-  { id: 'wraps', n: 'Wraps', cat: 'feculents', t: W(22), keys: ['wrap'], var: ['tortillas'] },
+  { id: 'wraps', n: 'Wraps', cat: 'feculents', t: W(22), keys: ['wrap', 'kebab', 'tacos', 'burrito'], var: ['tortillas'] },
   { id: 'tortillas', n: 'Tortillas', cat: 'feculents', t: W(22), keys: ['tortilla', 'fajita'], var: ['wraps'] },
   // légumineuses et accompagnements
   { id: 'lentilles', n: 'Lentilles', cat: 'legumineuses', t: 15, keys: ['lentille'], seed: 'f21' },
@@ -112,14 +131,19 @@ export const ALIMENTS = [
   { id: 'brioche', n: 'Brioche', cat: 'petit-dej', t: 19, keys: ['brioche', 'pain au lait', 'pitch', 'pasquier', 'gache', 'pain brioche'] },
   { id: 'chocolat-noisette', n: 'Pâte à tartiner', cat: 'petit-dej', zone: 'portes', alt: ['e1', 'e4'], t: 13, keys: ['pate a tartiner', 'nutella', 'chocolat noisette', 'nocciolata', 'creme de noisette', 'pate chocolat'] },
   { id: 'cacao', n: 'Cacao', cat: 'petit-dej', t: 15, keys: ['cacao', 'chocolat en poudre', 'chocolat chaud', 'nesquik', 'banania', 'poulain', 'van houten', 'ovomaltine', 'boisson chocolatee'] },
-  { id: 'crepes', n: 'Crêpes', cat: 'petit-dej', t: W(19), keys: ['crepe', 'pancake', 'blini', 'galette de sarrasin', 'gaufre'] },
+  { id: 'biscottes', n: 'Biscottes', cat: 'petit-dej', t: 17, keys: ['biscotte', 'pain grille', 'krisprolls', 'cracotte', 'heudebert', 'pain suedois'] },
+  { id: 'pains-burger', n: 'Pains burger', cat: 'petit-dej', t: W(18), keys: ['pain burger', 'pain a burger', 'pain hamburger', 'bun', 'pain hot dog', 'pain pita', 'pita', 'bagel'] },
+  { id: 'sucre', n: 'Sucre', cat: 'petit-dej', t: 12, keys: ['sucre', 'sucre en poudre', 'sucre roux', 'cassonade', 'sucre de canne', 'edulcorant', 'stevia', 'canderel'] },
+  { id: 'crepes', n: 'Crêpes', cat: 'petit-dej', t: W(19), keys: ['crepe', 'pancake', 'blini', 'galette de sarrasin'] },
   // fruits secs et oléagineux
   { id: 'amandes', n: 'Amandes', cat: 'oleagineux', t: W(13), keys: ['amande'], seed: 'f14' },
   { id: 'noix', n: 'Noix', cat: 'oleagineux', t: W(13), keys: ['noix', 'cerneaux'] },
   { id: 'noix-cajou', n: 'Noix de cajou', cat: 'oleagineux', t: W(13), keys: ['cajou'] },
   { id: 'pistaches', n: 'Pistaches', cat: 'oleagineux', t: W(13), keys: ['pistache'] },
   { id: 'noisettes', n: 'Noisettes', cat: 'oleagineux', t: W(13), keys: ['noisette'] },
-  { id: 'raisins-secs', n: 'Raisins secs', cat: 'oleagineux', t: W(13), keys: ['raisins secs', 'raisin sec', 'abricot sec', 'pruneau', 'datte', 'figue seche', 'fruits secs', 'cranberries sechees'] },
+  { id: 'raisins-secs', n: 'Raisins secs', cat: 'oleagineux', t: W(13), keys: ['raisins secs', 'raisin sec', 'cranberries sechees'] },
+  { id: 'dattes', n: 'Dattes', cat: 'oleagineux', t: W(16), keys: ['datte', 'medjool', 'deglet nour'] },
+  { id: 'abricots-secs', n: 'Abricots secs', cat: 'oleagineux', t: 17, keys: ['abricot sec', 'pruneau', 'figue seche', 'fruit sec', 'mangue sechee', 'banane sechee'] },
   { id: 'melange-noix', n: 'Mélange de noix', cat: 'oleagineux', t: W(14), keys: ['melange de noix', 'mix de noix', 'fruits a coque', 'trail mix', 'mixed nuts'] },
   // compléments
   { id: 'whey', n: 'Whey', cat: 'complements', t: 24, keys: ['whey', 'proteine en poudre', 'proteine', 'isolate', 'caseine', 'gainer', 'impact whey', 'gold standard'], seed: 'f12' },
@@ -130,13 +154,18 @@ export const ALIMENTS = [
   { id: 'pre-workout', n: 'Pré-workout', cat: 'complements', t: 12, keys: ['pre workout', 'preworkout', 'pre training', 'bcaa', 'eaa', 'citrulline', 'beta alanine', 'electrolyte', 'booster'] },
   // snacks
   { id: 'barre-proteinee', n: 'Barre protéinée', cat: 'gourmandises', t: W(13), keys: ['barre proteinee', 'barre', 'protein bar'] },
-  { id: 'cookies-proteines', n: 'Cookies', cat: 'gourmandises', t: W(15), keys: ['cookie'] },
-  { id: 'chocolat-noir', n: 'Chocolat noir', cat: 'gourmandises', t: 15, keys: ['chocolat'] },
+  { id: 'cookies-proteines', n: 'Cookies', cat: 'gourmandises', t: W(15), keys: ['cookie proteine', 'protein cookie'] },
+  { id: 'chocolat-noir', n: 'Chocolat noir', cat: 'gourmandises', t: 15, keys: ['chocolat', 'chocolat noir'] },
   { id: 'beurre-cacahuete', n: 'Beurre de cacahuète', cat: 'gourmandises', zone: 'portes', alt: ['e1'], t: 12, keys: ['beurre de cacahuete', 'cacahuete', 'peanut', 'skippy'] },
   { id: 'barre-chocolat', n: 'Barre chocolatée', cat: 'gourmandises', t: W(14), keys: ['barre chocolatee', 'barre chocolat', 'barre au chocolat', 'kinder', 'kinder country', 'kinder bueno', 'bueno', 'kinder maxi', 'mars', 'snickers', 'twix', 'bounty', 'kit kat', 'kitkat', 'lion', 'balisto', 'milky way', 'toblerone', 'crunch', 'nuts'] },
-  { id: 'biscuits-chocolat', n: 'Biscuits au chocolat', cat: 'gourmandises', t: W(17), keys: ['biscuit chocolat', 'biscuit au chocolat', 'biscuit fourre', 'prince', 'bn', 'choco bn', 'oreo', 'pepito', 'petit ecolier', 'pims', 'delichoc'] },
+  { id: 'biscuits-chocolat', n: 'Biscuits au chocolat', cat: 'gourmandises', t: W(17), keys: ['biscuit chocolat', 'biscuit au chocolat', 'biscuit fourre', 'prince', 'bn', 'choco bn', 'oreo', 'pepito', 'petit ecolier', 'pims', 'delichoc', 'cookie'] },
   { id: 'petits-beurre', n: 'Petits-beurre', cat: 'gourmandises', t: W(17), keys: ['petit beurre', 'biscuit', 'biscuit sec', 'sable', 'speculoos', 'galette bretonne', 'st michel', 'saint michel', 'palet breton', 'boudoir', 'langue de chat'] },
   { id: 'bonbons', n: 'Bonbons', cat: 'gourmandises', t: 17, keys: ['bonbon', 'haribo', 'dragibus', 'tagada', 'fraise tagada', 'carambar', 'chewing gum', 'reglisse', 'guimauve', 'marshmallow', 'sucette', 'confiserie', 'smarties', 'm m', 'skittles', 'pastille', 'crocodile'] },
+  { id: 'chocolat-lait', n: 'Chocolat au lait', cat: 'gourmandises', t: 15, keys: ['chocolat au lait', 'chocolat lait', 'chocolat blanc', 'milka', 'kinder chocolat'] },
+  { id: 'madeleines', n: 'Madeleines', cat: 'gourmandises', t: W(16), keys: ['madeleine', 'gateau', 'cake', 'quatre quarts', 'savane', 'financier', 'marbre', 'gateau au yaourt'] },
+  { id: 'gaufres', n: 'Gaufres', cat: 'gourmandises', t: W(18), keys: ['gaufre', 'gaufrette', 'waffle'] },
+  { id: 'muffins', n: 'Muffins', cat: 'gourmandises', t: W(14), keys: ['muffin', 'brownie', 'cupcake', 'gateau au chocolat', 'fondant au chocolat', 'moelleux au chocolat'] },
+  { id: 'barre-cereales', n: 'Barre de céréales', cat: 'gourmandises', t: W(14), keys: ['barre de cereales', 'barre cereales', 'barre aux cereales', 'grany', 'nature valley', 'barre granola', 'barre muesli', 'barre aux fruits'] },
   { id: 'galettes-riz', n: 'Galettes de riz', cat: 'snacks', t: 17, keys: ['galettes de riz', 'galette de riz', 'galette'] },
   { id: 'chips', n: 'Chips', cat: 'snacks', t: 20, keys: ['chips', 'pringles', 'lays', 'doritos', 'monster munch', 'curly', 'tortilla chips'] },
   { id: 'popcorn', n: 'Pop-corn', cat: 'snacks', t: 15, keys: ['pop corn', 'popcorn'] },
@@ -145,10 +174,12 @@ export const ALIMENTS = [
   { id: 'houmous', n: 'Houmous', cat: 'sauces', zone: 'e2', alt: ['portes', 'e1'], t: 9, keys: ['houmous', 'hummus', 'houmos'] },
   // desserts
   { id: 'compote', n: 'Compote', cat: 'desserts', t: 6, keys: ['compote', 'pom pote', 'pom potes'] },
-  { id: 'pudding-proteine', n: 'Pudding protéiné', cat: 'desserts', t: 8, keys: ['pudding'] },
-  { id: 'mousse-proteinee', n: 'Mousse au chocolat', cat: 'desserts', t: 8, keys: ['mousse au chocolat', 'mousse'] },
-  { id: 'glace-proteinee', n: 'Glace', cat: 'desserts', t: 12, keys: ['glace', 'creme glacee', 'magnum', 'ben jerry', 'haagen dazs', 'cornetto', 'esquimau', 'sorbet'] },
-  { id: 'creme-dessert', n: 'Crème dessert', cat: 'desserts', t: W(14), keys: ['creme dessert', 'danette', 'flan', 'liegeois', 'riz au lait', 'semoule au lait', 'creme au chocolat', 'creme chocolat', 'creme a la vanille', 'creme vanille', 'creme caramel', 'creme brulee', 'ile flottante', 'panna cotta', 'mont blanc', 'dessert lacte'] },
+  { id: 'pudding-proteine', n: 'Pudding protéiné', cat: 'desserts', t: 8, keys: ['pudding proteine', 'protein pudding'] },
+  { id: 'mousse-proteinee', n: 'Mousse au chocolat', cat: 'desserts', t: 8, keys: ['mousse proteinee', 'mousse au chocolat proteinee'] },
+  { id: 'glace-proteinee', n: 'Glace', cat: 'desserts', t: 12, keys: ['glace proteinee', 'creme glacee proteinee', 'protein ice cream'] },
+  { id: 'creme-dessert', n: 'Crème dessert', cat: 'desserts', t: W(14), keys: ['creme dessert', 'danette', 'flan', 'liegeois', 'riz au lait', 'semoule au lait', 'creme au chocolat', 'creme chocolat', 'creme a la vanille', 'creme vanille', 'creme caramel', 'creme brulee', 'ile flottante', 'panna cotta', 'mont blanc', 'dessert lacte', 'pudding', 'mousse au chocolat', 'mousse'] },
+  { id: 'eclair', n: 'Pâtisserie', cat: 'desserts', t: W(15), keys: ['eclair', 'patisserie', 'tarte', 'tartelette', 'mille feuille', 'paris brest', 'religieuse', 'chou a la creme', 'profiterole', 'flan patissier', 'macaron', 'beignet', 'donut', 'churros', 'baba au rhum', 'fraisier'] },
+  { id: 'glace-baton', n: 'Glace', cat: 'desserts', t: 15, keys: ['glace', 'creme glacee', 'sorbet', 'esquimau', 'magnum', 'cornetto', 'batonnet glace', 'ben jerry', 'haagen dazs', 'glace a l eau', 'calippo', 'cone glace'] },
   { id: 'confiture', n: 'Confiture', cat: 'sauces', alt: ['e1'], t: 11, keys: ['confiture'] },
   // sauces et condiments
   { id: 'huile-olive', n: 'Huile d’olive', cat: 'sauces', t: 27, keys: ['huile'], seed: 'f13' },
@@ -157,6 +188,11 @@ export const ALIMENTS = [
   { id: 'moutarde', n: 'Moutarde', cat: 'sauces', t: 10, keys: ['moutarde'] },
   { id: 'sauce-piquante', n: 'Sauce piquante', cat: 'sauces', t: 14, keys: ['sauce piquante', 'tabasco', 'sriracha'] },
   { id: 'pesto', n: 'Pesto', cat: 'sauces', t: 9, keys: ['pesto'] },
+  { id: 'sauce-soja', n: 'Sauce soja', cat: 'sauces', t: 15, keys: ['sauce soja', 'soja sale', 'tamari', 'teriyaki'] },
+  { id: 'vinaigrette', n: 'Vinaigrette', cat: 'sauces', t: 19, keys: ['vinaigrette', 'sauce salade', 'vinaigre', 'balsamique', 'creme balsamique'] },
+  { id: 'sauce-tomate', n: 'Sauce tomate', cat: 'sauces', t: 14, keys: ['sauce tomate', 'coulis', 'passata', 'tomate concassee', 'bolognaise', 'sauce bolognaise', 'napolitaine', 'arrabbiata', 'puree de tomate', 'concentre de tomate'] },
+  { id: 'olives', n: 'Olives', cat: 'sauces', t: 13, keys: ['olive', 'tapenade'] },
+  { id: 'lait-coco', n: 'Lait de coco', cat: 'sauces', t: 11, keys: ['lait de coco', 'creme de coco', 'noix de coco', 'coco'] },
   // boissons
   { id: 'eau', n: 'Eau', cat: 'boissons', t: 22, keys: ['eau', 'eau gazeuse', 'eau petillante', 'perrier', 'san pellegrino', 'evian', 'vittel', 'badoit', 'volvic', 'cristaline', 'contrex', 'hepar'] },
   { id: 'jus-orange', n: 'Jus d’orange', cat: 'boissons', t: 21, keys: ['jus d orange', 'jus de fruit', 'jus', 'nectar', 'tropicana', 'oasis', 'capri sun'] },
@@ -167,6 +203,10 @@ export const ALIMENTS = [
   { id: 'biere', n: 'Bière', cat: 'boissons', t: 21, keys: ['biere', 'panache', 'heineken', 'kronenbourg', '1664', 'leffe', 'desperados', 'corona', 'grimbergen', 'affligem', 'pelforth', 'carlsberg', 'hoegaarden', 'ipa'] },
   { id: 'vin', n: 'Vin', cat: 'boissons', t: 28, keys: ['vin', 'vin rouge', 'vin blanc', 'vin rose', 'champagne', 'cidre', 'sangria', 'porto', 'martini', 'kir', 'prosecco', 'spritz', 'aperol', 'muscat'] },
   { id: 'sirop', n: 'Sirop', cat: 'boissons', t: 23, keys: ['sirop', 'grenadine', 'diabolo', 'teisseire'] },
+  { id: 'soda', n: 'Soda', cat: 'boissons', t: 12, keys: ['soda', 'coca', 'coca cola', 'cola', 'pepsi', 'fanta', 'sprite', 'orangina', 'schweppes', 'limonade', '7up', 'dr pepper', 'boisson gazeuse', 'ginger ale', 'tonic'] },
+  { id: 'soda-zero', n: 'Soda zéro', cat: 'boissons', t: 12, keys: ['soda zero', 'coca zero', 'coca cola zero', 'coca light', 'coca cola light', 'pepsi max', 'pepsi zero', 'fanta zero', 'sprite zero', 'orangina zero', 'schweppes zero', 'cola zero', 'zero sucre'] },
+  { id: 'isotonique', n: 'Boisson isotonique', cat: 'boissons', t: 21, keys: ['isotonique', 'powerade', 'gatorade', 'aquarius', 'boisson de l effort', 'boisson sportive'] },
+  { id: 'smoothie', n: 'Smoothie', cat: 'boissons', t: 17, keys: ['smoothie', 'milkshake', 'innocent'] },
   // fruits frais
   { id: 'bananes', n: 'Bananes', cat: 'fruits', t: 17, keys: ['banane'], seed: 'f9' },
   { id: 'pommes', n: 'Pommes', cat: 'fruits', t: W(16), keys: ['pomme'], seed: 'f10' },
@@ -180,6 +220,10 @@ export const ALIMENTS = [
   { id: 'mangue', n: 'Mangue', cat: 'fruits', t: W(15), keys: ['mangue'] },
   { id: 'peches', n: 'Pêches', cat: 'fruits', t: W(15), keys: ['peche', 'nectarine', 'brugnon', 'abricot', 'prune', 'mirabelle', 'reine claude', 'quetsche'] },
   { id: 'framboises', n: 'Framboises', cat: 'fruits', t: W(14), keys: ['framboise', 'mure', 'groseille', 'cassis', 'fruits des bois'] },
+  { id: 'melon', n: 'Melon', cat: 'fruits', t: W(16), keys: ['melon'] },
+  { id: 'pasteque', n: 'Pastèque', cat: 'fruits', t: W(20), keys: ['pasteque'] },
+  { id: 'cerises', n: 'Cerises', cat: 'fruits', t: W(13), keys: ['cerise', 'griotte'] },
+  { id: 'citrons', n: 'Citrons', cat: 'fruits', t: W(14), keys: ['citron', 'citron vert', 'lime', 'jus de citron', 'pamplemousse', 'yuzu'] },
   // légumes
   { id: 'avocat', n: 'Avocat', cat: 'legumes', t: W(16), keys: ['avocat'], seed: 'f22' },
   { id: 'brocoli', n: 'Brocoli', cat: 'legumes', t: W(18), keys: ['brocoli'] },
@@ -187,7 +231,7 @@ export const ALIMENTS = [
   { id: 'carottes', n: 'Carottes', cat: 'legumes', t: 20, keys: ['carotte'] },
   { id: 'poivrons', n: 'Poivrons', cat: 'legumes', t: W(18), keys: ['poivron'] },
   { id: 'concombre', n: 'Concombre', cat: 'legumes', t: W(18), keys: ['concombre'] },
-  { id: 'laitue', n: 'Salade', cat: 'legumes', t: W(18), keys: ['salade verte', 'laitue', 'mache', 'roquette', 'mesclun', 'iceberg', 'batavia', 'romaine', 'jeunes pousses', 'feuille de chene', 'cresson', 'scarole', 'frisee'] },
+  { id: 'laitue', n: 'Salade', cat: 'legumes', t: W(18), keys: ['salade verte', 'laitue', 'mache', 'roquette', 'mesclun', 'iceberg', 'batavia', 'romaine', 'jeunes pousses', 'feuille de chene', 'cresson', 'scarole', 'frisee', 'salade iceberg', 'salade romaine', 'salade batavia', 'salade mache', 'salade roquette', 'salade feuille de chene', 'salade frisee', 'salade laitue'] },
   { id: 'courgettes', n: 'Courgettes', cat: 'legumes', t: W(20), keys: ['courgette'] },
   { id: 'haricots-verts', n: 'Haricots verts', cat: 'legumes', t: W(18), keys: ['haricots verts', 'haricot vert', 'haricots plats', 'haricot beurre'] },
   { id: 'champignons', n: 'Champignons', cat: 'legumes', t: W(17), keys: ['champignon', 'cepe', 'girolle', 'pleurote', 'shiitake'] },
@@ -239,16 +283,15 @@ function rx(key) {
   }
   return r;
 }
-// Un plat composé (« Bowl poulet riz », « Salade César ») n'est pas un produit du frigo : pas d'image d'office.
-// La salade verte (« Salade iceberg ») en est un, elle.
-const PLAT = /^(bowl|plat|salade(?! (?:verte|iceberg|batavia|romaine|laitue|feuille|mache|roquette|mesclun|frisee))|sandwich|burger|pizza|poke|tacos|kebab|menu|repas|assiette|soupe|veloute|gratin|lasagnes?|quiche|omelette|curry|risotto|tartine|croque|panini|buddha)\b/;
-// Noms d'un seul mot qu'un mot-clé confondrait : « Pâté » (et non « pâte »), « Rosé », « Salade »
+// Noms d'un seul mot qu'un mot-clé confondrait : « Pâté » (et non « pâte »), « Rosé », « Salade » (verte)
 const EXACT = { pate: 'pate', rose: 'vin', rouge: 'vin', salade: 'laitue' };
+// Ce qui n'a pas encore d'image juste : rien plutôt qu'une image trompeuse
+const SANS = [/^salade de fruits?\b/];
 export function reconnaitre(nom) {
   const n = normalise(nom);
   if (!n) return null;
   if (EXACT[n]) return EXACT[n];
-  if (PLAT.test(n)) return null;
+  if (SANS.some((r) => r.test(n))) return null;
   let best = null, at = Infinity, len = 0;
   for (const a of ALIMENTS) {
     for (const k of a.keys) {

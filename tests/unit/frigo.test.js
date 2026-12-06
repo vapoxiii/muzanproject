@@ -55,7 +55,7 @@ describe('bibliothèque des aliments', () => {
       for (const v of a.var || []) expect(aliment(v), `${a.id} variante ${v}`).toBeTruthy();
       if (a.seed) expect(SEED.some((s) => s.id === a.seed), a.id).toBe(true);
     }
-    expect(ALIMENTS.length).toBe(146);
+    expect(ALIMENTS.length).toBe(188);
     expect(new Set(ALIMENTS.map((a) => a.id)).size).toBe(ALIMENTS.length);
   });
 
@@ -81,12 +81,12 @@ describe('bibliothèque des aliments', () => {
     expect(reconnaitre("Lait d'amande")).toBe('boisson-amande');
     expect(reconnaitre('Tomates cerises')).toBe('tomates');
     expect(reconnaitre('Haricots verts')).toBe('haricots-verts');
-    expect(reconnaitre('Gâteau au chocolat')).toBe('chocolat-noir');
+    expect(reconnaitre('Gâteau au chocolat')).toBe('muffins');
     expect(reconnaitre('Skyr fraise')).toBe('skyr');
     expect(reconnaitre('Barre protéinée chocolat')).toBe('barre-proteinee');
     expect(reconnaitre('Riz au lait')).toBe('creme-dessert');
-    expect(reconnaitre('Bowl poulet riz')).toBe(null);          // un plat, pas un produit
-    expect(reconnaitre('Salade de tomates')).toBe(null);
+    expect(reconnaitre('Bowl poulet riz')).toBe('boite-repas');   // un plat : sa boîte, pas le poulet
+    expect(reconnaitre('Salade de tomates')).toBe('salade-composee');
     expect(reconnaitre('')).toBe(null);
   });
 
@@ -106,7 +106,7 @@ describe('bibliothèque des aliments', () => {
     expect(reconnaitre('Pâtes')).toBe('pates');
     expect(reconnaitre('Pâte à tartiner')).toBe('chocolat-noisette');
     expect(reconnaitre('Rosé')).toBe('vin');
-    expect(reconnaitre('Pamplemousse rose')).toBe(null);
+    expect(reconnaitre('Pamplemousse rose')).toBe('citrons');
     expect(reconnaitre('Aile de poulet')).toBe('poulet');
     expect(reconnaitre('Ail')).toBe('oignons');
     expect(reconnaitre('Raisins secs')).toBe('raisins-secs');
@@ -120,9 +120,28 @@ describe('bibliothèque des aliments', () => {
     // la salade verte est un produit ; la salade composée reste un plat
     expect(reconnaitre('Salade')).toBe('laitue');
     expect(reconnaitre('Salade iceberg')).toBe('laitue');
-    expect(reconnaitre('Salade César')).toBe(null);
-    // produits écartés en attendant leur image : pas d'image plutôt qu'une image trompeuse
-    expect(reconnaitre('Coca-Cola')).toBe(null);
+    expect(reconnaitre('Salade César')).toBe('salade-composee');
+    expect(reconnaitre('Salade de fruits')).toBe(null);        // pas encore d'image juste : rien plutôt qu'une erreur
+    // sodas redessinés sans imiter de marque
+    expect(reconnaitre('Coca-Cola')).toBe('soda');
+    expect(reconnaitre('Coca-Cola Zéro Sucres')).toBe('soda-zero');
+    expect(reconnaitre('Milka')).toBe('chocolat-lait');
+    // un produit du quotidien ne prend pas l'image d'un produit fitness
+    expect(reconnaitre('Magnum')).toBe('glace-baton');
+    expect(reconnaitre('Glace protéinée')).toBe('glace-proteinee');
+    expect(reconnaitre('Mousse au chocolat')).toBe('creme-dessert');
+    expect(reconnaitre('Mousse protéinée')).toBe('mousse-proteinee');
+    expect(reconnaitre('Cookie')).toBe('biscuits-chocolat');
+    // plats et mots voisins
+    expect(reconnaitre('Pizza 4 fromages')).toBe('pizza');
+    expect(reconnaitre('Pain burger')).toBe('pains-burger');
+    expect(reconnaitre('Tarte au citron')).toBe('eclair');
+    expect(reconnaitre('Tarte au thon')).toBe('quiche');
+    expect(reconnaitre('Nouilles')).toBe('nouilles');
+    expect(reconnaitre("Huile d'olive")).toBe('huile-olive');
+    expect(reconnaitre('Emmental râpé')).toBe('fromage-rape');
+    expect(reconnaitre('Yaourt aux fruits rouges')).toBe('yaourt-fruits');
+    expect(reconnaitre('Yaourt nature')).toBe('yaourt-nature');
   });
 
   it('donne un repère nutritionnel venu des données de Grind, jamais inventé', () => {

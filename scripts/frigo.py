@@ -57,6 +57,14 @@ PLANCHES = {
     'legumes-2': ['laitue', 'courgettes', 'haricots-verts', 'champignons', 'epinards', 'oignons'],
     'fruits-2': ['raisin', 'poires', 'ananas', 'mangue', 'peches', 'framboises'],
     'legumes-3': ['aubergines', 'chou-fleur', 'petits-pois', 'poireaux', 'poelee-legumes', 'butternut'],
+    # troisième série : les produits écartés, redessinés, et les plats
+    'redessin': ['soda', 'soda-zero', 'chocolat-lait', 'madeleines', 'isotonique', 'smoothie'],
+    'plats': ['boite-repas', 'pizza', 'sandwich', 'salade-composee', 'soupe', 'sushis'],
+    'fast-food': ['burger', 'frites', 'lasagnes', 'quiche', 'nouilles', 'raviolis'],
+    'fruits-3': ['melon', 'pasteque', 'cerises', 'citrons', 'dattes', 'abricots-secs'],
+    'sauces-2': ['sauce-soja', 'vinaigrette', 'sauce-tomate', 'olives', 'lait-coco', 'sucre'],
+    'laitiers-3': ['yaourt-fruits', 'kefir', 'fromage-rape', 'creme-liquide', 'mini-fromages', 'glace-baton'],
+    'boulangerie-2': ['biscottes', 'pains-burger', 'gaufres', 'muffins', 'eclair', 'barre-cereales'],
 }
 MAX = 300        # plus grand côté d'un aliment (px)
 A_MIN = 16       # alpha en dessous : bruit de l'export, mis à zéro
