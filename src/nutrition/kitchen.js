@@ -1,4 +1,4 @@
-// La cuisine de la Nutrition : son ambiance suit le soleil.
+// Les lieux de l'app (la cuisine de la Nutrition, la salle de sport de Training) : leur ambiance suit le soleil.
 //   jour             du lever du soleil jusqu'à une heure avant son coucher
 //   soir (coucher)   d'une heure avant le coucher à 40 minutes après
 //   nuit             le reste
@@ -10,8 +10,14 @@ import JOUR from '../assets/img/cuisine/cuisine-jour.webp';
 import SOIR from '../assets/img/cuisine/cuisine-soir.webp';
 import NUIT from '../assets/img/cuisine/cuisine-nuit.webp';
 
+import SALLE_JOUR from '../assets/img/salle/salle-jour.webp';
+import SALLE_SOIR from '../assets/img/salle/salle-soir.webp';
+import SALLE_NUIT from '../assets/img/salle/salle-nuit.webp';
+
 // les trois images ont exactement le même cadrage (la balance, les bocaux au même endroit)
 export const KITCHEN_IMAGES = { jour: JOUR, soir: SOIR, nuit: NUIT };
+// la salle de sport de Training : même immeuble, même soleil, même cadrage d'une image à l'autre
+export const GYM_IMAGES = { jour: SALLE_JOUR, soir: SALLE_SOIR, nuit: SALLE_NUIT };
 
 // centre de la France (les heures du soleil n'y varient que de quelques minutes d'une ville à l'autre)
 export const FRANCE = { lat: 46.6, lon: 2.4 };
@@ -57,6 +63,8 @@ export function kitchenFor(date = new Date(), where = FRANCE, images = KITCHEN_I
   const ambiance = images[moment] ? moment : 'jour';
   return { moment, ambiance, src: images[ambiance] };
 }
+
+export function gymFor(date = new Date(), where = FRANCE) { return kitchenFor(date, where, GYM_IMAGES); }
 
 // Prochain changement d'ambiance, pour mettre la cuisine à jour pile à l'heure
 export function nextChange(date = new Date(), where = FRANCE) {

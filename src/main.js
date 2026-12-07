@@ -11,6 +11,8 @@ import '@fontsource/inter/latin-600.css';
 import '@fontsource/inter/latin-700.css';
 import '@fontsource/inter/latin-800.css';
 import '@fontsource/inter/latin-900.css';
+// l'écriture au feutre du tableau blanc, dans la salle de Training
+import '@fontsource/caveat/latin-700.css';
 import './styles/app.css';
 import './styles/cloud.css';
 import './styles/training.css';

@@ -273,6 +273,27 @@ describe('séries : dernière fois, conseil, records', () => {
     expect(b.kg).toBeCloseTo(30.8, 5);
   });
 
+  it('record d’un exercice sur toutes les semaines : la meilleure série et le jour où elle a été faite', () => {
+    const weeks = [
+      wk('fitweek:2026-W41', { a: { x: 'dc-halteres', d: '2026-10-06', s: [{ w: 26, r: 10 }, { w: 26, r: 9 }] }, q: { x: 'squat', d: '2026-10-07', s: [{ w: 80, r: 8 }] } }),
+      wk('fitweek:2026-W42', { b: { x: 'dc-halteres', d: '2026-10-13', s: [{ w: 24, r: 10 }] }, t: { x: 'tractions', d: '2026-10-14', s: [{ w: null, r: 9 }, { w: null, r: 11 }] } }),
+      wk('fitweek:2026-W43', { e1: { x: 'dc-halteres', d: '2026-10-19', s: [{ w: 28, r: 8 }, { w: 28, r: 7 }] } }),
+    ];
+    // 28 × 8 (1RM estimé 35,5) bat 26 × 10 (34,7) : le record date du 19
+    expect(TR.bestSet('dc-halteres', 'r', weeks)).toEqual({ s: { w: 28, r: 8 }, d: '2026-10-19', k: 'fitweek:2026-W43' });
+    expect(TR.bestSet('squat', 'r', weeks)).toMatchObject({ s: { w: 80, r: 8 }, d: '2026-10-07' });
+    expect(TR.bestSet('tractions', 'r', weeks)).toMatchObject({ s: { w: null, r: 11 } });     // au poids du corps : les répétitions
+    expect(TR.bestSet('rdl', 'r', weeks)).toBeNull();
+    // une série lestée passe avant une série au poids du corps, même avec moins de répétitions
+    const mix = [wk('k', { a: { x: 'tractions', d: '2026-10-01', s: [{ w: null, r: 15 }] }, b: { x: 'tractions', d: '2026-10-08', s: [{ w: 5, r: 6 }] } })];
+    expect(TR.bestSet('tractions', 'r', mix).s).toEqual({ w: 5, r: 6 });
+    // égalité : le premier jour où elle a été faite
+    const eg = [wk('k2', { a: { x: 'squat', d: '2026-10-09', s: [{ w: 80, r: 8 }] } }), wk('k1', { b: { x: 'squat', d: '2026-10-02', s: [{ w: 80, r: 8 }] } })];
+    expect(TR.bestSet('squat', 'r', eg).d).toBe('2026-10-02');
+    // gainage : la durée
+    expect(TR.bestSet('gainage', 't', [wk('k', { g: { x: 'gainage', d: '2026-10-03', s: [{ w: null, r: 45 }, { w: null, r: 60 }] } })]).s).toEqual({ w: null, r: 60 });
+  });
+
   it('textes', () => {
     expect(TR.fmtSets('r', [{ w: 22.5, r: 10 }, { w: 22.5, r: 10 }, { w: 22.5, r: 9 }])).toBe('22,5 kg × 10 · 10 · 9');
     expect(TR.fmtSets('r', [{ w: 24, r: 8 }, { w: 22, r: 10 }])).toBe('24 × 8 · 22 × 10');

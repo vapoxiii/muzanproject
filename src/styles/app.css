@@ -545,6 +545,139 @@
   }
   @media (prefers-reduced-motion:reduce){ .tc,.th-p,.th-dots i{transition:none} }
 
+  /* ---------- Training : la salle ---------- */
+  /* Comme la cuisine : l'image (941 × 1672) garde ses proportions, prend toute la largeur et se cale
+     pour que l'horloge arrive juste sous la phrase de Ren ; sous l'image, le sol continue jusqu'en bas.
+     Tout ce qui est posé dessus (l'écran de l'horloge, le tableau, Ren, les zones à toucher) est placé
+     en % de l'image, donc reste aligné quelle que soit la taille de l'écran. */
+  #trHub{--sl-sol:#2C2839; --sl-lcd-a:#13111F; --sl-lcd-b:#201C31; --sl-lcd-c:#26233A; --sl-ren:none}
+  #trHub[data-ambiance="soir"]{--sl-sol:#2F1F2C; --sl-lcd-a:#180F18; --sl-lcd-b:#2B1925; --sl-lcd-c:#352027;
+    --sl-ren:sepia(.18) saturate(1.08) hue-rotate(-8deg) brightness(.96)}
+  #trHub[data-ambiance="nuit"]{--sl-sol:#1E182A; --sl-lcd-a:#0E0918; --sl-lcd-b:#170E26; --sl-lcd-c:#140E23;
+    --sl-ren:brightness(.8) saturate(.92) hue-rotate(8deg)}
+  #trHub.sl-on{container-type:size; background:var(--sl-sol)}
+  #trHub.sl-on .ph-bg{display:none}
+  .salle{--slh:calc(100cqw * 1672 / 941); --sl-haut:calc(env(safe-area-inset-top, 0px) + 156px); --sl-bas:calc(100cqh - var(--sab) - 84px - 206px);
+    position:absolute; z-index:0; left:0; width:100cqw; height:var(--slh);
+    /* l'horloge sous la phrase de Ren ; s'il reste de la place, la salle descend jusqu'à ce que le sac touche les cartes */
+    top:max(calc(var(--sl-haut) - var(--slh) * .296), calc(var(--sl-bas) - var(--slh) * .78))}
+  .sl-img{position:absolute; inset:0; width:100%; height:100%; max-width:none; display:block; -webkit-user-select:none; user-select:none; transition:opacity .6s ease}
+  .salle::before{content:''; position:absolute; left:0; right:0; bottom:100%; height:100cqh; background:#1B1726}
+  .salle::after{content:''; position:absolute; left:0; right:0; top:calc(100% - 6%); height:calc(100cqh + 6%); background:linear-gradient(180deg, rgba(0,0,0,0), var(--sl-sol) 5%)}
+  /* l'écran de l'horloge : l'heure du téléphone, en sept segments, à la place du « 10:24 » dessiné */
+  .sl-ov{position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none}
+  .sl-lcd-a{stop-color:var(--sl-lcd-a)} .sl-lcd-b{stop-color:var(--sl-lcd-b)} .sl-lcd-c{stop-color:var(--sl-lcd-c)}
+  .sl-time polygon{fill:rgba(255,255,255,.035)}
+  .sl-time polygon.on{fill:#F3F1FF}
+  .sl-time .col{fill:#F3F1FF; animation:slBlink 2s steps(1,end) infinite}
+  @keyframes slBlink{50%{opacity:.25}}
+  /* le tableau blanc : l'objectif de la semaine et le dernier record, au feutre */
+  .sl-wb{font-family:'Caveat', var(--display), cursive; font-weight:700; mix-blend-mode:multiply}
+  .sl-wb .h{fill:#7246D8; font-size:29px}
+  .sl-wb .n{fill:#25233F; font-size:60px; letter-spacing:1px}
+  .sl-wb .u{fill:#25233F; font-size:30px}
+  .sl-wb .t{fill:#25233F; font-size:27px}
+  .sl-wb .ok{fill:none; stroke:#7246D8; stroke-width:4.5; stroke-linecap:round; stroke-linejoin:round}
+  .sl-wb .ok.bx{stroke:#25233F; stroke-width:3}
+  /* Ren, debout à côté du banc ; son ombre au sol ; la lumière du moment sur lui */
+  .salle .th-fig{position:absolute; z-index:2; top:auto; right:auto; left:89.5%; bottom:calc(100% - 69.6%); width:0; height:41.5%; pointer-events:none}
+  .salle .th-p,.salle .th-p-concentre,.salle .th-p-zone,.salle .th-p-forme{left:0; right:auto; top:auto; bottom:0; height:100%; transform:translateX(-50%);
+    -webkit-mask-image:none; mask-image:none; filter:var(--sl-ren) drop-shadow(0 6px 10px rgba(12,8,24,.28))}
+  .sl-sh{position:absolute; left:0; bottom:0; width:30cqw; height:4.6cqw; border-radius:50%; transform:translate(-52%,50%);
+    background:radial-gradient(closest-side, rgba(8,5,16,.62), rgba(8,5,16,.25) 60%, rgba(8,5,16,0))}
+  /* zones à toucher : l'horloge, le tableau, le rack, le banc, le sac */
+  .salle .kz-hot{z-index:3}
+  .sl-clock{left:42.4%; top:29.4%; width:18.8%; height:7.2%}
+  .sl-board{left:6.2%; top:34.2%; width:36.6%; height:14.6%}
+  .sl-rack{left:3.4%; top:50.6%; width:45%; height:16%}
+  .sl-rack .kz-chip,.sl-bag .kz-chip{bottom:auto; top:50%; margin:0; transform:translate(-50%,-50%)}
+  .sl-rack:active .kz-chip,.sl-bag:active .kz-chip{transform:translate(-50%,-50%) scale(.95)}
+  .sl-bench{left:43.6%; top:46.4%; width:30%; height:21.6%}
+  .sl-bag{left:0; top:67.6%; width:25.6%; height:14.4%}
+  .sl-bag .kz-chip{top:34%; left:55%}
+  .sl-go svg{color:var(--hot1)}
+  /* lisibilité : un voile clair derrière le titre et la phrase de Ren, comme dans la cuisine */
+  .sl-scrim{position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(180deg, rgba(248,246,253,.95) 0, rgba(248,246,253,.86) calc(env(safe-area-inset-top, 0px) + 112px), rgba(248,246,253,0) calc(env(safe-area-inset-top, 0px) + 176px))}
+  /* la nuit, le voile est sombre et le texte clair */
+  #trHub.sl-on[data-ambiance="nuit"] .sl-scrim{background:linear-gradient(180deg, rgba(17,12,31,.9) 0, rgba(17,12,31,.76) calc(env(safe-area-inset-top, 0px) + 112px), rgba(17,12,31,0) calc(env(safe-area-inset-top, 0px) + 176px))}
+  #trHub.sl-on[data-ambiance="nuit"] .ph-t{color:#fff}
+  #trHub.sl-on[data-ambiance="nuit"] .th-date{color:rgba(255,255,255,.8)}
+  #trHub.sl-on[data-ambiance="nuit"] .th-say .ph-say-t{color:#fff}
+  #trHub.sl-on .ph-ui{pointer-events:none}
+  #trHub.sl-on .ph-ui button,#trHub.sl-on .tcr,#trHub.sl-on .th-rest{pointer-events:auto}
+  /* en haut : le titre, la date ; la semaine est au tableau ; la phrase de Ren, intégrée comme dans la cuisine */
+  #trHub.sl-on .th-wk{display:none}
+  #trHub.sl-on .th-stage{flex:1 1 auto; min-height:0}
+  #trHub.sl-on .th-say{position:relative; top:auto; width:min(66%, 270px); margin:10px 0 0; padding:2px 0 2px 14px; border-radius:0; background:none; box-shadow:none}
+  #trHub.sl-on .th-say::before{content:''; position:absolute; left:0; top:3px; bottom:3px; width:3px; border-radius:2px; background:var(--grad)}
+  #trHub.sl-on .th-say::after{display:none}
+  #trHub.sl-on .th-say .ph-say-w{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
+  #trHub.sl-on .th-say .ph-say-t{margin:0; font-family:var(--display); font-size:15.5px; font-weight:800; font-style:italic; line-height:1.3; letter-spacing:-.01em; color:var(--head); text-wrap:balance}
+  /* en bas, sur le sol : les cartes en verre sombre (le noir et violet du fitness), les points, le bouton */
+  #trHub.sl-on .th-low{background:none}
+  #trHub.sl-on .th-head{position:absolute; z-index:2; right:max(16px, env(safe-area-inset-right, 0px)); bottom:51px; min-height:0; margin:0}
+  #trHub.sl-on .th-hint{display:none}
+  #trHub.sl-on .th-back{height:28px; background:rgba(255,255,255,.9); color:var(--hot1); box-shadow:0 6px 16px rgba(8,5,18,.25)}
+  #trHub.sl-on .tcr{padding:2px 8cqw 4px}
+  #trHub.sl-on .tc,#trHub.sl-on .tc.tc-r{height:124px; border-radius:20px; color:#fff; background:linear-gradient(135deg, rgba(44,37,66,.9), rgba(17,14,27,.92) 72%);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.1), 0 14px 30px rgba(8,5,18,.34); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px)}
+  #trHub.sl-on .tc.cur{box-shadow:inset 0 0 0 1px rgba(197,163,255,.5), 0 16px 34px rgba(8,5,18,.42)}
+  #trHub.sl-on .tc-tx{padding:11px 0 11px 14px}
+  #trHub.sl-on .tc-n{font-size:24px; color:#fff}
+  #trHub.sl-on .tc-sub{font-size:13px; color:rgba(255,255,255,.92)}
+  #trHub.sl-on .tc-meta{font-size:12px; color:rgba(255,255,255,.68)}
+  #trHub.sl-on .tc-st{padding:4px 8px; font-size:10px}
+  #trHub.sl-on .tc-st.done{background:rgba(255,255,255,.16); color:#fff}
+  #trHub.sl-on .tc-st.later,#trHub.sl-on .tc-st.bonus,#trHub.sl-on .tc-st.rest{background:rgba(255,255,255,.1); box-shadow:inset 0 0 0 1px rgba(255,255,255,.16); color:rgba(255,255,255,.84)}
+  #trHub.sl-on .tc-st.late{background:rgba(197,163,255,.2); color:#E2D3FF}
+  #trHub.sl-on .tc-pb{background:rgba(255,255,255,.16)}
+  #trHub.sl-on .tc-ic{top:50%; right:22px; transform:translateY(-50%); color:#C5A3FF}
+  #trHub.sl-on .tc-ic svg{width:46px; height:46px}
+  #trHub.sl-on .th-rest{padding:2px 0 4px}
+  #trHub.sl-on .th-dots{margin:8px 0 12px}
+  #trHub.sl-on .th-dots i{background:rgba(255,255,255,.32)}
+  #trHub.sl-on .th-dots i.cur{background:#C5A3FF}
+  #trHub.sl-on .th-go{height:50px}
+  #trHub.sl-on .th-go.sec{background:rgba(255,255,255,.92); box-shadow:0 10px 24px rgba(8,5,18,.3)}
+  @media (max-height:700px){
+    #trHub.sl-on .tc,#trHub.sl-on .tc.tc-r{height:112px}
+    #trHub.sl-on .th-say{margin-top:8px}
+  }
+  /* un repos en cours : sa barre passe au-dessus de la maison, les cartes remontent, la salle aussi */
+  html.trest-on .salle{--sl-bas:calc(100cqh - var(--sab) - 146px - 206px)}
+  @media (prefers-reduced-motion:reduce){ .sl-time .col{animation:none} .sl-img{transition:none} }
+  /* « Objectifs et records » : le tableau, en grand */
+  .wb-sec{padding:14px 0 16px; border-top:1px solid var(--line2, rgba(38,24,82,0.08))}
+  .wb-sec:first-of-type{padding-top:2px; border-top:0}
+  .wb-k{margin:0 0 8px; font-size:11.5px; font-weight:800; line-height:1.2; letter-spacing:.08em; text-transform:uppercase; color:var(--hot2)}
+  .wb-sub{margin:-4px 0 10px; font-size:12.5px; color:var(--muted)}
+  .wb-big{margin:0 0 10px; font-size:15px; font-weight:650; color:var(--head)}
+  .wb-big b{font-family:var(--display); font-size:30px; font-weight:800; line-height:1}
+  .wb-ses{display:grid; gap:6px; margin:0 0 10px; padding:0; list-style:none}
+  .wb-ses li{display:grid; grid-template-columns:22px minmax(0,1fr) auto; align-items:center; gap:10px; min-height:30px; font-size:14px}
+  .wb-ses i{display:grid; place-items:center; width:22px; height:22px; border-radius:7px; box-shadow:inset 0 0 0 1.5px rgba(38,24,82,0.18); color:#fff}
+  .wb-ses li.on i{background:var(--hot1); box-shadow:none}
+  .wb-ses b{font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .wb-ses small{font-size:12.5px; color:var(--muted); white-space:nowrap}
+  .wb-more{display:inline-flex; align-items:center; gap:6px; min-height:34px; padding:0 13px; border:0; border-radius:999px; background:var(--tint); color:var(--hot2); font-size:13px; font-weight:650; cursor:pointer}
+  .wb-more::after{content:''; width:6px; height:6px; border:solid currentColor; border-width:2px 2px 0 0; transform:rotate(45deg); margin-left:2px}
+  .wb-rk{display:flex; align-items:center; gap:12px; margin-bottom:10px}
+  .wb-rl{flex:none; display:grid; place-items:center; width:46px; height:46px; border-radius:14px; background:#1E1A2C; color:#fff; font-family:var(--display); font-size:24px; font-weight:800; box-shadow:inset 0 0 0 1.5px rgba(197,163,255,.5)}
+  .wb-rl.ss{font-size:19px}
+  .wb-rk span{display:flex; flex-direction:column; gap:2px; min-width:0}
+  .wb-rk span b{font-size:15px; font-weight:700; color:var(--head)}
+  .wb-rk span small{font-size:12.5px; color:var(--muted)}
+  .wb-bar{height:7px; margin-bottom:12px}
+  .wb-rec{margin:0; padding:0; list-style:none}
+  .wb-rec li{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 0; border-top:1px solid var(--line2, rgba(38,24,82,0.08))}
+  .wb-rec li:first-child{border-top:0}
+  .wb-rec span{display:flex; flex-direction:column; gap:1px; min-width:0}
+  .wb-rec b{font-size:14px; font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .wb-rec small{font-size:12px; color:var(--muted)}
+  .wb-rec em{flex:none; font-style:normal; font-size:14px; font-weight:700; color:var(--head); font-variant-numeric:tabular-nums}
+  .wb-empty{margin:0 0 8px; font-size:13.5px; line-height:1.45; color:var(--muted)}
+
   /* la séance ouverte : où elle en est, puis ses exercices */
   #sessions{display:flex; flex-direction:column; gap:10px; padding:0; border-radius:0; background:none}
   #sessions > * + *{border-top:0}

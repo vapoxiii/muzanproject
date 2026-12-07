@@ -145,6 +145,18 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   notées (cochée sans séries : « faite cette semaine »). Une séance déjà faite dans la semaine se
   rouvre telle quelle ; la semaine entière se lit dans *Progression → Semaines*. Couvertures
   provisoires : l’illustration d’un exercice de la séance, sinon un motif et un mot.
+- **La salle de Training** : l’entrée de *Training* se passe dans une salle de sport dont l’ambiance
+  suit le soleil, comme la cuisine (jour, coucher de soleil, nuit : `src/nutrition/kitchen.js`,
+  `gymFor`). Ren s’y tient debout, à côté du banc, dans la pose du moment. L’horloge murale donne
+  l’heure du téléphone (sept segments dessinés sur l’écran de l’image, à la minute) et ouvre le chrono ;
+  le tableau blanc montre au feutre l’objectif de la semaine (une case par séance) et le dernier record,
+  et ouvre *Objectifs et records* (la semaine, le rang, la meilleure série de chaque exercice du
+  programme : `bestSet` dans `src/training/log.js`) ; le rack d’haltères ouvre le programme ; le banc
+  lance la séance au centre, comme le bouton ; le sac ouvre les autres sports. Les boutons *Chrono* et
+  *Programme* restent en haut (sur un petit écran, les cartes cachent le bas de la salle). Les cartes
+  des séances passent en verre sombre, sur le sol. La nuit, le voile du haut devient sombre et le texte
+  clair. Images dans `src/assets/img/salle/` (941 × 1672, même cadrage pour les trois), écran dans
+  `src/legacy/23-salle.js` ; l’écriture du tableau est en Caveat (`@fontsource/caveat`, licence OFL).
 - **Interface « Dark Manga Premium »** : noir profond, cartes graphite sans contour, violet réservé à
   l’action, à la progression et à la sélection. *Nutrition* : une carte pour le jour (calories restantes, protéines, activité),
   puis les repas ; « Ajouter un aliment » en action principale. *Profil* : une carte d’identité (initiale,
@@ -277,7 +289,7 @@ Structure :
 |---|---|
 | `index.html` | balisage de l’app (l’accueil du personnage, les parties et leurs catégories, la maison) |
 | `src/main.js` | démarrage : stockage, reprise, compte, puis l’app |
-| `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes), `FRG` (frigo) et `SOC` (cartes du Social). |
+| `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social, frigo, salle de Training). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes), `FRG` (frigo) et `SOC` (cartes du Social). |
 | `src/training/` | bibliothèque d’exercices et leurs cibles (portion, fonction : `exercises.js`), programme (`program.js`), programme du coach : types, séances par cible, dosage, remplaçants de la même cible (`coach.js`), semaine enregistrée avec l’instantané de son programme (`week.js`), séries, conseil de charge et records (`log.js`), catalogue des sports et leur dépense (`sports.js`), minuteur de repos (`rest.js`) ; `ui/` : constructeur, catalogue et réglages des sports, questions du coach, curseurs, fenêtres, écran de repos (`rest.js` ; ses huit éléments — salle, Ren, boîtier, écran de la montre, décompte, commandes, avancée, carte de la suite — se règlent chacun dans `training.css`, « Écran de repos ») |
 | `src/core/` | stockage (`storage.js`), fusion (`merge.js`), photos, sauvegarde, compte (`auth.js`), synchronisation (`sync.js`, `remote.js`, `cloud.js`), IA (`ai.js`), service worker (`pwa.js`), scanner (`quagga.js`) |
 | `src/nutrition/frigo/` | le frigo : bibliothèque des produits illustrés, leurs catégories et compartiments, reconnaissance d’un aliment par son nom (`bibliotheque.js`), plan du frigo mesuré sur l’image du fond (`plan.js`), taille et position d’un produit (`placement.js`), usages des 30 derniers jours (`usage.js`), choix et rangement de l’inventaire, retouches à la main (`inventaire.js`) ; `images.json` et `calques.json` sont écrits par `scripts/frigo.py` |
@@ -317,8 +329,12 @@ npm run build && npm run test:e2e
                        # catégories et raccourcis, constructeur de programme, programme construit
                        # avec Ren (séances proposées ou vides), séries et minuteur, écran de repos
                        # (horloge simulée), Training au jour le jour (proposition de Ren selon le
-                       # jour, cartes, séance ouverte), glucides et lipides, scanner (caméra
+                       # jour, cartes, séance ouverte), la salle (ambiance, horloge, tableau, objets),
+                       # glucides et lipides, scanner (caméra
                        # simulée qui montre un code-barres), illustrations
+CAPTURES=1 npx playwright test tests/e2e/zz-salle-shots.spec.js
+                       # captures de la salle de Training : jour, coucher, nuit, séances, objectifs
+                       # et records, trois tailles d'écran (.tmp/salle-shots/)
 ```
 
 Avec PostgreSQL 15+ et le binaire PostgREST 12 installés en local :

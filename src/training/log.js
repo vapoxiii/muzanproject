@@ -65,6 +65,30 @@ export function bestValues(x, mode, weeks, { exceptKey = null, exceptId = null }
   return out;
 }
 
+// Le record d'un exercice sur toutes les semaines : sa meilleure série et le jour où elle a été faite
+// pour la première fois ({ s, d, k }, ou null). Une série lestée passe avant une série au poids du corps.
+const KIND_RANK = { kg: 2, reps: 1, s: 1, m: 1 };
+export function bestSet(x, mode, weeks) {
+  let best = null;
+  for (const { k, st } of weeks) {
+    const log = st && st.log;
+    if (!log) continue;
+    for (const id in log) {
+      const e = log[id];
+      if (!e || e.x !== x || !e.s) continue;
+      const d = typeof e.d === 'string' ? e.d : '';
+      for (const s of e.s) {
+        const rv = recordValue(mode, s);
+        if (!rv) continue;
+        const better = !best || KIND_RANK[rv.k] > KIND_RANK[best.rv.k]
+          || (rv.k === best.rv.k && (rv.v > best.rv.v + 1e-9 || (Math.abs(rv.v - best.rv.v) <= 1e-9 && d && (!best.d || d < best.d))));
+        if (better) best = { s, d, k, rv };
+      }
+    }
+  }
+  return best && { s: { w: best.s.w ?? null, r: best.s.r ?? null }, d: best.d, k: best.k };
+}
+
 // Série record dans la séance en cours : la meilleure série, si elle bat l'historique (index, ou -1)
 export function recordIndex(mode, sets, best) {
   let idx = -1, top = null;

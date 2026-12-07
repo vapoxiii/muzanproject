@@ -90,8 +90,31 @@ setTimeout(function(){document.documentElement.classList.remove("boot");var s=do
     <!-- Entrée de la partie : aujourd'hui. Ren propose la séance du jour d'après le programme et ce qui
          est déjà fait ; les cartes des séances glissent pour en choisir une autre ; « C'est parti »
          ouvre la séance, seule, avec un retour vers l'entrée (11-jour.js). -->
-    <div class="ph th" id="trHub" data-pose="concentre">
+    <div class="ph th sl-on" id="trHub" data-pose="concentre" data-ambiance="jour" data-moment="jour">
       <div class="ph-bg" aria-hidden="true"></div>
+      <!-- La salle : son ambiance suit le soleil, comme la cuisine (src/nutrition/kitchen.js). L'horloge donne
+           l'heure et ouvre le chrono ; le tableau, l'objectif de la semaine et les records ; le rack, le
+           programme ; le banc, la séance du jour ; le sac, les autres sports. Ren est dans la salle (23-salle.js). -->
+      <div class="salle" id="sl">
+        <img class="sl-img" id="slImg" src="/src/assets/img/salle/salle-jour.webp" alt="" decoding="async">
+        <svg class="sl-ov" viewBox="0 0 941 1672" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="slLcdG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="sl-lcd-a"/><stop offset=".5" class="sl-lcd-b"/><stop offset="1" class="sl-lcd-c"/></linearGradient>
+            <filter id="slGlow" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            <clipPath id="slWbClip"><polygon points="71,585 394,617 394,795 73,805"/></clipPath>
+          </defs>
+          <polygon class="sl-lcd" points="428,512 545,528 545,586 428,571" fill="url(#slLcdG)"/>
+          <g class="sl-time" id="slTime" filter="url(#slGlow)" transform="translate(487 551) rotate(7.4) skewX(-5) translate(-43 -17)"></g>
+          <g clip-path="url(#slWbClip)"><g class="sl-wb" id="slWb" transform="translate(71 585) rotate(3.3)"></g></g>
+        </svg>
+        <div class="th-fig" aria-hidden="true"><i class="sl-sh"></i><img class="th-p th-p-concentre" src="/src/assets/img/ren-l-etirement.webp" alt="" decoding="async"><img class="th-p th-p-zone" src="/src/assets/img/ren-l-serviette.webp" alt="" decoding="async"><img class="th-p th-p-forme" src="/src/assets/img/ren-l-debout.webp" alt="" decoding="async"></div>
+        <button type="button" class="kz-hot sl-clock" id="slClock" aria-label="L’horloge : chrono et minuteur"></button>
+        <button type="button" class="kz-hot sl-board" id="slBoard" aria-label="Le tableau : objectif de la semaine et records"></button>
+        <button type="button" class="kz-hot sl-rack" id="slRack" aria-label="Le rack d’haltères : mon programme"><span class="kz-chip sm">Programme</span></button>
+        <button type="button" class="kz-hot sl-bench" id="slBench" aria-label="Le banc : la séance du jour"><span class="kz-chip sl-go" id="slGo" hidden></span></button>
+        <button type="button" class="kz-hot sl-bag" id="slBag" aria-label="Le sac de sport : mes autres sports"><span class="kz-chip sm">Sports</span></button>
+      </div>
+      <div class="sl-scrim" aria-hidden="true"></div>
       <div class="ph-ui th-ui">
         <header class="ph-top th-top">
           <div class="th-tl">
@@ -103,7 +126,6 @@ setTimeout(function(){document.documentElement.classList.remove("boot");var s=do
           <p class="th-wk"><span class="th-pips" id="thPips" aria-hidden="true"></span><span id="trmeta"></span></p>
         </header>
         <div class="th-stage">
-          <div class="th-fig" aria-hidden="true"><img class="th-p th-p-concentre" src="/src/assets/img/ren-l-etirement.webp" alt="" decoding="async"><img class="th-p th-p-zone" src="/src/assets/img/ren-l-serviette.webp" alt="" decoding="async"><img class="th-p th-p-forme" src="/src/assets/img/ren-l-debout.webp" alt="" decoding="async"></div>
           <div class="ph-say th-say"><p class="ph-say-w" id="thWho">Ren</p><p class="ph-say-t" id="thSay" aria-live="polite"></p></div>
         </div>
         <div class="th-low">

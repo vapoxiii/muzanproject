@@ -18,7 +18,7 @@ async function open(browser) {
   await page.goto(srv.url + '/index.html');
   await page.waitForLoadState('load');
   await page.clock.runFor(1500);
-  await page.waitForFunction(() => !!document.querySelector('#mainnav, [data-view]'));
+  await page.waitForFunction(() => !!document.querySelector('.wh-sl'));      // la roue de l'accueil est construite : l'app a démarré
   await page.clock.runFor(500);
   return { context, page, errors };
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sunTimes, momentAt, kitchenFor, nextChange } from '../../src/nutrition/kitchen.js';
+import { sunTimes, momentAt, kitchenFor, gymFor, nextChange, GYM_IMAGES, KITCHEN_IMAGES } from '../../src/nutrition/kitchen.js';
 
 const PARIS = { lat: 48.857, lon: 2.352 };
 const hm = (d) => d.getUTCHours() * 60 + d.getUTCMinutes();     // minutes UTC
@@ -43,6 +43,13 @@ describe('ambiance de la cuisine', () => {
     const imgs = { jour: 'jour.webp', soir: null, nuit: 'nuit.webp' };
     expect(kitchenFor(at(15, 30), PARIS, imgs)).toEqual({ moment: 'soir', ambiance: 'jour', src: 'jour.webp' });
     expect(kitchenFor(at(22, 0), PARIS, imgs)).toEqual({ moment: 'nuit', ambiance: 'nuit', src: 'nuit.webp' });
+  });
+
+  it('la salle de sport de Training suit le même soleil, avec ses propres images', () => {
+    expect(gymFor(at(9, 0), PARIS)).toEqual({ moment: 'jour', ambiance: 'jour', src: GYM_IMAGES.jour });
+    expect(gymFor(at(15, 30), PARIS)).toEqual({ moment: 'soir', ambiance: 'soir', src: GYM_IMAGES.soir });
+    expect(gymFor(at(22, 0), PARIS)).toEqual({ moment: 'nuit', ambiance: 'nuit', src: GYM_IMAGES.nuit });
+    for (const k of ['jour', 'soir', 'nuit']) expect(GYM_IMAGES[k]).not.toBe(KITCHEN_IMAGES[k]);
   });
 
   it('prochain changement : le début du coucher de soleil, puis la nuit', () => {
