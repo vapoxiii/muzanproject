@@ -118,6 +118,18 @@ test('frigo', async ({ browser }) => {
   await shot(pl.page, '16-plats-tablette', 2600);
   await pl.context.close();
 
+  // un nom inconnu : son image approchante, et la fiche qui le dit
+  const inc = buildData();
+  const libInc = JSON.parse(inc.foodlib);
+  libInc.push({ id: 'c1773000000001', n: 'Shot du matin', k: 60, p: 0.5, g: 14, l: 0, u: '15 cl', fav: 1 });
+  inc.foodlib = JSON.stringify(libInc);
+  const ap = await open(browser, { width: 390, height: 844 }, inc);
+  await ap.page.locator('#kzJars').click(); await ap.page.clock.runFor(2600);
+  await ap.page.locator('#fzView').evaluate((v) => { v.scrollLeft = 0; });
+  await ap.page.locator('.fz-it[data-fid="c1773000000001"]').click();
+  await shot(ap.page, '17-fiche-approchante', 400);
+  await ap.context.close();
+
   const se = await open(browser, { width: 375, height: 667 }, fullData());
   await se.page.locator('#kzJars').click();
   await shot(se.page, '11-petit-ecran', 1800);

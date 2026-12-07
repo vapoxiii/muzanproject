@@ -1,11 +1,14 @@
 // Inventaire du frigo : quels aliments y entrent, dans quel ordre de priorité, à quelle place.
 // Sans interface : 22-frigo.js l'affiche.
 //
-// Un aliment de l'utilisateur (« Mes aliments ») entre dans le frigo s'il a une illustration et s'il est :
+// Chaque aliment a une illustration : la sienne (reconnue par son nom ou choisie à la main), sinon une image
+// approchante du même rayon, devinée d'après ses valeurs (approchante.js).
+// Un aliment de l'utilisateur (« Mes aliments ») entre dans le frigo s'il est :
 //   ajouté à la main (toujours), favori, souvent utilisé (3 portions ou plus sur 30 jours) ou
 //   utilisé ces 7 derniers jours. Retiré des favoris, il reste s'il sert souvent.
 // Retiré à la main, il n'y revient plus tout seul (jusqu'à ce qu'on l'y remette).
-// Jamais deux fois le même aliment, ni deux fois la même illustration (une variante prend le relais).
+// Jamais deux fois le même aliment, ni deux fois la même illustration : une variante prend le relais, sinon
+// l'image la plus proche de la même famille (familles.js).
 // Quand la place manque, la priorité décide : ajouté à la main, puis favori, puis fréquence et récence.
 // Les places restent stables : un aliment garde la sienne tant qu'il est là ; celles choisies à la main
 // ne bougent jamais d'elles-mêmes.
@@ -17,6 +20,8 @@
 //   pin  ajoutés à la main                        hide retirés à la main
 //   img  illustration choisie à la main           vu   déjà montrés (un nouveau arrive avec une animation)
 import { aliment, image, reconnaitre, zones } from './bibliotheque.js';
+import { voisins } from './familles.js';
+import { imageApprochante } from './approchante.js';
 import { slot, slotsDeZone } from './plan.js';
 
 export const SEUIL_FREQUENT = 3;    // portions sur 30 jours
@@ -56,10 +61,21 @@ function bonusRecence(j) {
 
 // Illustration d'un aliment : choisie à la main, sinon reconnue d'après son nom
 export function illustrationDe(f, etat) {
+  if (!f) return null;
   const choisie = etat && etat.img[f.id];
   if (choisie && aliment(choisie) && image(choisie)) return choisie;
   const r = reconnaitre(f.n);
-  return r && image(r) ? r : null;
+  if (r && image(r)) return r;
+  const a = imageApprochante(f);
+  return a && image(a) ? a : null;
+}
+// Vrai quand l'illustration n'est qu'approchante : ni reconnue par le nom, ni choisie à la main
+export function approchee(f, etat) {
+  if (!f) return false;
+  const choisie = etat && etat.img[f.id];
+  if (choisie && aliment(choisie) && image(choisie)) return false;
+  const r = reconnaitre(f.n);
+  return !(r && image(r));
 }
 
 // Les candidats au frigo, du plus prioritaire au moins prioritaire.
@@ -74,7 +90,7 @@ export function candidats(foods, use, etat) {
     const frequent = u.n30 >= SEUIL_FREQUENT, recent = u.total > 0 && u.jours <= SEUIL_RECENT;
     if (!(pin || fav || frequent || recent)) continue;
     const score = (pin ? 1000 : 0) + (fav ? 300 : 0) + Math.min(u.n30, 20) * 10 + bonusRecence(u.jours) + Math.min(u.total, 40) * 0.5;
-    const c = { fid: f.id, f, img: illustrationDe(f, etat), score, pin, fav, frequent, recent, n30: u.n30, jours: u.jours };
+    const c = { fid: f.id, f, img: illustrationDe(f, etat), approx: approchee(f, etat), score, pin, fav, frequent, recent, n30: u.n30, jours: u.jours };
     (c.img ? liste : sansImage).push(c);
   }
   const ordre = (a, b) => b.score - a.score || (a.fid < b.fid ? -1 : a.fid > b.fid ? 1 : 0);
@@ -83,19 +99,22 @@ export function candidats(foods, use, etat) {
   return { liste, sansImage };
 }
 
-// Une illustration par aliment, jamais la même deux fois : le moins prioritaire prend une variante
-// libre de la même illustration, sinon il attend (raison « doublon »).
+// Une illustration par aliment, jamais la même deux fois : le moins prioritaire prend une variante libre
+// de la même illustration, sinon la plus proche de sa famille (une image « voisine », donc approchante) ;
+// il n'attend (raison « doublon ») que si toute sa famille est déjà dans le frigo.
 export function dedoublonner(liste) {
   const prises = new Set(), ok = [], doublons = [];
   for (const c of liste) {
     let img = c.img;
+    let variante = false;
     if (prises.has(img)) {
-      const a = aliment(img);
-      img = ((a && a.var) || []).find((v) => !prises.has(v) && image(v)) || null;
+      const a = aliment(img), vars = (a && a.var) || [];
+      img = [...vars, ...voisins(img)].find((v) => !prises.has(v) && image(v)) || null;
+      variante = vars.includes(img);       // une autre image du même produit : pas une approximation
     }
     if (!img) { doublons.push({ ...c, raison: 'doublon' }); continue; }
     prises.add(img);
-    ok.push(img === c.img ? c : { ...c, img });
+    ok.push(img === c.img ? c : { ...c, img, approx: c.approx || !variante });
   }
   return { ok, doublons };
 }

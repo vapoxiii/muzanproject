@@ -159,16 +159,16 @@ test('la fiche d’un produit : noter, favori, déplacer, retirer ; tout reste a
   await context.close();
 });
 
-// un favori qu'aucune illustration ne représente encore
+// un favori dont le nom ne dit rien : son image est devinée d'après ses valeurs (une boisson sucrée)
 function avecInconnu() {
   const d = buildData();
   const lib = JSON.parse(d.foodlib);
-  lib.push({ id: 'c1770000000099', n: 'Kombucha maison', k: 30, p: 0, g: 7, l: 0, u: '25 cl', fav: 1 });
+  lib.push({ id: 'c1770000000099', n: 'Shot du matin', k: 60, p: 0.5, g: 14, l: 0, u: '15 cl', fav: 1 });
   d.foodlib = JSON.stringify(lib);
   return d;
 }
 
-test('ajouter : un favori tombe dans son bac ; un aliment sans illustration attend qu’on en choisisse une', async ({ browser }) => {
+test('ajouter : un favori tombe dans son bac ; un nom inconnu a une image approchante, qu’on peut rendre plus juste', async ({ browser }) => {
   const { context, page, errors } = await open(browser, { data: avecInconnu() });
   await fridge(page);
   await page.clock.runFor(2500);                                 // la première ouverture est passée
@@ -206,20 +206,23 @@ test('ajouter : un favori tombe dans son bac ; un aliment sans illustration atte
   // la banane, rangée à la main, ne dépend pas des favoris
   await expect(item(page, 'f9')).toHaveCount(1);
 
-  // en attente : le kombucha n'a pas d'illustration ; on lui en choisit une, il rejoint le frigo
-  const bowl = 'c1770000000099';
-  await page.locator('.fz [data-a="wait"]').click();
-  const wait = page.locator('.fz-waitsh');
-  await expect(wait.locator('.fz-row')).toHaveCount(1);
-  await wait.locator(`[data-img="${bowl}"]`).click();
+  // rien n'attend faute d'image : le « Shot du matin » est déjà dans la porte, avec une image approchante
+  const shot = 'c1770000000099';
+  await expect(page.locator('.fz [data-a="wait"]')).toHaveCount(0);
+  await expect(item(page, shot)).toHaveAttribute('data-slot', /^[GD]/);
+  await expect(item(page, shot).locator('img')).toHaveAttribute('src', /frigo\/jus-orange-/);
+  await item(page, shot).click();
+  await expect(page.locator('.fz-card .fz-approx')).toHaveText('Image approchante');
+  await page.locator('.fz-card [data-k="img"]').click();
   const pick = page.locator('.fz-imgs');
   await expect(pick).toBeVisible();
-  await pick.locator('[data-img="poelee-legumes"]').click();
-  await expect(item(page, bowl)).toHaveAttribute('data-slot', /^6\.2\./);   // le bac à légumes
-  await expect(page.locator('.fz [data-a="wait"]')).toHaveCount(0);
+  await pick.locator('[data-img="smoothie"]').click();
+  await expect(item(page, shot).locator('img')).toHaveAttribute('src', /frigo\/smoothie-/);
   const etat = await store(page, 'frigo');
-  expect(etat.img[bowl]).toBe('poelee-legumes');
-  expect(etat.pin[bowl]).toBeTruthy();
+  expect(etat.img[shot]).toBe('smoothie');
+  await item(page, shot).click();
+  await expect(page.locator('.fz-card .fz-approx')).toHaveCount(0);     // choisie : plus approchante
+  await page.locator('.fz-card [data-k="x"]').click();
   expect(errors).toEqual([]);
   await context.close();
 });

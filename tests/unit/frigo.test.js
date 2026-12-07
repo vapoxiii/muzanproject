@@ -121,7 +121,7 @@ describe('bibliothèque des aliments', () => {
     expect(reconnaitre('Salade')).toBe('laitue');
     expect(reconnaitre('Salade iceberg')).toBe('laitue');
     expect(reconnaitre('Salade César')).toBe('salade-composee');
-    expect(reconnaitre('Salade de fruits')).toBe(null);        // pas encore d'image juste : rien plutôt qu'une erreur
+    expect(reconnaitre('Salade de fruits')).toBe('framboises'); // pas d'image exacte : une du même rayon
     // sodas redessinés sans imiter de marque
     expect(reconnaitre('Coca-Cola')).toBe('soda');
     expect(reconnaitre('Coca-Cola Zéro Sucres')).toBe('soda-zero');
@@ -229,13 +229,14 @@ describe('inventaire', () => {
     expect(r.places).toEqual([]);
   });
 
-  it('un favori entre dans son compartiment ; l’aliment sans illustration attend à part', () => {
-    const kombucha = { id: 'x1', n: 'Kombucha maison', k: 20, p: 0, g: 4, l: 0, u: '250 ml', fav: 1 };
-    const foods = [...SEED.map((f) => (f.id === 'f4' ? { ...f, fav: 1 } : f)), kombucha];
+  it('un favori entre dans son compartiment ; un nom inconnu y entre avec une image approchante', () => {
+    const shot = { id: 'x1', n: 'Shot du matin', k: 60, p: 0.5, g: 14, l: 0, u: '15 cl', fav: 1 };
+    const foods = [...SEED.map((f) => (f.id === 'f4' ? { ...f, fav: 1 } : f)), shot];
     const c = candidats(foods, {}, etatVide());
-    expect(c.sansImage.map((x) => x.fid)).toEqual(['x1']);
+    expect(c.sansImage).toEqual([]);
+    expect(c.liste.map((x) => [x.fid, x.img, x.approx])).toEqual([['f4', 'poulet', false], ['x1', 'jus-orange', true]]);
     const r = ranger(c.liste, etatVide());
-    expect(r.places.map((p) => [p.fid, p.img, slot(p.slot).zone])).toEqual([['f4', 'poulet', 'e3']]);
+    expect(r.places.map((p) => [p.fid, p.img, slot(p.slot).zone])).toEqual([['f4', 'poulet', 'e3'], ['x1', 'jus-orange', 'portes']]);
   });
 
   it('un aliment retiré des favoris reste s’il sert souvent, sort sinon', () => {
@@ -256,11 +257,12 @@ describe('inventaire', () => {
     expect(run(SEED, {}, e).places.map((p) => [p.fid, slot(p.slot).zone])).toEqual([['f9', 'fruits']]);
   });
 
-  it('jamais deux fois la même illustration : une variante prend le relais, sinon l’aliment attend', () => {
+  it('jamais deux fois la même illustration : une variante prend le relais, puis une image voisine', () => {
     const foods = [food('a', 'Skyr nature', { fav: 1 }), food('b', 'Skyr vanille', { fav: 1 }), food('c', 'Skyr fraise', { fav: 1 })];
     const r = run(foods);
-    expect(r.places.map((p) => p.img).sort()).toEqual(['skyr', 'skyr-pot']);
-    expect(r.debord.map((d) => [d.fid, d.raison])).toEqual([['c', 'doublon']]);
+    expect(r.places.map((p) => p.img).sort()).toEqual(['skyr', 'skyr-pot', 'yaourt-grec']);
+    expect(r.debord).toEqual([]);
+    expect(r.places.find((p) => p.img === 'yaourt-grec').approx).toBe(true);
     expect(new Set(r.places.map((p) => p.slot)).size).toBe(r.places.length);
   });
 

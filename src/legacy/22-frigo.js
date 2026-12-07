@@ -298,6 +298,7 @@ function fzCard(fid) {
     fzEtat().pin[fid] ? '<span class="fz-tag g">Ajouté par toi</span>' : '',
     u.n30 ? '<span class="fz-tag g">' + frNum(u.n30) + ' fois en 30 jours</span>' : '',
     isFinite(u.jours) && u.jours <= 14 ? '<span class="fz-tag g">' + fzWhen(u.jours) + '</span>' : '',
+    p.approx ? '<span class="fz-tag g fz-approx">Image approchante</span>' : '',
   ].join('');
   const node = document.createElement('div'); node.className = 'sheet tr-sheet fz-card';
   node.innerHTML = '<div class="sheeth"><span class="st">' + esc(f.n) + '</span><button type="button" aria-label="Fermer" data-k="x">✕</button></div>' +
@@ -307,7 +308,7 @@ function fzCard(fid) {
       '<button type="button" class="tr-btn main" data-k="log">' + FZ_ICON.plus + 'Noter une portion aujourd’hui</button>' +
       '<button type="button" class="tr-btn ghost" data-k="fav">' + (f.fav ? FZ_ICON.star + 'Retirer des favoris' : FZ_ICON.starO + 'Mettre en favori') + '</button>' +
       '<button type="button" class="tr-btn ghost" data-k="move">' + FZ_ICON.move + 'Changer de place</button>' +
-      '<button type="button" class="tr-btn ghost" data-k="img">' + FZ_ICON.img + 'Changer l’image</button>' +
+      '<button type="button" class="tr-btn ghost" data-k="img">' + FZ_ICON.img + (p.approx ? 'Choisir une image plus juste' : 'Changer l’image') + '</button>' +
       '<button type="button" class="tr-btn ghost" data-k="out">' + FZ_ICON.out + 'Retirer du frigo</button>' +
     '</div>';
   const it = FZ.el.querySelector('.fz-it[data-fid="' + CSS.escape(fid) + '"]');

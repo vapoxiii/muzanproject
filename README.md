@@ -201,11 +201,15 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   est prise), *Changer l’image*, *Retirer du frigo*. Un produit de marque prend l’image du produit
   générique (Kinder Country → barre chocolatée, Nutella → pâte à tartiner), un plat celle de son plat (« Bowl
   poulet riz » → boîte repas, pizza, salade composée…) ; un produit du quotidien ne prend jamais l’image d’un
-  produit fitness. Un aliment sans illustration attend qu’on lui en choisisse une. *Liste* ouvre la recherche d’aliments par-dessus. Sur un téléphone,
+  produit fitness. Un aliment dont le nom ne dit rien (marque inconnue, nom inventé) prend une image
+  approchante du même rayon, devinée d’après ses valeurs (part des protéines, glucides et lipides, densité,
+  boisson ou non) ; sa fiche l’indique et propose d’en choisir une plus juste. Deux aliments qui tombent sur
+  la même image ne s’affichent pas en double : le second prend une variante, sinon l’image la plus proche de
+  la même famille (`familles.js`). *Liste* ouvre la recherche d’aliments par-dessus. Sur un téléphone,
   l’intérieur tient à l’écran et l’on glisse pour voir les portes ; le mouvement réduit du téléphone est
   respecté. Clé `frigo` (places, ajouts et retraits à la main, images choisies), synchronisée ; logique
   dans `src/nutrition/frigo/` (bibliothèque des 188 produits, plan des 34 emplacements, placement, usages,
-  inventaire), cadrage dans `src/nutrition/scene.js` (réutilisable pour le livre), écrans dans
+  familles d’images, images approchantes, inventaire), cadrage dans `src/nutrition/scene.js` (réutilisable pour le livre), écrans dans
   `src/legacy/22-frigo.js`, styles dans `src/styles/frigo.css`. Les images ne sont pas téléchargées à
   l’installation : gardées au premier affichage, puis disponibles hors ligne.
 - **Social** (la roue de l’accueil, à gauche ; il faut un compte, puis un profil social) : un *@pseudo*, un
