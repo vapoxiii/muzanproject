@@ -109,7 +109,7 @@ test.describe.serial('personnage dessiné par l’IA', () => {
     // ce qui est parti chez OpenAI : la photo d'abord, Ren ensuite, fond transparent, la clé du serveur
     const o = await api('/__test/openai');
     expect(o.calls).toBe(1);
-    expect(o.last).toMatchObject({ model: 'gpt-image-1.5', background: 'transparent', size: '1024x1536', format: 'webp', fidelity: 'high', auth: 'Bearer cle-openai-serveur' });
+    expect(o.last).toMatchObject({ model: 'gpt-image-2.6-sunburst', background: 'transparent', size: '1024x1536', format: 'webp', fidelity: null, auth: 'Bearer cle-openai-serveur' });
     expect(o.last.images.map((x) => x.type)).toEqual(['image/jpeg', 'image/webp']);
     expect(o.last.prompt).toMatch(/an adult man/);
     expect(o.last.prompt).toMatch(/strong, muscular and broad/);

@@ -59,7 +59,7 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
    ```
 
    (Mets la référence du projet dans `supabase/config.toml`. `verify_jwt = false` y est voulu : le jeton
-   est vérifié dans la fonction.) Le personnage est dessiné par OpenAI (`gpt-image-1.5` : il sait rendre
+   est vérifié dans la fonction.) Le personnage est dessiné par OpenAI (`gpt-image-2.6-sunburst` : il sait rendre
    un fond transparent) ; l'organisation OpenAI doit être **vérifiée** pour ses modèles d'image
    (*Settings → Organization → General*). Réglages facultatifs : `AVATAR_MODEL`, `AVATAR_QUALITY`
    (`low`, `medium` par défaut, `high`).

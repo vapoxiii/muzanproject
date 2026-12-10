@@ -9,14 +9,14 @@
 import { corsHeaders, json, bearer, originAllowed } from '../_shared/http.js';
 
 export const DEFAULTS = {
-  model: 'gpt-image-1.5', quality: 'medium', size: '1024x1536',
+  model: 'gpt-image-2.6-sunburst', quality: 'medium', size: '1024x1536',
   maxPromptChars: 4000, maxStyleChars: 1500000, maxPhotoChars: 4200000,
 };
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-// modèles de secours qui savent rendre un fond transparent
-export const FALLBACK_MODELS = ['gpt-image-1.5', 'gpt-image-1'];
-// modèles qui gardent les traits d'une photo (« input_fidelity ») ; le « mini » ne le permet pas
-export function keepsFaces(model) { return /^gpt-image-/.test(model) && !/mini/.test(model); }
+// modèles de secours qui savent rendre un fond transparent (gpt-image-1 et 1.5 sont arrêtés depuis fin 2026)
+export const FALLBACK_MODELS = ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.5-sunburst'];
+// « input_fidelity » n'existe que sur les modèles 1.x (hors « mini ») ; les 2.x gardent les traits d'office et le refusent
+export function keepsFaces(model) { return /^gpt-image-1(\.|$)/.test(model) && !/mini/.test(model); }
 
 function b64ToBlob(img) {
   const bin = typeof atob === 'function' ? atob(img.data) : Buffer.from(img.data, 'base64').toString('binary');
