@@ -1,7 +1,8 @@
-// Personnage dessiné par l'IA, de bout en bout : le créateur (corps, style, photo, accord),
-// la connexion depuis le créateur, la vraie fonction « avatar » avec son quota du mois,
-// OpenAI simulé (la requête multipart est relevée), le résultat gardé sur le téléphone seulement,
-// les refus et pannes rendus, la suppression, et la question de l'onboarding.
+// Personnage dessiné par l'IA, de bout en bout : départ avec photo ou silhouettes dessinées,
+// connexion depuis le créateur, trois propositions (un dessin compté), retouche en un geste,
+// révélation en carte, résultat gardé sur le téléphone seulement, refus et pannes rendus,
+// quota du mois, suppression, et la question de l'onboarding. OpenAI est simulé : la requête
+// multipart est relevée.
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { buildData, FIXED_NOW } from '../fixtures/data-v1.js';
@@ -35,151 +36,131 @@ async function enterCode(page, email) {
   await page.fill('#accCode', code);
 }
 const step = (p) => p.locator('#perso').getAttribute('data-step');
+const foot = (p, act) => p.locator('#pcFoot [data-pc="' + act + '"]');
 // captures d'écran pour relecture (CAPTURES=1)
-const shot = async (p, name) => { if (process.env.CAPTURES) { await p.waitForTimeout(450); await p.screenshot({ path: '.tmp/captures/perso-' + name + '.png' }); } };
-const go = (p) => p.locator('#pcFoot .pc-go').click();
+const shot = async (p, name) => { if (process.env.CAPTURES) { await p.waitForTimeout(700); await p.screenshot({ path: '.tmp/captures/perso-' + name + '.png' }); } };
 
 test.describe.serial('personnage dessiné par l’IA', () => {
   let A;
 
-  test('depuis le Profil : réglages, photo, connexion, accord, dessin gardé, portrait du Profil', async ({ browser }) => {
+  test('avec une photo : connexion, trois propositions, retouche, carte, portrait du Profil', async ({ browser }) => {
     A = await phone(browser, { seed: buildData() });
     const p = A.page;
     await showView(p, 'profile');
-    await expect(p.locator('#pfPersoRow')).toBeVisible();
     await expect(p.locator('#pfPersoS')).toHaveText('Aucun');
     await p.click('#pfPersoB');
     await expect(p.locator('#perso')).toBeVisible();
-    expect(await step(p)).toBe('corps');
-    // le profil (1,78 m, 76,5 kg) remplit le corps ; la silhouette est dessinée
-    await expect(p.locator('#pcCtl .tsl-v').first()).toHaveText('1,78 m');
-    await expect(p.locator('#pcCtl .tsl-v').nth(1)).toHaveText('76,5 kg');
-    await expect(p.locator('#pcFig .pc-body path').first()).toBeAttached();
-    const before = await p.locator('#pcFig .pc-body').innerHTML();
-    await p.click('#pcCtl [data-set="build"][data-val="costaud"]');
-    await settle(p, 400);
-    expect(await p.locator('#pcFig .pc-body').innerHTML()).not.toBe(before);
-    // le dernier tour de taille mesuré (84 cm) est repris ; on ajoute la poitrine : le mètre ruban apparaît
-    await expect(p.locator('#pcCtl .pc-mrow')).toHaveCount(1);
-    await expect(p.locator('#pcCtl .pc-mrow .tsl-v')).toHaveText('84 cm');
-    await p.click('#pcCtl [data-mes="chest"]');
-    await expect(p.locator('#pcFig .pc-tape')).toBeAttached();
-    await expect(p.locator('#pcCtl .pc-mrow')).toHaveCount(2);
-    await shot(p, '1-corps');
-    await go(p);
-    expect(await step(p)).toBe('style');
-    await expect(p.locator('#pcCtl [data-set="beard"]').first()).toBeVisible();   // homme : la barbe est proposée
-    await p.click('#pcCtl [data-set="skin"][data-val="s6"]');
-    await p.click('#pcCtl [data-set="hair"][data-val="boucles"]');
-    await p.click('#pcCtl [data-set="beard"][data-val="courte"]');
-    await p.click('#pcCtl [data-set="outfit"][data-val="sweat"]');
-    await expect(p.locator('#pcCtl [data-set="outfit"][data-val="brassiere"]')).toHaveCount(0);
-    await shot(p, '2-style');
-    await go(p);
-    expect(await step(p)).toBe('photo');
+    expect(await step(p)).toBe('depart');
+    await expect(p.locator('#pcCtl .pc-opt')).toHaveCount(2);
+    await shot(p, '1-depart');
+    // la photo choisie mène directement à « Prêt » (rien à mesurer)
     await p.setInputFiles('#pcFile', PHOTO);
-    await expect(p.locator('#pcCtl .pc-ph img')).toBeVisible();
-    await expect(p.locator('#pcFoot .pc-go')).toHaveText('Continuer avec ma photo');
-    await shot(p, '3-photo');
-    await go(p);
-    expect(await step(p)).toBe('accord');
-    await expect(p.locator('#pcCtl .pc-tags')).toContainText('avec ta photo');
-    await expect(p.locator('#pcCtl .pc-legal')).toContainText('OpenAI');
-    // pas encore de compte : on se connecte sans quitter le créateur
-    await expect(p.locator('#pcFoot .pc-go')).toHaveText('Me connecter pour dessiner');
-    await go(p);
+    await expect(p.locator('#perso')).toHaveAttribute('data-step', 'pret');
+    await expect(p.locator('#pcStage .pc-pola img')).toBeVisible();
+    await p.click('#pcCtl [data-set="outfit"][data-val="sweat"]');
+    await expect(foot(p, 'login')).toHaveText('Me connecter pour dessiner');
+    await foot(p, 'login').click();
     await enterCode(p, EMAIL);
     await expect(p.locator('#accmodal')).toBeHidden({ timeout: 20000 });
-    expect(await step(p)).toBe('accord');
-    await expect(p.locator('#pcQ')).toHaveText('Il te reste 3 dessins ce mois-ci.');
-    await expect(p.locator('#pcFoot .pc-go')).toHaveText('Dessiner mon personnage');
-    await expect(p.locator('#pcFoot .pc-go')).toBeDisabled();   // l'accord d'abord
+    await expect(p.locator('#pcQ')).toContainText('Il te reste 3 dessins ce mois-ci');
+    await expect(foot(p, 'draw')).toBeDisabled();
     await p.check('#pcOk');
-    await shot(p, '4-accord');
-    await openai({ mode: 'ok', delay: process.env.CAPTURES ? 4000 : 1500, calls: 0 });
-    await go(p);
+    await shot(p, '2-pret');
+    await openai({ mode: 'ok', delay: process.env.CAPTURES ? 4000 : 1200, calls: 0 });
+    await foot(p, 'draw').click();
     await expect(p.locator('#perso')).toHaveAttribute('data-step', 'dessin');
-    await expect(p.locator('#pcSay')).toHaveText('Je prends tes mesures…');
-    await shot(p, '5-dessin');
-    await expect(p.locator('#perso')).toHaveAttribute('data-step', 'resultat', { timeout: 15000 });
-    await expect(p.locator('#pcImg')).toHaveAttribute('src', /^data:image\/webp;base64,/);
-    await expect(p.locator('#pcCtl')).toContainText('Il te reste 2 dessins');
-    if (process.env.CAPTURES) await p.waitForTimeout(1200);
-    await shot(p, '6-resultat');
-    // ce qui est parti chez OpenAI : la photo d'abord, Ren ensuite, fond transparent, la clé du serveur
-    const o = await api('/__test/openai');
+    await expect(p.locator('#pcSay')).toHaveText('Je regarde ta photo…');
+    await shot(p, '3-dessin');
+    await expect(p.locator('#perso')).toHaveAttribute('data-step', 'choix', { timeout: 15000 });
+    await expect(p.locator('#pcCtl .pc-thumbs button')).toHaveCount(3);
+    let o = await api('/__test/openai');
     expect(o.calls).toBe(1);
-    expect(o.last).toMatchObject({ model: 'gpt-image-2.6-sunburst', background: 'transparent', size: '1024x1536', format: 'webp', fidelity: null, auth: 'Bearer cle-openai-serveur' });
-    expect(o.last.images.map((x) => x.type)).toEqual(['image/jpeg', 'image/webp']);
-    expect(o.last.prompt).toMatch(/an adult man/);
-    expect(o.last.prompt).toMatch(/strong, muscular and broad/);
-    expect(o.last.prompt).toMatch(/brown skin, short, tight dark brown curls, a short trimmed beard/);
+    expect(o.last).toMatchObject({ model: 'gpt-image-2.6-flare', n: 3, background: 'transparent', format: 'webp', fidelity: null, auth: 'Bearer cle-openai-serveur' });
+    expect(o.last.images.map((x) => x.type)).toEqual(['image/jpeg', 'image/webp']);   // la photo, puis Ren
+    expect(o.last.prompt).toMatch(/first image is a photo of the user/);
     expect(o.last.prompt).toMatch(/purple hoodie/);
-    expect(o.last.prompt).not.toMatch(/\d/);            // ni taille, ni poids, ni tours en chiffres
+    expect(o.last.prompt).not.toMatch(/\d/);
     expect(o.last.prompt).not.toMatch(/Alex/);
-    // on garde : le portrait arrive dans le Profil
-    await p.click('#pcFoot [data-pc="save"]');
+    await p.click('#pcCtl [data-draft="1"]');
+    await expect(p.locator('#pcCtl [data-draft="1"]')).toHaveAttribute('aria-pressed', 'true');
+    await shot(p, '4-choix');
+    await foot(p, 'take').click();
+    expect(await step(p)).toBe('retouche');
+    await expect(p.locator('#pcCtl')).toContainText('Il t’en reste 2');
+    await p.click('#pcCtl [data-edit="muscle"]');
+    await expect(p.locator('#pcStage .pc-busy')).toBeVisible();
+    await expect(p.locator('#pcStage .pc-busy')).toHaveCount(0, { timeout: 15000 });
+    o = await api('/__test/openai');
+    expect(o.last).toMatchObject({ model: 'gpt-image-2.6-sunburst', n: 1 });
+    expect(o.last.images.map((x) => x.type)).toEqual(['image/webp', 'image/jpeg']);   // le dessin, puis la photo
+    expect(o.last.prompt).toMatch(/more muscular/);
+    await expect(p.locator('#pcCtl [data-pc="undo"]')).toBeVisible();
+    await shot(p, '5-retouche');
+    await foot(p, 'final').click();
+    expect(await step(p)).toBe('carte');
+    await expect(p.locator('#pcStage .pc-card3 .rk-em')).toBeVisible();
+    await expect(p.locator('#pcStage .pc-card3-foot b')).toHaveText('Alex');
+    await shot(p, '6-carte');
+    await foot(p, 'save').click();
     await expect(p.locator('#perso')).toHaveCount(0);
     await expect(p.locator('#pfPersoS')).toContainText('Dessiné le');
-    await expect(p.locator('#pfPersoB')).toHaveText('Voir');
     await expect(p.locator('#pfFace img.pc-face')).toHaveAttribute('src', /^data:image\//);
     await shot(p, '7-profil');
-    // le dessin reste sur le téléphone : rien sur le serveur
     await settle(p, 2500);
     const keys = (await api('/__test/kv?email=' + EMAIL)).map((r) => r.key);
-    expect(keys).toContain('profile');
-    expect(keys.filter((k) => k.startsWith('perso:'))).toEqual([]);
+    expect(keys.filter((k) => k.startsWith('perso:'))).toEqual([]);   // rien sur le serveur
     expect(A.errors).toEqual([]);
   });
 
-  test('refus d’OpenAI rendu, quota du mois, fermer sans garder, supprimer', async () => {
+  test('sans photo : silhouettes et coiffures dessinées, refus rendu, quota, fermer sans garder, supprimer', async () => {
     const p = A.page;
     await p.click('#pfPersoB');
     expect(await step(p)).toBe('vue');
-    await expect(p.locator('#pcImg')).toHaveAttribute('src', /^data:image\//);
+    await expect(p.locator('#pcStage .pc-card3 img')).toHaveAttribute('src', /^data:image\//);
     await shot(p, '8-vue');
-    await p.click('#pcFoot [data-pc="redo"]');
-    expect(await step(p)).toBe('corps');
-    await expect(p.locator('#pcCtl .pc-mrow')).toHaveCount(2);       // les réglages gardés reviennent
-    await go(p); await go(p);
-    await p.locator('#pcFoot .pc-alt').click();                      // la photo n'a pas été gardée
-    expect(await step(p)).toBe('accord');
-    await expect(p.locator('#pcCtl .pc-tags')).toContainText('sans photo');
+    await foot(p, 'redo').click();
+    expect(await step(p)).toBe('depart');
+    await p.click('#pcCtl [data-pc="sil"]');
+    expect(await step(p)).toBe('silhouette');
+    await expect(p.locator('#pcCtl .pc-sils button')).toHaveCount(5);
+    await p.click('#pcCtl [data-set="build"][data-val="costaud"]');
+    await expect(p.locator('#pcCtl [data-set="build"][data-val="costaud"]')).toHaveAttribute('aria-pressed', 'true');
+    await shot(p, '9-silhouette');
+    await foot(p, 'next').click();
+    expect(await step(p)).toBe('look');
+    await expect(p.locator('#pcCtl .pc-busts button[data-set="hair"]')).toHaveCount(9);
+    await p.click('#pcCtl [data-set="hair"][data-val="boucles"]');
+    await p.click('#pcCtl [data-set="beard"][data-val="courte"]');
+    await shot(p, '10-visage');
+    await foot(p, 'next').click();
+    expect(await step(p)).toBe('pret');
     await p.check('#pcOk');
     await openai({ mode: 'refuse', delay: 0 });
-    await go(p);
+    await foot(p, 'draw').click();
     await expect(p.locator('#pcCtl .pc-err')).toContainText('filtre de sécurité');
-    await expect(p.locator('#pcQ')).toHaveText('Il te reste 2 dessins ce mois-ci.');   // rendu
-    await openai({ mode: 'credit' });
-    await go(p);
-    await expect(p.locator('#pcCtl .pc-err')).toContainText('crédit OpenAI du serveur');
+    await expect(p.locator('#pcQ')).toContainText('Il te reste 1 dessin ');   // le refus est rendu
     await openai({ mode: 'ok' });
-    await go(p);
-    await expect(p.locator('#perso')).toHaveAttribute('data-step', 'resultat', { timeout: 15000 });
+    await foot(p, 'draw').click();
+    await expect(p.locator('#perso')).toHaveAttribute('data-step', 'choix', { timeout: 15000 });
     const o = await api('/__test/openai');
-    expect(o.last.images.map((x) => x.type)).toEqual(['image/webp']);   // sans photo : Ren seul
-    expect(o.last.fidelity).toBeNull();
-    await p.click('#pcFoot [data-pc="redraw"]');
-    await expect(p.locator('#perso')).toHaveAttribute('data-step', 'resultat', { timeout: 15000 });
-    await expect(p.locator('#pcCtl')).toContainText('dernier dessin du mois');
-    await expect(p.locator('#pcFoot [data-pc="redraw"]')).toBeDisabled();
+    expect(o.last.images.map((x) => x.type)).toEqual(['image/webp']);    // sans photo : Ren seul
+    expect(o.last.prompt).toMatch(/strong, muscular and broad/);
+    expect(o.last.prompt).toMatch(/short, tight .* curls, a short trimmed beard/);
+    await foot(p, 'take').click();
+    await expect(p.locator('#pcCtl [data-edit]').first()).toBeDisabled();   // plus de dessin ce mois-ci
+    await expect(p.locator('#pcCtl')).toContainText('Plus de retouche possible ce mois-ci');
     // fermer : on demande si on garde ; « Non » laisse l'ancien personnage
     const old = await p.locator('#pfFace img.pc-face').getAttribute('src');
     await p.click('#perso [data-pc="close"]');
     await p.click('.tr-ask [data-a="0"]');
     await expect(p.locator('#perso')).toHaveCount(0);
     expect(await p.locator('#pfFace img.pc-face').getAttribute('src')).toBe(old);
-    // plus de dessin ce mois-ci
-    await p.click('#pfPersoB');
-    await p.click('#pcFoot [data-pc="redo"]');
-    await go(p); await go(p); await p.locator('#pcFoot .pc-alt').click();
-    await p.check('#pcOk');
-    await expect(p.locator('#pcQ')).toHaveText('Tu as utilisé tes 3 dessins du mois. Ils reviennent le 1er.');
-    await expect(p.locator('#pcFoot .pc-go')).toHaveText('Plus de dessin ce mois-ci');
-    await expect(p.locator('#pcFoot .pc-go')).toBeDisabled();
     // l'offre Pro+ : illimité
     await api('/__test/plan', { method: 'POST', body: JSON.stringify({ email: EMAIL, plan: 'pro_plus' }) });
-    await p.click('#perso [data-pc="back"]'); await p.locator('#pcFoot .pc-alt').click();
+    await p.click('#pfPersoB');
+    await foot(p, 'redo').click();
+    await p.click('#pcCtl [data-pc="sil"]');
+    await foot(p, 'next').click(); await foot(p, 'next').click();
     await expect(p.locator('#pcQ')).toHaveText('Dessins illimités avec ton offre.', { timeout: 10000 });
     await p.click('#perso [data-pc="close"]');
     await expect(p.locator('#perso')).toHaveCount(0);
@@ -190,7 +171,6 @@ test.describe.serial('personnage dessiné par l’IA', () => {
     await expect(p.locator('#perso')).toHaveCount(0);
     await expect(p.locator('#pfPersoS')).toHaveText('Aucun');
     await expect(p.locator('#pfFace img.pc-face')).toHaveCount(0);
-    // seules erreurs : les réponses 422 et 503 provoquées exprès (refus, crédit)
     expect(A.errors.filter((e) => !/status of (422|503)/.test(e))).toEqual([]);
     await A.context.close();
   });
@@ -216,15 +196,12 @@ test.describe.serial('personnage dessiné par l’IA', () => {
     expect(found).toBe(true);
     await expect(p.locator('#oqQ')).toHaveText('Et si je te dessinais ?', { timeout: 5000 });
     await expect(p.locator('#oqGoT')).toHaveText('Plus tard');
-    await shot(p, '9-onboarding');
+    await shot(p, '11-onboarding');
     await p.click('#oqCtl .oq-pc');
     await expect(p.locator('#perso')).toBeVisible();
-    expect(await step(p)).toBe('corps');
-    // les réponses de l'onboarding remplissent le corps (règles par défaut : 1,75 m, 75 kg)
-    await expect(p.locator('#pcCtl .tsl-v').first()).toHaveText('1,75 m');
+    expect(await step(p)).toBe('depart');
     await p.click('#perso [data-pc="close"]');
     await expect(p.locator('#perso')).toHaveCount(0);
-    await expect(p.locator('#oqGoT')).toHaveText('Plus tard');
     await p.click('#oqGo');
     await p.waitForTimeout(400);
     await expect(p.locator('#oqQ')).not.toHaveText('Et si je te dessinais ?');

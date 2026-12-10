@@ -53,6 +53,18 @@ describe('personnage : ce qu’on demande au dessinateur', () => {
     expect(avec).toMatch(/differs from the photo, follow the description/);
   });
 
+  it('avec une photo, la photo parle pour le teint et les cheveux ; retouches', () => {
+    const avec = P.buildPrompt({ skin: 's8', hair: 'afro' }, { photo: true });
+    expect(avec).not.toMatch(/afro|very dark skin/);
+    expect(P.buildPrompt({ skin: 's8', hair: 'afro' }, { photo: true, look: true })).toMatch(/afro/);
+    expect(P.buildEditPrompt('muscle', {})).toMatch(/more muscular/);
+    expect(P.buildEditPrompt('muscle', {})).toMatch(/Keep everything else exactly the same/);
+    expect(P.buildEditPrompt('sourire', {}, { photo: true })).toMatch(/second image is a photo/);
+    expect(P.nextOutfit({ sex: 'male', outfit: 'short' })).toBe('debardeur');
+    expect(P.nextOutfit({ sex: 'female', outfit: 'short' })).toBe('brassiere');
+    expect(P.buildEditPrompt('tenue', { outfit: 'sweat' })).toMatch(/purple hoodie/);
+  });
+
   it('pas de photo avant 18 ans, ni sans année de naissance', () => {
     const now = new Date(2026, 11, 10);
     expect(P.photoAllowed(1998, now)).toBe(true);

@@ -137,7 +137,8 @@ export function outfitWords(m) {
 // La demande complète. Sans photo, une seule image : Ren, référence de style. Avec une photo,
 // elle passe en premier (c'est de la première image que le modèle garde le plus de détails,
 // donc les traits du visage) et Ren en second.
-export function buildPrompt(m, { photo = false } = {}) {
+// look : décrire aussi le teint, les cheveux et la barbe (avec une photo, on la laisse parler)
+export function buildPrompt(m, { photo = false, look = !photo } = {}) {
   const p = Object.assign({}, DEFAULTS, m || {});
   const who = p.sex === 'female' ? 'woman' : 'man';
   const ref = photo ? 'the second image' : 'the reference image';
@@ -150,12 +151,41 @@ export function buildPrompt(m, { photo = false } = {}) {
     lines.push('The first image is a photo of the user. Draw this person as a manga character in that style: keep their face shape and features recognisable, stylised and flattering, not a realistic portrait. Ignore the background, clothes and lighting of the photo. Where the description below differs from the photo, follow the description.');
   }
   lines.push(
-    'Character: an adult ' + who + ', ' + bodyWords(p) + '; ' + lookWords(p) + '.',
+    'Character: an adult ' + who + ', ' + bodyWords(p) + (look ? '; ' + lookWords(p) : '') + '.',
     'Outfit: ' + outfitWords(p) + '. Modest, wholesome sportswear. No logos, brand marks or text on the clothes or shoes.',
     'Pose: standing straight, facing the viewer, relaxed and confident, arms by the sides, the whole body visible from the top of the head to the shoes, centred, with a small margin around.',
     'Background: fully transparent. No floor, no shadow, no frame, no text.',
   );
   return lines.join('\n');
+}
+
+// Retouches en un geste, sur le dessin choisi : [id, libellé, consigne] (« tenue » : la tenue suivante)
+export const EDITS = [
+  ['muscle', 'Plus musclé', 'Make the character noticeably more muscular: broader shoulders, bigger arms and a more defined chest.'],
+  ['mince', 'Plus mince', 'Make the character noticeably slimmer and leaner, with a flatter stomach.'],
+  ['court', 'Cheveux plus courts', 'Give the character a shorter version of the same hairstyle.'],
+  ['long', 'Cheveux plus longs', 'Give the character a longer version of the same hairstyle.'],
+  ['barbe', 'Avec barbe', 'Give the character a short, neatly trimmed beard.'],
+  ['rase', 'Sans barbe', 'Make the character clean-shaven.'],
+  ['lunettes', 'Sans lunettes', 'Remove any glasses.'],
+  ['sourire', 'Plus souriant', 'Give the character a warm, confident smile.'],
+  ['tenue', 'Autre tenue', null],
+];
+export function nextOutfit(m) {
+  const list = OUTFITS.filter((o) => m.sex === 'female' || o[0] !== 'brassiere').map((o) => o[0]);
+  return list[(list.indexOf(m.outfit) + 1) % list.length];
+}
+export function buildEditPrompt(action, m, { photo = false } = {}) {
+  const p = Object.assign({}, DEFAULTS, m || {});
+  const e = find(EDITS, action);
+  const what = !e ? '' : e[2] || ('Change only the outfit to ' + outfitWords(p) + '. Modest, wholesome sportswear. No logos, brand marks or text.');
+  return [
+    'Edit the first image, a full-body manga character illustration for a fitness app.',
+    what,
+    'Keep everything else exactly the same: the same person and face, art style, line work, colours, pose, framing and proportions.'
+      + (photo ? ' The second image is a photo of this person, only as a reference for their face.' : ''),
+    'Background: fully transparent. No floor, no shadow, no frame, no text.',
+  ].join('\n');
 }
 
 // Âge d'après l'année de naissance (pas de photo avant 18 ans)

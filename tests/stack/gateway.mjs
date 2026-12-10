@@ -300,12 +300,12 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
     o.calls++;
     const imgs = f.getAll('image[]');
     o.last = { url, auth: init.headers.Authorization, model: f.get('model'), prompt: f.get('prompt'), background: f.get('background'), size: f.get('size'), format: f.get('output_format'),
-      fidelity: f.get('input_fidelity'), images: imgs.map((b) => ({ type: b.type, size: b.size })) };
+      fidelity: f.get('input_fidelity'), n: +f.get('n') || 1, images: imgs.map((b) => ({ type: b.type, size: b.size })) };
     if (o.delay) await new Promise((r) => setTimeout(r, o.delay));
     if (o.mode === 'refuse') return new Response(JSON.stringify({ error: { message: 'Your request was rejected by the safety system.', code: 'moderation_blocked' } }), { status: 400 });
     if (o.mode === 'credit') return new Response(JSON.stringify({ error: { message: 'You exceeded your current quota', code: 'insufficient_quota' } }), { status: 429 });
     if (o.mode === 'down') return new Response('{}', { status: 502 });
-    return new Response(JSON.stringify({ data: [{ b64_json: drawing }] }), { status: 200 });
+    return new Response(JSON.stringify({ data: Array.from({ length: o.last.n }, () => ({ b64_json: drawing })) }), { status: 200 });
   };
   avatarHandler = createAvatarHandler({ getUser: deps.getUser, consume: deps.avatarConsume, refund: deps.avatarRefund, callImage: openaiImageCaller('cle-openai-serveur', 'http://openai.invalid', fakeOpenAI), allowedOrigins: ['*'] });
 

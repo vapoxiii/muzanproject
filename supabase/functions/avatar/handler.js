@@ -1,6 +1,10 @@
 // Fonction « avatar » : dessine le personnage de l'utilisateur.
-// L'app envoie la demande (déjà rédigée, sans chiffres bruts), l'image de style (Ren) et, si
-// l'utilisateur l'a choisie, sa photo. Le serveur vérifie le compte, réserve un dessin sur le quota
+// Deux sortes de demandes :
+//  - « drafts » (par défaut) : quelques propositions (3) à partir de l'image de style (Ren) et, si
+//    l'utilisateur l'a choisie, de sa photo ;
+//  - « edit » : une retouche d'un dessin choisi (« base »), avec la photo en référence si elle est là.
+// Une demande compte pour un dessin, quel que soit le nombre de propositions. L'app envoie le texte
+// de la demande (déjà rédigé, sans chiffres bruts). Le serveur vérifie le compte, réserve un dessin sur le quota
 // du mois, demande l'image à OpenAI avec la clé du serveur et la renvoie. Si OpenAI ne dessine pas,
 // le dessin est rendu. Ni la demande ni la photo ne sont gardées ou journalisées.
 //
@@ -9,8 +13,8 @@
 import { corsHeaders, json, bearer, originAllowed } from '../_shared/http.js';
 
 export const DEFAULTS = {
-  model: 'gpt-image-2.6-sunburst', quality: 'medium', size: '1024x1536',
-  maxPromptChars: 4000, maxStyleChars: 1500000, maxPhotoChars: 4200000,
+  model: 'gpt-image-2.6-sunburst', draftModel: 'gpt-image-2.6-flare', quality: 'medium', size: '1024x1536',
+  maxPromptChars: 4000, maxStyleChars: 1500000, maxPhotoChars: 4200000, maxBaseChars: 4200000, maxDrafts: 4,
 };
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 // modèles de secours qui savent rendre un fond transparent (gpt-image-1 et 1.5 sont arrêtés depuis fin 2026)
@@ -28,7 +32,7 @@ const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 // Appel à l'API d'images d'OpenAI (modification à partir d'images). Renvoie { ok, status, data, message, code }.
 export function openaiImageCaller(apiKey, baseUrl = 'https://api.openai.com', fetchImpl = fetch) {
-  return async ({ model, prompt, images, size, quality, fidelity }) => {
+  return async ({ model, prompt, images, size, quality, fidelity, n = 1 }) => {
     const form = new FormData();
     form.append('model', model);
     form.append('prompt', prompt);
@@ -38,7 +42,7 @@ export function openaiImageCaller(apiKey, baseUrl = 'https://api.openai.com', fe
     form.append('background', 'transparent');
     form.append('output_format', 'webp');
     form.append('output_compression', '90');
-    form.append('n', '1');
+    form.append('n', String(n));
     if (fidelity) form.append('input_fidelity', 'high');
     const r = await fetchImpl(baseUrl.replace(/\/+$/, '') + '/v1/images/edits', {
       method: 'POST', headers: { Authorization: 'Bearer ' + apiKey }, body: form,
@@ -57,8 +61,8 @@ function checkImage(img, max) {
 }
 
 export function createAvatarHandler({ getUser, consume, refund, callImage, allowedOrigins = ['*'], model = DEFAULTS.model,
-  quality = DEFAULTS.quality, size = DEFAULTS.size, maxPromptChars = DEFAULTS.maxPromptChars,
-  maxStyleChars = DEFAULTS.maxStyleChars, maxPhotoChars = DEFAULTS.maxPhotoChars, log = () => {} }) {
+  draftModel = DEFAULTS.draftModel, quality = DEFAULTS.quality, size = DEFAULTS.size, maxPromptChars = DEFAULTS.maxPromptChars,
+  maxStyleChars = DEFAULTS.maxStyleChars, maxPhotoChars = DEFAULTS.maxPhotoChars, maxBaseChars = DEFAULTS.maxBaseChars, log = () => {} }) {
   return async function handle(req) {
     const origin = req.headers.get('origin') || '';
     const cors = corsHeaders(origin, allowedOrigins);
@@ -75,14 +79,28 @@ export function createAvatarHandler({ getUser, consume, refund, callImage, allow
     const prompt = body && typeof body.prompt === 'string' ? body.prompt : '';
     if (!prompt.trim()) return json({ error: 'bad_request', message: 'demande vide' }, 400, cors);
     if (prompt.length > maxPromptChars) return json({ error: 'too_long', message: 'demande trop longue' }, 413, cors);
-    const bad = checkImage(body.style, maxStyleChars);
-    if (bad) return json({ error: bad === 'lourde' ? 'too_long' : 'bad_request', message: 'image de style ' + bad }, bad === 'lourde' ? 413 : 400, cors);
-    const images = [{ media_type: body.style.media_type, data: body.style.data }];
+    const edit = body.mode === 'edit';
+    const fail = (what, bad) => json({ error: bad === 'lourde' ? 'too_long' : 'bad_request', message: what + ' ' + bad }, bad === 'lourde' ? 413 : 400, cors);
+    let photo = null;
     if (body.photo != null) {
       const badP = checkImage(body.photo, maxPhotoChars);
-      if (badP) return json({ error: badP === 'lourde' ? 'too_long' : 'bad_request', message: 'photo ' + badP }, badP === 'lourde' ? 413 : 400, cors);
+      if (badP) return fail('photo', badP);
+      photo = { media_type: body.photo.media_type, data: body.photo.data };
+    }
+    let images, n, useModel;
+    if (edit) {
+      // retouche : le dessin à modifier d'abord, la photo ensuite pour garder le visage
+      const badB = checkImage(body.base, maxBaseChars);
+      if (badB) return fail('dessin', badB);
+      images = [{ media_type: body.base.media_type, data: body.base.data }].concat(photo ? [photo] : []);
+      n = 1; useModel = model;
+    } else {
+      const bad = checkImage(body.style, maxStyleChars);
+      if (bad) return fail('image de style', bad);
       // la photo d'abord : c'est la première image dont le modèle garde le plus de détails
-      images.unshift({ media_type: body.photo.media_type, data: body.photo.data });
+      images = (photo ? [photo] : []).concat([{ media_type: body.style.media_type, data: body.style.data }]);
+      n = Math.max(1, Math.min(DEFAULTS.maxDrafts, Math.floor(Number(body.n)) || 1));
+      useModel = n > 1 ? draftModel : model;
     }
 
     let q;
@@ -96,8 +114,8 @@ export function createAvatarHandler({ getUser, consume, refund, callImage, allow
     let r;
     try {
       // modèle inconnu pour ce compte OpenAI : on essaie le suivant de la liste
-      for (const m of [model].concat(FALLBACK_MODELS.filter((x) => x !== model))) {
-        r = await callImage({ model: m, prompt, images, size, quality, fidelity: images.length > 1 && keepsFaces(m) });
+      for (const m of [useModel].concat(FALLBACK_MODELS.filter((x) => x !== useModel))) {
+        r = await callImage({ model: m, prompt, images, size, quality, n, fidelity: !!photo && keepsFaces(m) });
         if (r.ok || !(r.status === 400 || r.status === 404) || !/model/i.test(r.message || '') || !/exist|not found|access/i.test(r.message || '')) break;
         log('modèle indisponible', m);
       }
@@ -118,13 +136,14 @@ export function createAvatarHandler({ getUser, consume, refund, callImage, allow
       if (r.status >= 500) return json({ error: 'busy', quota }, 503, cors);
       return json({ error: 'upstream', message: 'dessin refusé par OpenAI', quota }, 502, cors);
     }
-    const item = r.data && Array.isArray(r.data.data) && r.data.data[0];
-    if (!item || typeof item.b64_json !== 'string' || !item.b64_json) {
+    const out = (r.data && Array.isArray(r.data.data) ? r.data.data : []).filter((x) => x && typeof x.b64_json === 'string' && x.b64_json)
+      .map((x) => ({ media_type: 'image/webp', data: x.b64_json }));
+    if (!out.length) {
       await giveBack();
       log('OpenAI sans image');
       return json({ error: 'busy', quota }, 503, cors);
     }
-    log('ok', user.id, quota.used + '/' + (quota.limit ?? '∞'));
-    return json({ image: { media_type: 'image/webp', data: item.b64_json }, quota }, 200, cors);
+    log('ok', user.id, edit ? 'retouche' : out.length + ' propositions', quota.used + '/' + (quota.limit ?? '∞'));
+    return json({ images: out, image: out[0], quota }, 200, cors);
   };
 }

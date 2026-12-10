@@ -67,6 +67,25 @@ describe('fonction « avatar »', () => {
     expect(calls.image[1].fidelity).toBe(false);
   });
 
+  it('trois propositions d’un coup (modèle rapide, un seul dessin compté) et retouche d’un dessin choisi', async () => {
+    const BASE = { media_type: 'image/webp', data: 'UklGRkJBU0U=' };
+    const { handler, calls } = setup({ callImage: async (b) => { calls.image.push(b); return { ok: true, status: 200, data: { data: Array.from({ length: b.n }, () => ({ b64_json: PNG })) } }; } });
+    const r = await handler(req(body({ n: 3 })));
+    const d = await r.json();
+    expect(d.images).toHaveLength(3);
+    expect(calls.image[0]).toMatchObject({ model: 'gpt-image-2.6-flare', n: 3 });
+    expect(calls.consume).toBe(1);
+    expect((await handler(req(body({ n: 50 })))).status).toBe(200);
+    expect(calls.image[1].n).toBe(4);                                   // plafonné
+    // retouche : le dessin d'abord, la photo ensuite, le grand modèle, une image
+    expect((await handler(req({ prompt: 'Make him smile', mode: 'edit' }))).status).toBe(400);   // pas de dessin
+    const e = await handler(req({ prompt: 'Make him smile', mode: 'edit', base: BASE, photo: PHOTO }));
+    expect(e.status).toBe(200);
+    expect(calls.image[2]).toMatchObject({ model: 'gpt-image-2.6-sunburst', n: 1 });
+    expect(calls.image[2].images).toEqual([BASE, PHOTO]);
+    expect(calls.consume).toBe(3);
+  });
+
   it('quota du mois atteint : rien n’est demandé à OpenAI', async () => {
     const { handler, calls } = setup({ consume: async () => ({ ok: false, plan: 'free', limit: 3, used: 3, month: '2026-12-01' }) });
     const r = await handler(req(body()));

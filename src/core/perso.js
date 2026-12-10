@@ -73,19 +73,11 @@ export async function preparePhoto(file, max = 1024) {
   } finally { URL.revokeObjectURL(src); }
 }
 
-// Lance le dessin. m : réglages du créateur ; photo : résultat de preparePhoto (facultatif).
-// Renvoie { image: 'data:image/webp;base64,…', quota }. Erreurs (e.code) : session, quota, rate,
-// refused (filtre de sécurité d'OpenAI), credit (crédit du serveur épuisé), verify (organisation OpenAI
-// pas encore vérifiée), config (clé OpenAI du serveur absente ou refusée), busy, network, abort, http.
-export async function persoGenerate(m, { photo = null, signal } = {}) {
+async function callAvatar(body, signal) {
   if (!CLOUD_ENABLED) throw fail('off');
   if (!auth.user) throw fail('session');
   const token = await accessToken().catch(() => null);
   if (!token) throw fail('session');
-  let style;
-  try { style = await styleImage(); } catch (e) { throw fail('network'); }
-  const body = { prompt: P.buildPrompt(m, { photo: !!photo }), style };
-  if (photo) body.photo = { media_type: photo.media_type, data: photo.data };
   let r;
   try {
     r = await fetch(SUPABASE_URL + '/functions/v1/avatar', {
@@ -106,9 +98,30 @@ export async function persoGenerate(m, { photo = null, signal } = {}) {
     if (r.status >= 500) throw fail('busy', (d && d.message) || 'busy', { status: r.status });
     throw fail('http', (d && d.message) || ('HTTP ' + r.status), { status: r.status });
   }
-  const img = d && d.image;
-  if (!img || !img.data) throw fail('busy', 'pas d’image');
-  return { image: 'data:' + (img.media_type || 'image/webp') + ';base64,' + img.data, quota: d.quota || null };
+  const list = (d && Array.isArray(d.images) ? d.images : d && d.image ? [d.image] : []).filter((x) => x && x.data);
+  if (!list.length) throw fail('busy', 'pas d’image');
+  return { images: list.map((x) => 'data:' + (x.media_type || 'image/webp') + ';base64,' + x.data), quota: d.quota || null };
+}
+const strip = (dataUrl) => { const m = /^data:([^;]+);base64,(.*)$/.exec(dataUrl || ''); return m ? { media_type: m[1], data: m[2] } : null; };
+
+// Propositions : m = réglages (corps tiré du profil, style s'il n'y a pas de photo), photo facultative.
+// Renvoie { images: ['data:image/webp;base64,…', …], quota }. Erreurs (e.code) : session, quota, rate,
+// refused (filtre de sécurité d'OpenAI), credit (crédit du serveur épuisé), verify (modèle d'image
+// inaccessible au compte OpenAI), config (clé du serveur refusée), busy, network, abort, http.
+export async function persoGenerate(m, { photo = null, n = 3, signal } = {}) {
+  let style;
+  try { style = await styleImage(); } catch (e) { throw fail('network'); }
+  const body = { prompt: P.buildPrompt(m, { photo: !!photo }), style, n };
+  if (photo) body.photo = { media_type: photo.media_type, data: photo.data };
+  return callAvatar(body, signal);
+}
+// Retouche d'un dessin choisi (action : voir P.EDITS)
+export async function persoEdit(base, action, m, { photo = null, signal } = {}) {
+  const b = strip(base);
+  if (!b) throw fail('http', 'dessin illisible');
+  const body = { mode: 'edit', prompt: P.buildEditPrompt(action, m, { photo: !!photo }), base: b };
+  if (photo) body.photo = { media_type: photo.media_type, data: photo.data };
+  return callAvatar(body, signal);
 }
 
 // Portrait carré pour le Profil : la tête, trouvée d'après les pixels visibles du haut du dessin.
