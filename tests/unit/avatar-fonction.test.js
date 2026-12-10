@@ -123,6 +123,13 @@ describe('fonction « avatar »', () => {
     expect(await err({ model: 'm', prompt: 'p', images: [STYLE], size: 's', quality: 'q' })).toMatchObject({ ok: false, status: 400, code: 'moderation_blocked' });
   });
 
+  it('modèle inconnu du compte OpenAI : essaie gpt-image-1', async () => {
+    const seen = [];
+    const { handler } = setup({ callImage: async (b) => { seen.push(b.model); return b.model === 'gpt-image-1.5' ? { ok: false, status: 400, code: 'invalid_value', message: "The model 'gpt-image-1.5' does not exist." } : { ok: true, status: 200, data: { data: [{ b64_json: PNG }] } }; } });
+    expect((await handler(req(body()))).status).toBe(200);
+    expect(seen).toEqual(['gpt-image-1.5', 'gpt-image-1']);
+  });
+
   it('seuls les grands modèles gardent les traits d’une photo', () => {
     expect(keepsFaces('gpt-image-1.5')).toBe(true);
     expect(keepsFaces('gpt-image-1')).toBe(true);

@@ -13,6 +13,8 @@ export const DEFAULTS = {
   maxPromptChars: 4000, maxStyleChars: 1500000, maxPhotoChars: 4200000,
 };
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+// modèles de secours qui savent rendre un fond transparent
+export const FALLBACK_MODELS = ['gpt-image-1.5', 'gpt-image-1'];
 // modèles qui gardent les traits d'une photo (« input_fidelity ») ; le « mini » ne le permet pas
 export function keepsFaces(model) { return /^gpt-image-/.test(model) && !/mini/.test(model); }
 
@@ -93,7 +95,12 @@ export function createAvatarHandler({ getUser, consume, refund, callImage, allow
     };
     let r;
     try {
-      r = await callImage({ model, prompt, images, size, quality, fidelity: images.length > 1 && keepsFaces(model) });
+      // modèle inconnu pour ce compte OpenAI : on essaie le suivant de la liste
+      for (const m of [model].concat(FALLBACK_MODELS.filter((x) => x !== model))) {
+        r = await callImage({ model: m, prompt, images, size, quality, fidelity: images.length > 1 && keepsFaces(m) });
+        if (r.ok || !(r.status === 400 || r.status === 404) || !/model/i.test(r.message || '') || !/exist|not found|access/i.test(r.message || '')) break;
+        log('modèle indisponible', m);
+      }
     } catch (e) {
       await giveBack();
       log('OpenAI injoignable', e && e.message);
@@ -104,7 +111,7 @@ export function createAvatarHandler({ getUser, consume, refund, callImage, allow
       log('OpenAI en erreur', r.status, r.code, String(r.message || '').slice(0, 200));
       if (r.code === 'moderation_blocked' || /safety|moderation/i.test(r.message || '')) return json({ error: 'refused', quota }, 422, cors);
       // réglages du serveur : organisation OpenAI pas encore vérifiée, clé absente ou refusée
-      if (r.status === 403 && /verif/i.test(r.message || '')) return json({ error: 'verify', quota }, 503, cors);
+      if ((r.status === 403 && /verif/i.test(r.message || '')) || (/model/i.test(r.message || '') && /exist|not found|access/i.test(r.message || ''))) return json({ error: 'verify', quota }, 503, cors);
       if (r.status === 401 || r.status === 403) return json({ error: 'config', quota }, 503, cors);
       if (/billing|quota|credit/i.test(r.code || '') || /billing|quota|credit/i.test(r.message || '')) return json({ error: 'credit', quota }, 503, cors);
       if (r.status === 429) return json({ error: 'rate', quota }, 429, cors);
