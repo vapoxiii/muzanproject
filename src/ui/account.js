@@ -42,7 +42,7 @@ function mountProfileBlock() {
     <h2 class="grp-t acc-sh">Compte<span class="grp-m" id="accMeta"></span></h2>
     <div class="grp">
       <div class="pf-row"><span class="pf-k">Sauvegarde en ligne</span><span class="pf-s" id="accS" data-on="0">Non connectée</span><button type="button" class="pf-b" id="accB">Se connecter</button></div>
-      <div class="pf-row" id="accSyncRow" hidden><span class="pf-k">Synchronisation</span><span class="pf-s" id="accSyncS"></span><button type="button" class="pf-b act" id="accSyncB">Synchroniser</button></div>
+      <div class="pf-row" id="accSyncRow" hidden><span class="pf-k">Synchronisation<span class="pf-s acc-sub" id="accSyncS"></span></span><button type="button" class="pf-b act" id="accSyncB">Synchroniser</button></div>
       <div class="pf-row" id="accAiRow" hidden><span class="pf-k">Analyses IA</span><span class="pf-s" id="accAiS"></span></div>
       <div class="pf-row" id="accPhRow" hidden><span class="pf-k">Photos</span><div class="seg2" id="accPh"><button type="button" data-ph="0">Ce téléphone</button><button type="button" data-ph="1">Compte</button></div></div>
     </div>

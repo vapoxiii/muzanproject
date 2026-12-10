@@ -18,6 +18,7 @@ import './styles/cloud.css';
 import './styles/training.css';
 import './styles/social.css';
 import './styles/frigo.css';
+import './styles/perso.css';
 
 import { applyWaitingUpdate, reloadIfStale, registerSW } from './core/pwa.js';
 import { initStorage, storageInfo } from './core/storage.js';

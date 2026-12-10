@@ -1,0 +1,161 @@
+  /* ===== Créateur de personnage (src/legacy/24-perso.js) =====
+     Un écran de « création de perso » de jeu : la silhouette sur son socle, la règle des tailles,
+     les réglages dans la feuille du bas. Mêmes couleurs que l'accueil (lavande, violet en accent). */
+  .tr-full:has(> .pc){background:#F4EEFD}
+  .pc{position:relative; width:100%; max-width:560px; height:100%; display:flex; flex-direction:column; overflow:hidden;
+    background:linear-gradient(180deg, #ECE2FC 0%, #F6F1FE 48%, #FFFFFF 100%)}
+  .pc-bg{position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(58% 36% at 56% 36%, rgba(146,92,255,.24), rgba(146,92,255,0) 72%),
+      linear-gradient(rgba(91,53,201,.07) 1px, transparent 1px) 0 0 / 28px 28px,
+      linear-gradient(90deg, rgba(91,53,201,.07) 1px, transparent 1px) 0 0 / 28px 28px;
+    -webkit-mask-image:radial-gradient(90% 60% at 50% 38%, #000 30%, transparent 78%); mask-image:radial-gradient(90% 60% at 50% 38%, #000 30%, transparent 78%)}
+
+  .pc-top{position:relative; z-index:3; display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; gap:8px;
+    padding:calc(env(safe-area-inset-top) + 10px) max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left))}
+  .pc-ic{width:44px; height:44px; display:grid; place-items:center; border:0; border-radius:50%; background:rgba(255,255,255,.7); color:var(--txt); cursor:pointer;
+    box-shadow:0 4px 14px rgba(70,46,150,.1); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px)}
+  .pc-ic:active{transform:scale(.94)}
+  .pc-hd{min-width:0; text-align:center}
+  .pc-hd-t{margin:0; font-size:13px; font-weight:800; letter-spacing:.02em; color:var(--head); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .pc-dots{display:flex; justify-content:center; gap:6px; margin-top:7px}
+  .pc-dots[hidden]{display:none}
+  .pc-dots i{width:26px; height:4px; border-radius:999px; background:rgba(38,24,82,.16); transition:background .3s ease}
+  .pc-dots i.on{background:var(--hot1)}
+
+  .pc-stage{position:relative; z-index:1; flex:1 1 0; min-height:170px; margin:4px 0 -10px}
+  .pc-fig{position:absolute; inset:0; width:100%; height:100%; overflow:visible; transition:opacity .35s ease}
+  .pc-body{transform-origin:142px 402px; animation:pcBreath 5s ease-in-out infinite}
+  .pc-body path{stroke:rgba(38,24,82,.3); stroke-width:1.1; stroke-linejoin:round}
+  .pc-body .pc-shoe{stroke:rgba(38,24,82,.34)}
+  .pc-lit rect{stroke:none}
+  .pc-ruler line{stroke:rgba(38,24,82,.3); stroke-width:1}
+  .pc-ruler text{font-family:Inter, sans-serif; font-size:10.5px; font-weight:700; fill:rgba(38,24,82,.5); text-anchor:end}
+  .pc-ruler .pc-hl{stroke:var(--hot1); stroke-dasharray:3 3; opacity:.55}
+  .pc-tag rect{fill:var(--hot1)}
+  .pc-tag text{font-family:var(--display); font-size:13px; font-weight:800; fill:#fff; text-anchor:middle; font-variant-numeric:tabular-nums}
+  .pc-tag.on rect{fill:#5B35C9}
+  .pc-pad{fill:rgba(123,77,230,.08); stroke:rgba(123,77,230,.28); stroke-width:1}
+  .pc-pad2{fill:rgba(123,77,230,.12)}
+  .pc-tape{fill:none; stroke:#E9A23B; stroke-width:2.2; stroke-dasharray:5 3; animation:pcTape .5s ease both}
+
+  .pc-img{position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; padding:6px 0 4px; opacity:0; pointer-events:none;
+    filter:drop-shadow(0 18px 26px rgba(70,46,150,.2)); transition:opacity .3s ease}
+  .pc-img.on{opacity:1}
+  .pc-img.reveal{animation:pcReveal 1.1s cubic-bezier(.2,.8,.2,1) both}
+  .pc-glow{position:absolute; left:50%; top:46%; width:120%; aspect-ratio:1; max-width:none; transform:translate(-50%,-50%) scale(.4); border-radius:50%; pointer-events:none; opacity:0;
+    background:repeating-conic-gradient(from 0deg, rgba(146,92,255,.22) 0deg 2deg, rgba(146,92,255,0) 2deg 9deg);
+    -webkit-mask-image:radial-gradient(closest-side, transparent 22%, #000 40%, transparent 70%); mask-image:radial-gradient(closest-side, transparent 22%, #000 40%, transparent 70%)}
+  .pc[data-step="resultat"] .pc-glow{animation:pcBurst 1.6s ease-out both}
+  .pc[data-step="resultat"] .pc-fig, .pc[data-step="vue"] .pc-fig{opacity:0}
+  .pc[data-step="vue"] .pc-ruler, .pc[data-step="resultat"] .pc-ruler{display:none}
+
+  /* pendant le dessin : la silhouette devient une esquisse que Ren repasse */
+  .pc[data-step="dessin"] .pc-body{animation:none}
+  .pc[data-step="dessin"] .pc-body path{fill:rgba(255,255,255,.55); stroke:var(--hot1); stroke-width:1.3; stroke-dasharray:7 5; animation:pcDash 1.4s linear infinite}
+  .pc[data-step="dessin"] .pc-lit, .pc[data-step="dessin"] .pc-ruler, .pc[data-step="dessin"] .pc-tape{display:none}
+  .pc[data-step="dessin"] .pc-stage::after{content:''; position:absolute; left:12%; right:12%; height:90px; top:0; pointer-events:none;
+    background:linear-gradient(180deg, rgba(146,92,255,0), rgba(146,92,255,.22) 60%, rgba(255,255,255,.65) 62%, rgba(146,92,255,0)); animation:pcScan 2.6s ease-in-out infinite;
+    -webkit-mask-image:linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); mask-image:linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent)}
+  .pc-spark{position:absolute; inset:0; pointer-events:none}
+  .pc-spark i{position:absolute; width:14px; height:14px; opacity:0; background:var(--hot1);
+    clip-path:polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%)}
+  .pc-spark i:nth-child(1){left:28%; top:18%} .pc-spark i:nth-child(2){left:70%; top:28%; width:10px; height:10px}
+  .pc-spark i:nth-child(3){left:24%; top:58%; width:9px; height:9px} .pc-spark i:nth-child(4){left:74%; top:64%} .pc-spark i:nth-child(5){left:52%; top:8%; width:10px; height:10px}
+  .pc[data-step="dessin"] .pc-spark i, .pc[data-step="resultat"] .pc-spark i{animation:pcTwinkle 2.2s ease-in-out infinite}
+  .pc-spark i:nth-child(2){animation-delay:.5s !important} .pc-spark i:nth-child(3){animation-delay:1s !important} .pc-spark i:nth-child(4){animation-delay:1.4s !important} .pc-spark i:nth-child(5){animation-delay:.8s !important}
+  .pc[data-step="resultat"] .pc-spark i{animation-iteration-count:2}
+
+  .pc-sheet{position:relative; z-index:3; flex:0 1 auto; max-height:56%; display:flex; flex-direction:column; min-height:0;
+    margin:0 max(10px, env(safe-area-inset-right)) calc(var(--sab) + 10px) max(10px, env(safe-area-inset-left));
+    padding:14px 16px 14px; border-radius:28px; background:rgba(255,255,255,.96); border:1px solid rgba(38,24,82,.07);
+    box-shadow:0 -10px 40px rgba(70,46,150,.14); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px)}
+  .pc-say{display:flex; align-items:center; gap:10px; margin:0 0 4px}
+  .pc-say img{flex:0 0 auto; width:34px; height:34px; border-radius:50%; object-fit:cover; object-position:center 6%; background:#F6F3FF; box-shadow:0 0 0 1.5px rgba(124,77,235,.35)}
+  .pc-say p{margin:0; font-size:14.5px; font-weight:700; line-height:1.35; color:var(--head)}
+  .pc-ctl{flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; margin:0 -6px; padding:6px 6px 8px;
+    -webkit-mask-image:linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 12px), transparent); mask-image:linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 12px), transparent)}
+  .pc-ctl.in{animation:oqUp .32s cubic-bezier(.2,.8,.2,1) both}
+  .pc-foot{flex:0 0 auto; display:flex; flex-direction:column; gap:6px; padding-top:10px}
+  .pc-foot:empty{display:none}
+  .pc-go{height:56px; border:0; border-radius:16px; background:var(--hot1); color:#fff; font-family:inherit; font-size:16.5px; font-weight:700; cursor:pointer; box-shadow:var(--sh-cta); transition:opacity .2s ease, transform .12s ease}
+  .pc-go:active{transform:scale(.98)}
+  .pc-go[disabled]{opacity:.4; box-shadow:none; cursor:default}
+  .pc-alt{min-height:46px; border:0; border-radius:14px; background:none; color:#5B35C9; font-family:inherit; font-size:15px; font-weight:700; cursor:pointer}
+  .pc-alt[disabled]{opacity:.4}
+  .pc-danger{color:#B3261E}
+  .pc-row2{display:grid; grid-template-columns:1fr 1fr; gap:6px}
+  .pc-mini{min-height:36px; padding:0 14px; border:1.5px solid rgba(38,24,82,.12); border-radius:999px; background:#fff; color:var(--txt); font-family:inherit; font-size:13.5px; font-weight:700; cursor:pointer}
+
+  .pc-k{margin:16px 0 8px; font-size:11.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+  .pc-k span{margin-left:6px; font-weight:700; letter-spacing:0; text-transform:none; color:var(--muted2)}
+  .pc-gap{height:12px}
+  .pc-seg{display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-top:8px; padding:4px; border-radius:14px; background:var(--surf2)}
+  .pc-seg button{min-height:42px; border:0; border-radius:11px; background:none; color:var(--muted); font-family:inherit; font-size:15px; font-weight:700; cursor:pointer; transition:background .2s ease, color .2s ease}
+  .pc-seg button[aria-pressed="true"]{background:#fff; color:var(--head); box-shadow:0 2px 8px rgba(70,46,150,.12)}
+  .pc-chips{display:flex; flex-wrap:wrap; gap:8px}
+  .pc-chip{min-height:40px; padding:8px 14px; border:1.5px solid rgba(38,24,82,.12); border-radius:999px; background:rgba(38,24,82,.03); color:var(--txt); font-family:inherit; font-size:14px; font-weight:600; cursor:pointer; transition:background .2s ease, border-color .2s ease, transform .12s ease}
+  .pc-chip:active{transform:scale(.96)}
+  .pc-chip[aria-pressed="true"]{border-color:var(--hot1); background:var(--tint); color:#4A2BB0; box-shadow:0 0 0 3px rgba(146,92,255,.12)}
+  .pc-chip.add{border-style:dashed; color:#5B35C9; background:none}
+  .pc-sw{display:flex; flex-wrap:wrap; gap:10px}
+  .pc-sw button{width:38px; height:38px; padding:0; border:0; border-radius:50%; background:var(--c); cursor:pointer; box-shadow:inset 0 0 0 1px rgba(38,24,82,.16); transition:transform .15s ease, box-shadow .2s ease}
+  .pc-sw button[aria-pressed="true"]{box-shadow:inset 0 0 0 1px rgba(38,24,82,.16), 0 0 0 3px #fff, 0 0 0 5.5px var(--hot1); transform:scale(1.04)}
+  .pc-sl{margin:14px 0 2px}
+  .pc-mrow{position:relative}
+  .pc-mrow .pc-sl{margin-right:40px}
+  .pc-x{position:absolute; right:0; top:10px; width:34px; height:34px; display:grid; place-items:center; border:0; border-radius:50%; background:var(--surf2); color:var(--muted); cursor:pointer}
+
+  .pc-card{padding:14px 16px; border-radius:18px; background:var(--surf2)}
+  .pc-card b{display:block; font-size:15px; color:var(--head)}
+  .pc-card p{margin:6px 0 0; font-size:13.5px; line-height:1.45; color:var(--muted)}
+  .pc-photo{display:flex; align-items:center; gap:16px; margin-top:8px}
+  .pc-photo > div{min-width:0}
+  .pc-photo b{display:block; font-size:15.5px; color:var(--head)}
+  .pc-ph{flex:0 0 auto; width:92px; height:92px; display:grid; place-items:center; padding:0; overflow:hidden; border:2px dashed rgba(123,77,230,.45); border-radius:50%; background:var(--tint); color:#5B35C9; cursor:pointer}
+  .pc-ph.on{border:0; box-shadow:0 0 0 3px #fff, 0 0 0 5.5px var(--hot1)}
+  .pc-ph img{width:100%; height:100%; object-fit:cover}
+  .pc-tips{margin:6px 0 0; padding:0; list-style:none; font-size:13px; line-height:1.5; color:var(--muted)}
+  .pc-tips li::before{content:'✓'; margin-right:6px; font-weight:800; color:var(--hot1)}
+  .pc-photo .pc-row2{display:flex; gap:6px; margin-top:8px}
+  .pc-spin{width:26px; height:26px; border-radius:50%; border:3px solid rgba(123,77,230,.2); border-top-color:var(--hot1); animation:pcSpin .8s linear infinite}
+  .pc-note{margin:12px 0 0; font-size:12.5px; line-height:1.45; color:var(--muted)}
+  .pc-err{margin:12px 0 0; padding:10px 12px; border-radius:12px; background:rgba(179,38,30,.08); color:#8C1D18; font-size:13.5px; font-weight:600; line-height:1.4}
+
+  .pc-tags{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+  .pc-tags span{padding:6px 10px; border-radius:999px; background:var(--tint); color:#4A2BB0; font-size:12.5px; font-weight:700}
+  .pc-legal{margin:12px 0 0; font-size:12.5px; line-height:1.5; color:var(--muted)}
+  .pc-ok{display:flex; gap:12px; align-items:flex-start; margin-top:12px; padding:12px 14px; border-radius:16px; background:var(--surf2); font-size:14px; font-weight:600; line-height:1.4; color:var(--txt); cursor:pointer}
+  .pc-ok input{flex:0 0 auto; width:22px; height:22px; margin:0; accent-color:var(--hot1)}
+  .pc-q{margin:10px 0 0; font-size:13px; font-weight:700; color:#5B35C9}
+  .pc-q:empty{display:none}
+  .pc-bar{height:8px; margin-top:12px; border-radius:999px; background:var(--surf3); overflow:hidden}
+  .pc-bar i{display:block; height:100%; width:4%; border-radius:999px; background:var(--grad); animation:pcBar 75s cubic-bezier(.08,.75,.2,1) forwards}
+
+  /* Profil : le portrait dessiné dans la pastille */
+  .pf-face-in img.pc-face{width:100%; height:100%; object-fit:cover}
+
+  /* Onboarding : la carte « Créer mon personnage » */
+  .oq-pc{width:100%; display:flex; align-items:center; gap:14px; padding:14px 16px; border:1.5px solid rgba(123,77,230,.3); border-radius:20px; text-align:left; cursor:pointer;
+    background:linear-gradient(135deg, rgba(146,92,255,.14), rgba(146,92,255,.04)); color:var(--txt); font-family:inherit}
+  .oq-pc:active{transform:scale(.99)}
+  .oq-pc-ic{flex:0 0 auto; width:48px; height:48px; display:grid; place-items:center; border-radius:50%; background:var(--hot1); color:#fff; box-shadow:var(--sh-cta)}
+  .oq-pc-ic img{width:100%; height:100%; border-radius:50%; object-fit:cover}
+  .oq-pc.done .oq-pc-ic{background:#2b2240; box-shadow:0 0 0 2px rgba(197,163,255,.6)}
+  .oq-pc b{display:block; font-size:16px; font-weight:800; color:var(--head)}
+  .oq-pc > div > span{display:block; margin-top:2px; font-size:12.5px; font-weight:600; color:rgba(38,24,82,.6)}
+  .oq-pc > svg{margin-left:auto; flex:0 0 auto; color:#5B35C9}
+
+  @keyframes pcBreath{0%,100%{transform:scaleY(1)} 50%{transform:scaleY(1.006)}}
+  @keyframes pcDash{to{stroke-dashoffset:-24}}
+  @keyframes pcScan{0%{transform:translateY(-10%)} 50%{transform:translateY(calc(min(52vh, 460px) - 90px))} 100%{transform:translateY(-10%)}}
+  @keyframes pcTwinkle{0%,100%{opacity:0; transform:scale(.3) rotate(0)} 40%{opacity:1; transform:scale(1) rotate(45deg)} 70%{opacity:0; transform:scale(.6) rotate(90deg)}}
+  @keyframes pcReveal{0%{clip-path:circle(0% at 50% 42%); transform:scale(.94); filter:brightness(1.7) saturate(.4) drop-shadow(0 18px 26px rgba(70,46,150,.2))}
+    60%{clip-path:circle(70% at 50% 42%)} 100%{clip-path:circle(120% at 50% 42%); transform:none; filter:drop-shadow(0 18px 26px rgba(70,46,150,.2))}}
+  @keyframes pcBurst{0%{opacity:0; transform:translate(-50%,-50%) scale(.4) rotate(0)} 25%{opacity:1} 100%{opacity:0; transform:translate(-50%,-50%) scale(1.15) rotate(12deg)}}
+  @keyframes pcTape{from{opacity:0; stroke-dashoffset:16} to{opacity:1; stroke-dashoffset:0}}
+  @keyframes pcBar{from{width:4%} to{width:94%}}
+  @keyframes pcSpin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){
+    .pc *, .pc *::after{animation:none !important; transition:none !important}
+    .pc[data-step="dessin"] .pc-bar i{width:60%}
+  }

@@ -117,6 +117,13 @@ export function setAccountQuota(q) {
   emitInfo();
 }
 
+// Dessins du personnage ce mois-ci (renvoyés par la fonction « avatar »)
+export function setAvatarQuota(q) {
+  if (!q) return;
+  auth.account = { ...(auth.account || {}), plan: q.plan ?? auth.account?.plan, avatar_used: q.used, avatar_limit: q.limit };
+  emitInfo();
+}
+
 // Supprime le compte et les données du serveur (fonction « account »). Les données
 // de ce téléphone restent.
 export async function deleteAccount() {

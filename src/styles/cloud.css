@@ -31,3 +31,5 @@
 .ms-fatal h2{margin:0 0 10px; font-family:var(--display); font-size:22.2px; font-weight:800; line-height:1}
 .ms-fatal p{margin:0 0 18px; font-size:14px; font-weight:500; line-height:1.5; color:rgba(38,24,82,0.78)}
 .ms-fatal pre{margin:18px 0 0; max-height:30vh; overflow:auto; white-space:pre-wrap; font-size:11px; color:rgba(38,24,82,0.45)}
+/* état de la synchronisation, sous son libellé (sur une ligne, il chevauchait le libellé sur un téléphone étroit) */
+.pf-k .acc-sub{display:block; margin-top:2px; font-size:13px; text-align:left}

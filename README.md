@@ -35,30 +35,34 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
 
 1. **Projet** : sur supabase.com, *New project*, région **Europe (Paris ou Francfort)**.
 2. **Base** : *SQL Editor* → colle le contenu de `supabase/migrations/20261026120000_comptes_synchro_ia.sql` → *Run*,
-   puis, dans une nouvelle requête, celui de `supabase/migrations/20261118120000_social.sql` (le Social) → *Run*.
+   puis, dans une nouvelle requête, celui de `supabase/migrations/20261118120000_social.sql` (le Social) → *Run*,
+   puis celui de `supabase/migrations/20261210120000_personnage.sql` (dessins du personnage) → *Run*.
    Les scripts peuvent être rejoués sans risque. Le Social déjà en place avec seulement le premier script :
    lance juste le second.
 3. **Connexion par code** : *Authentication → Emails → Templates*. Dans **Magic Link** et dans
    **Confirm signup**, remplace le contenu par un message qui contient le code, par exemple :
 
    ```html
-   <h2>Ton code MON-SUIVI</h2>
+   <h2>Ton code Grind</h2>
    <p>Saisis ce code dans l’app : <strong style="font-size:24px">{{ .Token }}</strong></p>
    <p>Il est valable une heure. Si tu n’as rien demandé, ignore ce message.</p>
    ```
 
    Garde la longueur du code à 6 chiffres (*Authentication → Providers → Email*).
-4. **Fonctions serveur** (IA et suppression de compte), avec la CLI Supabase :
+4. **Fonctions serveur** (IA des repas, suppression de compte, personnage dessiné), avec la CLI Supabase :
 
    ```sh
    npx supabase login
    npx supabase link --project-ref <reference-du-projet>
-   npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-... ALLOWED_ORIGINS=https://<ton-compte>.github.io
+   npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-... OPENAI_API_KEY=sk-... ALLOWED_ORIGINS=https://<ton-compte>.github.io
    npx supabase functions deploy
    ```
 
    (Mets la référence du projet dans `supabase/config.toml`. `verify_jwt = false` y est voulu : le jeton
-   est vérifié dans la fonction.)
+   est vérifié dans la fonction.) Le personnage est dessiné par OpenAI (`gpt-image-1.5` : il sait rendre
+   un fond transparent) ; l'organisation OpenAI doit être **vérifiée** pour ses modèles d'image
+   (*Settings → Organization → General*). Réglages facultatifs : `AVATAR_MODEL`, `AVATAR_QUALITY`
+   (`low`, `medium` par défaut, `high`).
 5. **Brancher l’app** : *Project Settings → API* → URL du projet et clé *anon* (ou *publishable*).
    Sur GitHub : *Settings → Secrets and variables → Actions → Variables* :
    `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`. Relance le workflow. Le bloc **Compte** apparaît
@@ -87,6 +91,11 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   modification la plus récente l’emporte. Une copie de sécurité locale est faite avant la première
   synchronisation d’un téléphone qui avait déjà ses propres données.
 - **Photos** : restent sur le téléphone tant que tu n’actives pas *Photos → Compte* dans le Profil.
+- **Personnage dessiné** (Profil → *Mon personnage*, ou à l’onboarding) : on règle sa silhouette et son
+  style comme dans un jeu, photo facultative (18 ans et plus), puis Ren le dessine (fonction `avatar`,
+  OpenAI). Seule une description en mots part (jamais les mesures en chiffres ni le prénom) ; la photo
+  n’est pas gardée ; le dessin reste sur le téléphone (non synchronisé). 3 dessins par mois en gratuit,
+  10 en Pro, illimité en Pro+ ; un dessin raté ou refusé n’est pas compté.
 - **Analyse IA** : avec un compte, plus besoin de clé (3 analyses par jour en gratuit). Avec une clé
   personnelle enregistrée, c’est elle qui est utilisée, sans quota.
 - **Photo du plat** (*Nutrition → Repas → Photo*, ou *Décrire → Prendre le plat en photo*) : la photo,

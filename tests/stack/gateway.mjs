@@ -2,8 +2,8 @@
 //   /rest/v1      → vrai PostgREST sur un vrai PostgreSQL (migration du projet + RLS)
 //   /auth/v1      → connexion par code simulée (jetons signés comme Supabase)
 //   /storage/v1   → fichiers stockés dans storage.objects, avec les vraies règles d'accès (RLS)
-//   /functions/v1 → les vraies fonctions « ai » et « account », branchées comme en production
-//   /__anthropic  → IA simulée ;  /__test → boîte de réception des codes, réglages de test
+//   /functions/v1 → les vraies fonctions « ai », « account » et « avatar », branchées comme en production
+//   IA simulées (Anthropic, OpenAI images) ;  /__test → boîte de réception des codes, réglages de test
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
@@ -12,6 +12,8 @@ import { createClient } from '@supabase/supabase-js';
 import { createAiHandler, anthropicCaller } from '../../supabase/functions/ai/handler.js';
 import { PLATE } from '../fixtures/ai-plate.js';
 import { createAccountHandler } from '../../supabase/functions/account/handler.js';
+import { createAvatarHandler, openaiImageCaller } from '../../supabase/functions/avatar/handler.js';
+import { readFileSync } from 'node:fs';
 import { makeDeps } from '../../supabase/functions/_shared/supabase-deps.js';
 import { freshDatabase } from './db.js';
 
@@ -74,7 +76,7 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
   });
   await waitFor(`http://127.0.0.1:${pgrstPort}/`);
 
-  const state = { outbox: new Map(), refresh: new Map(), anthropic: { mode: 'ok', calls: 0, last: null } };
+  const state = { outbox: new Map(), refresh: new Map(), anthropic: { mode: 'ok', calls: 0, last: null }, openai: { mode: 'ok', delay: 0, calls: 0, last: null } };
   const anonKey = signJWT({ role: 'anon', iss: 'supabase-local', iat: 1700000000, exp: 4000000000 });
   const serviceKey = signJWT({ role: 'service_role', iss: 'supabase-local', iat: 1700000000, exp: 4000000000 });
 
@@ -120,7 +122,7 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
     const text = /OK\.?$/.test(prompt) ? 'OK' : JSON.stringify(photo ? PLATE : MEAL);
     return new Response(JSON.stringify({ content: [{ type: 'text', text }], stop_reason: 'end_turn' }), { status: 200 });
   };
-  let aiHandler, accountHandler;
+  let aiHandler, accountHandler, avatarHandler;
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -238,11 +240,11 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
       }
 
       // ---------- Fonctions ----------
-      if (p === '/functions/v1/ai' || p === '/functions/v1/account') {
+      if (p === '/functions/v1/ai' || p === '/functions/v1/account' || p === '/functions/v1/avatar') {
         const body = await readBody(req);
         const headers = new Headers(); for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
         const fr = new Request(base + p, { method: req.method, headers, body: req.method === 'POST' ? body : undefined });
-        const r = await (p.endsWith('/ai') ? aiHandler : accountHandler)(fr);
+        const r = await (p.endsWith('/ai') ? aiHandler : p.endsWith('/avatar') ? avatarHandler : accountHandler)(fr);
         const hh = {}; r.headers.forEach((v, k) => { hh[k] = v; });
         res.writeHead(r.status, hh);
         res.end(Buffer.from(await r.arrayBuffer()));
@@ -276,6 +278,8 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
       }
       if (p === '/__test/anthropic' && req.method === 'POST') { Object.assign(state.anthropic, JSON.parse((await readBody(req)).toString() || '{}')); send(res, 200, state.anthropic); return; }
       if (p === '/__test/anthropic') { send(res, 200, state.anthropic); return; }
+      if (p === '/__test/openai' && req.method === 'POST') { Object.assign(state.openai, JSON.parse((await readBody(req)).toString() || '{}')); send(res, 200, state.openai); return; }
+      if (p === '/__test/openai') { send(res, 200, state.openai); return; }
       send(res, 404, { msg: 'route inconnue : ' + req.method + ' ' + p });
     } catch (e) {
       console.error('[passerelle]', e);
@@ -289,6 +293,21 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
   deps = makeDeps(admin);
   aiHandler = createAiHandler({ getUser: deps.getUser, consume: deps.consume, refund: deps.refund, callModel: anthropicCaller('cle-serveur', 'http://anthropic.invalid', fakeFetch), allowedOrigins: ['*'] });
   accountHandler = createAccountHandler({ getUser: deps.getUser, removeUserFiles: deps.removeUserFiles, deleteUser: deps.deleteUser, allowedOrigins: ['*'] });
+  // OpenAI simulé : lit la vraie requête multipart et renvoie un dessin de test (fond transparent)
+  const drawing = readFileSync(new URL('../fixtures/perso-dessin.webp', import.meta.url)).toString('base64');
+  const fakeOpenAI = async (url, init) => {
+    const f = init.body, o = state.openai;
+    o.calls++;
+    const imgs = f.getAll('image[]');
+    o.last = { url, auth: init.headers.Authorization, model: f.get('model'), prompt: f.get('prompt'), background: f.get('background'), size: f.get('size'), format: f.get('output_format'),
+      fidelity: f.get('input_fidelity'), images: imgs.map((b) => ({ type: b.type, size: b.size })) };
+    if (o.delay) await new Promise((r) => setTimeout(r, o.delay));
+    if (o.mode === 'refuse') return new Response(JSON.stringify({ error: { message: 'Your request was rejected by the safety system.', code: 'moderation_blocked' } }), { status: 400 });
+    if (o.mode === 'credit') return new Response(JSON.stringify({ error: { message: 'You exceeded your current quota', code: 'insufficient_quota' } }), { status: 429 });
+    if (o.mode === 'down') return new Response('{}', { status: 502 });
+    return new Response(JSON.stringify({ data: [{ b64_json: drawing }] }), { status: 200 });
+  };
+  avatarHandler = createAvatarHandler({ getUser: deps.getUser, consume: deps.avatarConsume, refund: deps.avatarRefund, callImage: openaiImageCaller('cle-openai-serveur', 'http://openai.invalid', fakeOpenAI), allowedOrigins: ['*'] });
 
   return {
     url: base, anonKey, serviceKey, db, state,

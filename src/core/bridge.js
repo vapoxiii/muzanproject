@@ -7,6 +7,7 @@ import { photosAll, addPhoto, removePhoto } from './photos.js';
 import { buildBackup, parseBackup, restoreBackup, downloadJSON } from './backup.js';
 import { loadQuagga } from './quagga.js';
 import { social } from '../social/api.js';
+import { persoOptions, persoReady, persoQuota, persoRefreshQuota, preparePhoto, persoGenerate, faceCrop } from './perso.js';
 
 const hooks = { openAccount: null };
 
@@ -34,6 +35,16 @@ export const MS = {
   loadQuagga: () => loadQuagga(),
   // le social (profils, abonnements, stories, messages) : src/social/api.js
   social,
+  // le personnage dessiné par l'IA : src/core/perso.js (réglages : src/core/perso-prompt.js)
+  perso: {
+    options: persoOptions,
+    ready: () => persoReady(),
+    quota: () => persoQuota(),
+    refreshQuota: () => persoRefreshQuota(),
+    photo: (file) => preparePhoto(file),
+    generate: (m, opts) => persoGenerate(m, opts),
+    face: (dataUrl) => faceCrop(dataUrl),
+  },
   openAccount(opts) { if (hooks.openAccount) hooks.openAccount(opts || {}); },
 };
 

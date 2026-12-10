@@ -1,7 +1,8 @@
 # Construit l'app et la publie sur GitHub Pages à chaque envoi sur main.
 # Réglage du dépôt : Settings → Pages → Source : « GitHub Actions ».
 # Compte (facultatif) : Settings → Secrets and variables → Actions → onglet Variables :
-#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
+#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (à défaut : le projet « grind » ; ces deux valeurs sont publiques,
+#   elles finissent de toute façon dans l'app)
 name: Publier l'app
 
 on:
@@ -35,8 +36,8 @@ jobs:
       - name: Construction
         run: npm run build
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://kttbfkzsnuodidbouabf.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt0dGJma3pzbnVvZGlkYm91YWJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTQ3ODMsImV4cCI6MjExMTk3MDc4M30.R1P7XZ0n3m27xYyvkyIL9EQs0I0NmZMvvYrH75SiYvU' }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

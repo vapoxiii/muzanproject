@@ -17,6 +17,7 @@ const OQ = [
   { id: 'targets', step: 1, pose: 'zone', fx: true, type: 'targets', q: 'Voilà tes cibles.', sub: 'Je les ajusterai avec tes pesées.' },
   { id: 'morpho', step: 2, pose: 'repos', type: 'morpho', q: 'Choisis ton personnage.', sub: 'Il évoluera avec tes séances.' },
   { id: 'perso', step: 3, avatar: true, type: 'perso', q: 'Montre-moi ton style.', sub: 'Les objets verrouillés, on les gagnera ensemble.' },
+  { id: 'persoia', step: 2, pose: 'forme', fx: true, type: 'persoia', q: 'Et si je te dessinais ?', sub: 'Tu crées ton personnage comme dans un jeu : silhouette, style, et une photo si tu veux.' },
   { id: 'coach', step: 4, pose: 'concentre', type: 'coach', q: 'Qui veut te coacher ?', sub: 'Ton coach t’accompagne avant et après chaque séance.' },
   { id: 'tone', step: 4, pose: 'pret', type: 'choice', q: 'On te parle comment ?', sub: 'Ton coach adaptera son ton.', opts: [['bienveillant', 'Bienveillant', 'Encourageant, à ton rythme'], ['exigeant', 'Exigeant', 'Direct, sans excuse']] },
   { id: 'programme', step: 5, pose: 'forme', type: 'programme', q: 'Côté programme…', sub: '' },
@@ -24,6 +25,8 @@ const OQ = [
 ];
 // Sans création de personnage : pas de questions d'avatar ; la barre n'a que les étapes restantes
 if (!AVATAR_ON) for (let i = OQ.length - 1; i >= 0; i--) if (OQ[i].id === 'morpho' || OQ[i].id === 'perso') OQ.splice(i, 1);
+// Le personnage dessiné par l'IA passe par le serveur : sans lui, pas de question
+if (!MS.cloud.enabled) for (let i = OQ.length - 1; i >= 0; i--) if (OQ[i].id === 'persoia') OQ.splice(i, 1);
 const OQ_SEGS = [...new Set(OQ.map(x => x.step))];
 const OQ_REACT = {
   sex: { male: 'Noté.', female: 'Noté.' },
@@ -58,7 +61,7 @@ function oqVal(id) {
   return ONB.p[id];
 }
 function oqAnswered(q) {
-  if (['intro', 'targets', 'morpho', 'perso', 'coach', 'programme', 'final', 'text', 'multi'].includes(q.type) || q.optional) return true;
+  if (['intro', 'targets', 'morpho', 'perso', 'persoia', 'coach', 'programme', 'final', 'text', 'multi'].includes(q.type) || q.optional) return true;
   if (q.type === 'ruler') return true;
   return (ONB.answered || []).includes(q.id) || (PROFILE && PROFILE[q.id] != null && q.id !== 'tone') || (q.id === 'tone' && COACH);
 }
@@ -152,6 +155,12 @@ function oqCtlHtml(q) {
       const body = { peau: oqSw('skin', 'skin', c.skin.tone), cheveux: oqItems('hair') + '<div style="height:12px"></div>' + oqSw('hair', 'hair', c.hair.color), barbe: oqItems('beard'), haut: oqItems('top'), bas: oqItems('bottom'), chaussures: oqItems('shoes'), yeux: oqSw('eyes', 'eyes', c.face.eyeColor) }[oqTab];
       return '<div class="oq-tabs" role="tablist">' + tabs.map(([k, l]) => '<button type="button" role="tab" data-tab="' + k + '" aria-selected="' + (oqTab === k) + '">' + l + '</button>').join('') + '</div>' + body;
     }
+    case 'persoia': {
+      const face = persoFace();
+      if (persoHas()) return '<button type="button" class="oq-pc done" data-pcopen="1"><span class="oq-pc-ic">' + (face ? '<img src="' + face + '" alt="">' : '') + '</span><div><b>Ton personnage est prêt</b><span>Touche pour le revoir. Tu pourras le refaire depuis ton Profil.</span></div></button>';
+      return '<button type="button" class="oq-pc" data-pcopen="1"><span class="oq-pc-ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" opacity=".7"/></svg></span>'
+        + '<div><b>Créer mon personnage</b><span>Environ une minute · photo facultative</span></div>' + oqArrow + '</button>';
+    }
     case 'coach': return '<div class="oq-coachs">' + Object.entries(COACHES).map(([id, k]) => '<button type="button" data-coach="' + id + '" aria-pressed="' + (ONB.coach.id === id) + '">' + (coachPortrait(id) ? '<img src="' + coachPortrait(id) + '" alt="">' : '<div style="height:150px"></div>') + '<b>' + k.name + '</b><span>' + (id === 'ren' ? 'C’est moi !' : 'Portrait provisoire') + '</span></button>').join('') + '</div>';
     case 'programme': {
       const pc = ONB.prog || 'keep', cn = (COACHES[ONB.coach && ONB.coach.id] || COACHES.ren).name;
@@ -187,7 +196,7 @@ function oqRender(full) {
   ctl.innerHTML = oqCtlHtml(q);
   if (full) { ctl.classList.remove('in'); void ctl.offsetWidth; ctl.classList.add('in'); ctl.scrollTop = 0; }
   const go = document.getElementById('oqGo'), alt = document.getElementById('oqAlt');
-  document.getElementById('oqGoT').textContent = q.type === 'intro' ? 'Faisons connaissance' : q.type === 'final' ? 'C’est parti' : (q.type === 'multi' && !(ONB.p.zones || []).length) ? 'Passer' : 'Continuer';
+  document.getElementById('oqGoT').textContent = q.type === 'intro' ? 'Faisons connaissance' : q.type === 'final' ? 'C’est parti' : ((q.type === 'multi' && !(ONB.p.zones || []).length) || (q.type === 'persoia' && !persoHas())) ? (q.type === 'persoia' ? 'Plus tard' : 'Passer') : 'Continuer';
   go.disabled = !oqAnswered(q);
   alt.hidden = q.type !== 'intro'; alt.textContent = MS.cloud.enabled ? 'J’ai déjà un compte ou une sauvegarde' : 'J’ai déjà une sauvegarde';
   if (q.type === 'ruler') oqRulerBind(q);
@@ -240,6 +249,7 @@ function oqClick(e) {
   if (b.dataset.base) { c.base = b.dataset.base; ONB.baseChosen = true; oqRender(false); return; }
   if (b.dataset.build) { c.body.build = b.dataset.build; ONB.buildChosen = true; oqRender(false); oqSay({ slim: 'Fin et vif. On va construire.', athletic: 'Athlétique, belle base de départ.', strong: 'Costaud. On va sculpter tout ça.' }[c.body.build], true); return; }
   if (b.dataset.tab) { oqTab = b.dataset.tab; oqRender(false); return; }
+  if (b.dataset.pcopen) { pop(); persoOpen({ from: 'onboarding', profile: ONB.p, redo: false, onClose: () => { if (ONB && oqCur().type === 'persoia') { oqRender(false); if (persoHas()) oqSay('Je te reconnais. Beau travail !', true); } } }); return; }
   if (b.dataset.locked) { const it = AV.itemById(AV_CAT, b.dataset.locked); pop(); oqSay('Celui-là se mérite : ' + AV.unlockLabel(it.unlock).toLowerCase() + '.', true); return; }
   if (b.dataset.av) { const it = AV.itemById(AV_CAT, b.dataset.av); c[it.slot] = Object.assign({}, c[it.slot], { item: it.id, colorway: (it.colorways || [])[0] || null }); oqRender(false); return; }
   if (b.dataset.sw) { const f = b.dataset.sw, v = b.dataset.val; if (f === 'skin') c.skin.tone = v; else if (f === 'hair') c.hair.color = v; else if (f === 'eyes') c.face.eyeColor = v; oqRender(false); return; }

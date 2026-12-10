@@ -17,6 +17,16 @@ export function makeDeps(admin) {
       const { error } = await admin.rpc('ai_refund', { p_user: userId, p_day: day });
       if (error) throw new Error(error.message);
     },
+    // dessins du personnage : quota par mois
+    async avatarConsume(userId) {
+      const { data, error } = await admin.rpc('avatar_consume', { p_user: userId });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    async avatarRefund(userId, month) {
+      const { error } = await admin.rpc('avatar_refund', { p_user: userId, p_month: month });
+      if (error) throw new Error(error.message);
+    },
     async removeUserFiles(userId) {
       const bucket = admin.storage.from('photos');
       for (let round = 0; round < 50; round++) {

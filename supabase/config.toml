@@ -9,3 +9,7 @@ verify_jwt = false
 
 [functions.account]
 verify_jwt = false
+
+[functions.avatar]
+# le personnage dessiné par l'IA (OpenAI) : même vérification du jeton dans la fonction
+verify_jwt = false
