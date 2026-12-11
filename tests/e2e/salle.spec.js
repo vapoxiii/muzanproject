@@ -23,6 +23,8 @@ function withLogs() {
 
 async function open(browser, { when = at(10, 24), data = buildData(), size = { width: 390, height: 844 } } = {}) {
   const context = await browser.newContext({ viewport: size, hasTouch: true, isMobile: true });
+  // l'ambiance qui suit le soleil est celle du thème clair (le sombre reste de nuit : sombre.spec.js)
+  await context.addInitScript(() => { try { localStorage.setItem('grind:theme', 'light'); } catch (e) { /* rien */ } });
   await offlineThirdParties(context, srv.url);
   await seedLocalStorage(context, data);
   const page = await context.newPage();

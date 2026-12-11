@@ -10,6 +10,8 @@ test.afterAll(async () => { srv.server.close(); });
 
 async function open(browser, when) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  // l'ambiance qui suit le soleil est celle du thème clair (le sombre reste de nuit : sombre.spec.js)
+  await context.addInitScript(() => { try { localStorage.setItem('grind:theme', 'light'); } catch (e) { /* rien */ } });
   await offlineThirdParties(context, srv.url);
   await seedLocalStorage(context, buildData());
   const page = await context.newPage();

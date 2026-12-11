@@ -286,6 +286,7 @@ function showView(v,sub,focus){
   if(v!=='home'&&WHEEL)WHEEL.close();
   document.querySelectorAll('.view').forEach(s=>{ s.hidden=s.getAttribute('data-view')!==v; });
   document.documentElement.classList.toggle('at-home',v==='home');
+  document.documentElement.setAttribute('data-view',v);
   document.documentElement.classList.remove('at-hub');
   // une partie à rubriques en tuiles s'ouvre sur son entrée, sauf si on demande une rubrique
   if(hubOf(v)){ if(sub)openSub(v,sub); else setHub(v,true); }
@@ -376,7 +377,7 @@ document.getElementById('pfFaceBtn').onclick=()=>showView('progress','rang');
 // Les parties ouvertes depuis la roue (Training, Nutrition, Sports, Corps) allument le Menu.
 function tabSync(){
   const wh=WHEEL&&WHEEL.isOpen();
-  const cur=wh?'menu':curView==='home'?'home':curView==='progress'?'progress':curView==='profile'?'profile':'menu';
+  const cur=wh?'menu':curView==='home'?'home':curView==='progress'?'progress':curView==='profile'?'profile':curView==='univers'?'univers':'menu';
   document.querySelectorAll('#mainnav .nv').forEach(b=>{ if(b.dataset.tab===cur)b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
 }
 document.getElementById('homeBtn').onclick=()=>{ if(WHEEL&&WHEEL.isOpen())WHEEL.close(); showView('home'); };

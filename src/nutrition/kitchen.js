@@ -58,8 +58,11 @@ export function momentAt(date = new Date(), where = FRANCE) {
 }
 
 // Image à montrer pour ce moment (celle du jour tant que les autres ne sont pas là) et son ambiance
+// Thème sombre : les lieux restent de nuit (setForcedMoment('nuit')) ; null pour suivre le soleil
+let FORCED = null;
+export function setForcedMoment(m) { FORCED = m || null; }
 export function kitchenFor(date = new Date(), where = FRANCE, images = KITCHEN_IMAGES) {
-  const moment = momentAt(date, where);
+  const moment = FORCED || momentAt(date, where);
   const ambiance = images[moment] ? moment : 'jour';
   return { moment, ambiance, src: images[ambiance] };
 }

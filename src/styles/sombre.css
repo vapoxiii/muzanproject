@@ -1,0 +1,111 @@
+  /* ===== Thème sombre « graphite violet » (par défaut) et « Mon univers » =====
+     Anthracite légèrement violet, jamais de noir profond ; le violet reste l'accent. Chaque partie a son
+     décor (même appartement, même ville de nuit) : il remplit le haut de l'écran et se fond dans le fond
+     sous le contenu. Le thème clair (cerisiers) reste celui d'app.css. */
+  html[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#17151D; --surf:#211E29; --surf2:#2B2735; --surf3:#3A3546; --elev:#221F2B; --card:#211E29;
+    --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.13);
+    --txt:#F2EFF8; --head:#F7F4FF; --muted:#A49DB5; --muted2:#7F7893;
+    --hot1:#9B6BFF; --hot2:#9B6BFF; --ink:#FFFFFF;
+    --tint:rgba(155,107,255,.18); --tint2:rgba(155,107,255,.14);
+    --grad:linear-gradient(90deg,#8B5CF6,#C3A6FF);
+    --hl:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.28);
+    --sh-float:0 14px 34px rgba(0,0,0,.45);
+    --sh-cta:0 10px 22px rgba(139,92,246,.38);
+    --scene:url('../assets/img/theme/salon.webp');
+    --sky:linear-gradient(180deg, rgba(23,21,29,.18) 0, rgba(23,21,29,.5) 24%, rgba(23,21,29,.9) 44%, #17151D 58%) 0 0 / 100% 100% no-repeat,
+      var(--scene) 50% 0 / 100% auto no-repeat, #17151D;
+  }
+  html[data-theme="dark"][data-view="training"], html[data-theme="dark"][data-view="sports"]{--scene:url('../assets/img/theme/salle.webp')}
+  html[data-theme="dark"][data-view="nutrition"]{--scene:url('../assets/img/theme/cuisine.webp')}
+  html[data-theme="dark"][data-view="body"]{--scene:url('../assets/img/theme/chambre.webp')}
+  html[data-theme="dark"][data-view="progress"], html[data-theme="dark"][data-view="social"]{--scene:url('../assets/img/theme/rooftop.webp')}
+  html[data-theme="dark"][data-view="profile"]{--scene:url('../assets/img/theme/vestiaire.webp')}
+  html[data-theme="dark"]{background:#17151D}
+  html[data-theme="dark"] body{background:transparent; color:var(--txt)}
+
+  /* barre du bas */
+  html[data-theme="dark"] .mainnav{background:rgba(28,25,36,.9); box-shadow:0 -1px 0 rgba(255,255,255,.06), 0 -10px 30px rgba(0,0,0,.35)}
+  html[data-theme="dark"].at-home .mainnav{background:rgba(28,25,36,.94)}
+  html[data-theme="dark"] .nv{color:#CFC8E0}
+  html[data-theme="dark"] .nv[aria-current="page"]{background:linear-gradient(180deg,#8B5CF6,#5B33B8); box-shadow:0 8px 18px rgba(139,92,246,.35)}
+
+  /* ===== Mon univers : la voiture ===== */
+  .mainnav{grid-template-columns:repeat(5,1fr)}
+  .mainnav .nv{width:min(62px, 100%)}
+  #v-univers{min-height:100dvh}
+  .uv{position:fixed; inset:0; z-index:6; overflow:hidden; background:#0E0C14}
+  .uv-frame{position:absolute; left:50%; bottom:0; transform:translateX(-50%); width:max(100vw, calc(100dvh * 852 / 1846)); aspect-ratio:852 / 1846}
+  .uv-frame > *{position:absolute}
+  .uv-road{left:0; right:0; top:8%; height:40%; background:url('../assets/img/theme/route.webp') 50% 62% / cover no-repeat; transform-origin:50% 66%; animation:uvIdle 9s ease-in-out infinite}
+  .uv-streaks{left:0; right:0; top:8%; height:40%; opacity:0; pointer-events:none;
+    background:repeating-conic-gradient(from 0deg at 50% 66%, rgba(255,226,180,.0) 0deg 5deg, rgba(255,226,180,.55) 5deg 5.6deg, rgba(196,168,255,0) 5.6deg 11deg);
+    -webkit-mask-image:radial-gradient(circle at 50% 66%, transparent 12%, #000 55%); mask-image:radial-gradient(circle at 50% 66%, transparent 12%, #000 55%)}
+  .uv-car{inset:0; background:url('../assets/img/theme/voiture.webp') 0 0 / 100% 100% no-repeat; pointer-events:none}
+  .uv-speed{left:31%; width:22%; top:46.6%; display:flex; align-items:baseline; justify-content:center; gap:3px; color:#EDE6FF; text-shadow:0 0 10px rgba(155,107,255,.7)}
+  .uv-speed b{font-family:var(--display); font-size:clamp(15px, 4.6vw, 22px); font-weight:800; font-variant-numeric:tabular-nums}
+  .uv-speed span{font-size:9px; font-weight:700; opacity:.75}
+  .uv-screen{left:73.5%; width:24%; top:47.6%; height:8%; display:flex; flex-direction:column; justify-content:center; gap:2px; padding:0 6px; color:#EDE6FF}
+  .uv-screen span{font-size:8px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; opacity:.6}
+  .uv-screen b{font-size:clamp(10px, 3vw, 13px); font-weight:800; line-height:1.15}
+  .uv-ui{left:7%; right:6%; top:max(15.5%, calc(env(safe-area-inset-top) + 8px)); display:flex; flex-direction:column; gap:8px}
+  .uv-k{margin:0; font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:#C3A6FF; text-shadow:0 1px 6px rgba(0,0,0,.6)}
+  .uv-t{margin:-4px 0 2px; font-family:var(--display); font-size:clamp(22px, 6.6vw, 28px); font-weight:800; color:#fff; text-shadow:0 2px 12px rgba(0,0,0,.65)}
+  .uv-dests{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:7px}
+  .uv-d{display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:5px 5px 7px; border:1px solid rgba(255,255,255,.14); border-radius:14px; background:rgba(20,18,28,.72);
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); color:#fff; font-family:inherit; text-align:left; cursor:pointer; box-shadow:0 8px 20px rgba(0,0,0,.35); transition:transform .14s var(--ease), border-color .2s ease}
+  .uv-d:active{transform:scale(.96)}
+  .uv-d:focus-visible{outline:2px solid #C3A6FF; outline-offset:2px}
+  .uv-th{display:block; width:100%; aspect-ratio:16 / 9; border-radius:10px; background:#2B2735 50% 50% / cover no-repeat; margin-bottom:3px}
+  .uv-th-salon{background-image:url('../assets/img/theme/v-salon.webp')}
+  .uv-th-salle{background-image:url('../assets/img/theme/v-salle.webp')}
+  .uv-th-cuisine{background-image:url('../assets/img/theme/v-cuisine.webp')}
+  .uv-th-chambre{background-image:url('../assets/img/theme/v-chambre.webp')}
+  .uv-th-rooftop{background-image:url('../assets/img/theme/v-rooftop.webp')}
+  .uv-th-vestiaire{background-image:url('../assets/img/theme/v-vestiaire.webp')}
+  .uv-d b{padding:0 3px; font-size:12px; font-weight:800; line-height:1.15}
+  .uv-d span{padding:0 3px; font-size:10.5px; font-weight:600; color:#B9B1CC}
+  .uv-fade{position:absolute; inset:0; background:#0E0C14; opacity:0; pointer-events:none}
+
+  /* le départ : la route fonce vers nous, les lumières filent, la voiture tremble, puis on arrive */
+  .uv[data-state="go"] .uv-road{animation:uvDrive 1.6s cubic-bezier(.55,0,.85,.55) forwards}
+  .uv[data-state="go"] .uv-streaks{animation:uvStreaks 1.6s ease-in forwards}
+  .uv[data-state="go"] .uv-car{animation:uvShake .11s linear infinite}
+  .uv[data-state="go"] .uv-ui{animation:uvUiOut .45s ease forwards}
+  .uv[data-state="go"] .uv-fade{animation:uvFade 1.6s ease-in forwards}
+  .uv[data-state="quick"] .uv-fade{animation:uvFadeQ .26s ease forwards}
+  @keyframes uvIdle{0%,100%{transform:scale(1)} 50%{transform:scale(1.025)}}
+  @keyframes uvDrive{0%{transform:scale(1); filter:none} 100%{transform:scale(2.1); filter:blur(2.5px) brightness(1.25)}}
+  @keyframes uvStreaks{0%{opacity:0} 30%{opacity:.35} 100%{opacity:.95}}
+  @keyframes uvShake{0%,100%{transform:translate(0,0)} 25%{transform:translate(.6px,.8px)} 50%{transform:translate(-.6px,0)} 75%{transform:translate(0,-.7px)}}
+  @keyframes uvUiOut{to{opacity:0; transform:translateY(-10px) scale(.97)}}
+  @keyframes uvFade{0%,70%{opacity:0} 100%{opacity:1}}
+  @keyframes uvFadeQ{to{opacity:1}}
+  @media (prefers-reduced-motion:reduce){ .uv-road{animation:none} }
+
+  /* ===== Thème sombre : les éléments dessinés en clair ===== */
+  html[data-theme="dark"] .brand-w{content:url('../assets/brand/grind-texte-clair.svg')}
+  html[data-theme="dark"] .hd-low{background:linear-gradient(180deg, rgba(23,21,29,0), rgba(23,21,29,.86) 16%, #1B1922 34%)}
+  html[data-theme="dark"] .td-b{background:linear-gradient(180deg, #262230, #211E29); box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+  html[data-theme="dark"] .hd-rank, html[data-theme="dark"] .hd-chr, html[data-theme="dark"] .th-prog{background:rgba(33,30,41,.84); color:#F2EFF8; box-shadow:0 6px 18px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.08)}
+  html[data-theme="dark"] .ph-tile{background:rgba(33,30,41,.9); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), 0 10px 24px rgba(0,0,0,.28)}
+  html[data-theme="dark"] .kz-chip{background:rgba(28,25,36,.9); color:#F2EFF8; box-shadow:0 8px 20px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.1)}
+  html[data-theme="dark"] .nh-gb{background:rgba(33,30,41,.86); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  html[data-theme="dark"] #trHub.sl-on .th-go.sec{background:rgba(33,30,41,.94); color:#F2EFF8; box-shadow:0 10px 24px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.08)}
+  html[data-theme="dark"] .wh-mid{background:#2B2735; box-shadow:0 0 0 4px #17151D, 0 0 0 6.5px rgba(155,107,255,.75), 0 14px 30px rgba(0,0,0,.4)}
+  html[data-theme="dark"] #nutHub.kz-on .ph-tile:not(.main){background:rgba(33,30,41,.9); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), 0 10px 24px rgba(0,0,0,.28)}
+  html[data-theme="dark"] .kz-chip.sm, html[data-theme="dark"] #nutHub[data-ambiance] .kz-chip.sm{background:rgba(28,25,36,.88); color:#F2EFF8}
+  html[data-theme="dark"] .hd-face{background-color:#2B2735}
+
+  /* onboarding */
+  html[data-theme="dark"] .onb.oq{background:#17151D}
+  html[data-theme="dark"] .oq-shade{background:linear-gradient(180deg, rgba(23,21,29,.55) 0, rgba(23,21,29,0) 22%, rgba(23,21,29,0) 55%, rgba(23,21,29,.85) 78%, #17151D 100%)}
+  html[data-theme="dark"] .oq-bub, html[data-theme="dark"] .oq-bub::after{background:#262130}
+  html[data-theme="dark"] .oq-bub{box-shadow:0 18px 40px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.07)}
+  html[data-theme="dark"] .oq-who img{background:#2B2735}
+  html[data-theme="dark"] .oq-sheet{background:rgba(30,27,38,.95); border-color:rgba(255,255,255,.08); box-shadow:0 -10px 40px rgba(0,0,0,.45)}
+  html[data-theme="dark"] .oq-opt{background:rgba(255,255,255,.04); border-color:rgba(255,255,255,.14)}
+  html[data-theme="dark"] .oq-opt span{color:rgba(242,239,248,.6)}
+  html[data-theme="dark"] .oq-opt::after{border-color:rgba(255,255,255,.3)}
+  html[data-theme="dark"] .oq-tabs button[aria-selected="true"]{background:#F2EFF8; color:#17151D}
