@@ -94,7 +94,10 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
 - **Personnage dessiné** (Profil → *Mon personnage*, ou à l’onboarding) : on règle sa silhouette et son
   style comme dans un jeu, photo facultative (18 ans et plus), puis Ren le dessine (fonction `avatar`,
   OpenAI). Seule une description en mots part (jamais les mesures en chiffres ni le prénom) ; la photo
-  n’est pas gardée ; le dessin reste sur le téléphone (non synchronisé). 3 dessins par mois en gratuit,
+  n’est pas gardée ; le dessin reste sur le téléphone (non synchronisé). Le corps dessiné est le vrai :
+  même masse grasse (RFM avec le dernier tour de taille, sinon IMC, âge et sexe) et même masse musculaire
+  (FFMI, bornée par l’ancienneté en musculation), traduites en mots, et la photo en pied si elle le montre ;
+  la consigne interdit d’idéaliser (`src/core/perso-prompt.js`). 3 dessins par mois en gratuit,
   10 en Pro, illimité en Pro+ ; un dessin raté ou refusé n’est pas compté.
 - **Analyse IA** : avec un compte, plus besoin de clé (3 analyses par jour en gratuit). Avec une clé
   personnelle enregistrée, c’est elle qui est utilisée, sans quota.

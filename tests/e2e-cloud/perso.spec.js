@@ -144,7 +144,7 @@ test.describe.serial('personnage dessiné par l’IA', () => {
     await expect(p.locator('#perso')).toHaveAttribute('data-step', 'choix', { timeout: 15000 });
     const o = await api('/__test/openai');
     expect(o.last.images.map((x) => x.type)).toEqual(['image/webp']);    // sans photo : Ren seul
-    expect(o.last.prompt).toMatch(/strong, muscular and broad/);
+    expect(o.last.prompt).toMatch(/a muscular frame: broad shoulders/);   // la silhouette « Costaud »
     expect(o.last.prompt).toMatch(/short, tight .* curls, a short trimmed beard/);
     await foot(p, 'take').click();
     await expect(p.locator('#pcCtl [data-edit]').first()).toBeDisabled();   // plus de dessin ce mois-ci

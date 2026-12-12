@@ -2,28 +2,57 @@ import { describe, it, expect } from 'vitest';
 import * as P from '../../src/core/perso-prompt.js';
 
 describe('personnage : ce qu’on demande au dessinateur', () => {
-  it('la taille et le gabarit en mots, selon le sexe', () => {
+  it('la taille en mots, selon le sexe', () => {
     expect(P.heightWords('male', 185)).toBe('very tall');
     expect(P.heightWords('male', 178)).toBe('tall');
     expect(P.heightWords('female', 178)).toBe('very tall');
     expect(P.heightWords('female', 160)).toBe('average height');
-    expect(P.buildFromBmi(P.bmi(185, 94))).toBe('sturdy build');
-    expect(P.buildFromBmi(P.bmi(175, 62))).toBe('slim');
-    expect(P.buildFromBmi(P.bmi(175, 55))).toBe('very slim and lean');
-    expect(P.buildFromBmi(P.bmi(170, 100))).toBe('big, round build');
   });
 
-  it('le ventre et le haut du corps d’après les tours, quand on les donne', () => {
-    expect(P.bodyWords({ sex: 'male', height: 185, weight: 94 })).toBe('very tall, sturdy build');
-    expect(P.bodyWords({ sex: 'male', height: 185, weight: 94, waist: 98 })).toBe('very tall, sturdy build, a slight belly');
-    expect(P.bodyWords({ sex: 'male', height: 175, weight: 95 })).toBe('tall, heavy build, a soft belly');
-    expect(P.bodyWords({ sex: 'male', height: 180, weight: 82, build: 'athletique', chest: 108, waist: 76, arm: 41 }))
-      .toBe('tall, athletic, toned and muscular, a flat, defined stomach, a V-shaped torso with broad shoulders, big, muscular arms');
+  it('la masse grasse : RFM avec le tour de taille, sinon IMC, âge et sexe, corrigés par l’ancienneté', () => {
+    expect(P.bodyFat({ sex: 'male', height: 178, waist: 98 })).toBeCloseTo(64 - 20 * 178 / 98, 5);
+    expect(P.bodyFat({ sex: 'female', height: 165, waist: 68 })).toBeCloseTo(76 - 20 * 165 / 68, 5);
+    const b = 95 / (1.78 * 1.78);
+    expect(P.bodyFat({ sex: 'male', height: 178, weight: 95, age: 28 })).toBeCloseTo(1.2 * b + 0.23 * 28 - 10.8 - 5.4, 5);
+    expect(P.bodyFat({ sex: 'male', height: 178, weight: 95, age: 28, experience: 'avance' })).toBeCloseTo(1.2 * b + 0.23 * 28 - 10.8 - 5.4 - 4, 5);
+    expect(P.bodyFat({ sex: 'male', height: null, weight: null })).toBeNull();
+    expect(P.bodyFat({ sex: 'male', height: 180, waist: 300, weight: 80 })).toBeGreaterThan(5);   // tour aberrant : ignoré
   });
 
-  it('aucun chiffre ne part : ni taille, ni poids, ni tours', () => {
-    const p = P.buildPrompt({ sex: 'male', height: 185, weight: 94, waist: 98, chest: 104, arm: 36, thigh: 58 }, { photo: true });
-    expect(p).not.toMatch(/\d/);
+  it('la morphologie en deux niveaux : gras et muscle, ni plus ni moins que la personne', () => {
+    // « skinny fat » : du ventre, peu de muscle
+    expect(P.bodyLevels({ sex: 'male', height: 175, weight: 82, waist: 92, age: 28, experience: 'intermediaire' })).toEqual({ fat: 4, muscle: 1 });
+    // pratiquant avancé, taille fine : musclé, pas sec
+    expect(P.bodyLevels({ sex: 'male', height: 180, weight: 88, waist: 80, age: 30, experience: 'avance' })).toEqual({ fat: 3, muscle: 3 });
+    // corps lourd, débutant : beaucoup de gras, carrure solide mais pas de muscles dessinés
+    expect(P.bodyLevels({ sex: 'male', height: 175, weight: 120, waist: 120, age: 40, experience: 'debutant' })).toEqual({ fat: 5, muscle: 2 });
+    // un débutant n'est jamais bodybuildé, un avancé jamais « non entraîné »
+    expect(P.bodyLevels({ sex: 'male', height: 180, weight: 105, waist: 84, experience: 'debutant' }).muscle).toBeLessThanOrEqual(2);
+    expect(P.bodyLevels({ sex: 'male', height: 180, weight: 68, experience: 'avance' }).muscle).toBeGreaterThanOrEqual(2);
+    // une silhouette choisie (sans photo) impose ses niveaux
+    expect(P.bodyLevels({ sex: 'male', height: 175, weight: 120, build: 'athletique' })).toEqual({ fat: 1, muscle: 3 });
+    expect(P.bodyLevels({ sex: 'female', build: 'rond' })).toEqual({ fat: 5, muscle: 1 });
+  });
+
+  it('le corps en mots, que le dessinateur sait voir', () => {
+    const sf = P.bodyWords({ sex: 'male', height: 175, weight: 82, waist: 92, age: 28, experience: 'intermediaire' });
+    expect(sf).toMatch(/^tall, an average frame/);
+    expect(sf).toMatch(/a soft chest, a soft, slightly rounded lower belly and a thicker waist, no visible muscle definition/);
+    expect(sf).not.toMatch(/muscular|visible abs/);
+    expect(P.bodyWords({ sex: 'male', height: 180, weight: 88, waist: 80, experience: 'avance' })).toMatch(/a muscular frame: broad shoulders.*a flat but soft stomach, no visible abs/);
+    expect(P.bodyWords({ sex: 'female', height: 162, weight: 85, waist: 96, experience: 'debutant' })).toMatch(/a rounded belly, wide hips, thick thighs/);
+    expect(P.bodyWords({ sex: 'male', build: 'costaud' })).toMatch(/a muscular frame: broad shoulders/);
+  });
+
+  it('aucun chiffre ne part : ni taille, ni poids, ni tour, ni estimation', () => {
+    for (const m of [
+      { sex: 'male', height: 185, weight: 94, waist: 98, chest: 104, arm: 36, thigh: 58, age: 41, experience: 'avance' },
+      { sex: 'female', height: 158, weight: 112, waist: 121, age: 19, experience: 'debutant', build: 'auto' },
+      { sex: 'male', build: 'fin' },
+    ]) {
+      expect(P.buildPrompt(m, { photo: true })).not.toMatch(/\d/);
+      expect(P.buildPrompt(m)).not.toMatch(/\d/);
+    }
   });
 
   it('le style : teint, cheveux, barbe (pas de barbe chez une femme)', () => {
@@ -38,19 +67,29 @@ describe('personnage : ce qu’on demande au dessinateur', () => {
     expect(P.outfitWords({ sex: 'female', outfit: 'brassiere' })).toMatch(/sports bra/);
   });
 
-  it('la demande : Ren en référence de style seulement, la photo si elle est là, fond transparent, sans marque', () => {
+  it('la demande : le style décrit sans nommer d’œuvre, la référence pour le style seulement, la photo si elle est là', () => {
     const sans = P.buildPrompt({ sex: 'female' });
-    expect(sans).toMatch(/style reference: do not reuse that character/);
-    expect(sans).not.toMatch(/second image/);
+    expect(sans).toMatch(/modern dark action anime look, in colour/);
+    expect(sans).toMatch(/The reference image only shows this art style: .*never its character: not its face, hair, skin tone, body, build or identity/);
+    expect(sans).not.toMatch(/second image|first image/);
     expect(sans).toMatch(/an adult woman/);
     expect(sans).toMatch(/fully transparent/);
     expect(sans).toMatch(/No logos/);
-    expect(sans).toMatch(/art style of the reference image/);
+    expect(sans).not.toMatch(/flatter|Jujutsu|JJK|Toji/i);
     const avec = P.buildPrompt({}, { photo: true });
     expect(avec).toMatch(/first image is a photo of the user/);
-    expect(avec).toMatch(/art style of the second image/);
-    expect(avec).toMatch(/second image is only a style reference/);
-    expect(avec).toMatch(/differs from the photo, follow the description/);
+    expect(avec).toMatch(/The second image only shows this art style/);
+    expect(avec).toMatch(/If the photo shows their body, it is the best guide to their build/);
+  });
+
+  it('le vrai corps : même masse musculaire, même masse grasse, rien d’idéalisé, sans poser', () => {
+    const p = P.buildPrompt({ sex: 'male', height: 175, weight: 82, waist: 92, experience: 'intermediaire' }, { photo: true });
+    expect(p).toMatch(/Body: tall, an average frame/);
+    expect(p).toMatch(/the same amount of muscle and the same amount of body fat/);
+    expect(p).toMatch(/Do not idealise it: no extra muscle, no less fat, no slimmer waist, no added abs, veins or muscle definition/);
+    expect(p).toMatch(/worn naturally so the real shape of the body shows/);
+    expect(p).toMatch(/not flexing/);
+    expect(p.length).toBeLessThan(4000);
   });
 
   it('avec une photo, la photo parle pour le teint et les cheveux ; retouches', () => {
@@ -59,6 +98,8 @@ describe('personnage : ce qu’on demande au dessinateur', () => {
     expect(P.buildPrompt({ skin: 's8', hair: 'afro' }, { photo: true, look: true })).toMatch(/afro/);
     expect(P.buildEditPrompt('muscle', {})).toMatch(/more muscular/);
     expect(P.buildEditPrompt('muscle', {})).toMatch(/Keep everything else exactly the same/);
+    expect(P.buildEditPrompt('muscle', {})).not.toMatch(/the same body/);
+    expect(P.buildEditPrompt('barbe', {})).toMatch(/the same body \(shape, proportions, muscle and body fat\)/);
     expect(P.buildEditPrompt('sourire', {}, { photo: true })).toMatch(/second image is a photo/);
     expect(P.nextOutfit({ sex: 'male', outfit: 'short' })).toBe('debardeur');
     expect(P.nextOutfit({ sex: 'female', outfit: 'short' })).toBe('brassiere');

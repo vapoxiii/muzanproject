@@ -19,7 +19,7 @@ const PC_SAY = {
 };
 const PC_TITLE = { depart: 'Ton personnage', silhouette: 'Silhouette', look: 'Visage', pret: 'Prêt', dessin: 'Ren dessine', choix: 'Propositions', retouche: 'Retouches', carte: 'Ta carte', vue: 'Ton personnage' };
 const PC_DRAWING = ['Je regarde ta photo…', 'Je cale les proportions…', 'J’encre le trait…', 'Je pose les couleurs…', 'Trois versions, ça se soigne…', 'Dernières retouches…', 'Encore quelques secondes…'];
-const PC_BUILDS = [['fin', 'Fin', 19.5], ['auto', 'Moyen', 23], ['athletique', 'Athlétique', 24], ['costaud', 'Costaud', 27.5], ['rond', 'Enrobé', 31]];
+const PC_BUILDS = [['fin', 'Fin', 19.5], ['auto', 'Comme moi', 23], ['athletique', 'Athlétique', 24], ['costaud', 'Costaud', 27.5], ['rond', 'Enrobé', 31]];
 let PC = null;   // le créateur ouvert
 
 const persoHas = () => !!sget('perso:img');
@@ -32,14 +32,18 @@ function pcInitial(profile) {
   const pr = profile || PROFILE || {};
   const meta = jget('perso:meta', null), draft = jget('perso:draft', null);
   const m = Object.assign({}, PCO.DEFAULTS, (meta && meta.m) || {}, draft || {});
-  let lastW = null;
-  try { loadBody(); for (const x of bodylog) if (x.w != null) lastW = x.w; } catch (e) { /* pas de mesures */ }
+  let lastW = null, lastT = null;
+  try { loadBody(); for (const x of bodylog) { if (x.w != null) lastW = x.w; if (x.t != null) lastT = x.t; } } catch (e) { /* pas de mesures */ }
   if (pr.sex === 'male' || pr.sex === 'female') m.sex = pr.sex;
   if (+pr.height) m.height = +pr.height;
   if (lastW != null) m.weight = +lastW; else if (+pr.weight) m.weight = +pr.weight;
   m.height = pcClamp(Math.round(+m.height || 175), 140, 210);
   m.weight = pcClamp(+m.weight || 75, 40, 160);
-  m.chest = m.waist = m.arm = m.thigh = null;   // plus de mensurations à remplir
+  // la morphologie (gras, muscle) se déduit de ce que l'app sait déjà : rien à mesurer en plus
+  m.chest = m.arm = m.thigh = null;
+  m.waist = lastT != null && +lastT >= 45 && +lastT <= 220 ? +lastT : null;
+  m.age = PCO.ageFrom(pr.birthYear);
+  m.experience = ['debutant', 'intermediaire', 'avance'].includes(pr.experience) ? pr.experience : null;
   return m;
 }
 function pcClean(m) { const o = {}; for (const k of Object.keys(PCO.DEFAULTS)) o[k] = m[k] ?? null; return o; }
@@ -212,13 +216,13 @@ function pcDepart(stage, ctl) {
   const ok = PCO.photoAllowed(PC.birthYear);
   ctl.innerHTML = '<div class="pc-opts">'
     + '<button type="button" class="pc-opt" data-pc="pick"' + (ok ? '' : ' disabled') + '><span class="pc-opt-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg></span>'
-    + '<div><b>Avec une photo</b><span>' + (ok ? 'Le plus ressemblant. Un selfie suffit.' : 'Réservé aux 18 ans et plus.') + '</span></div>' + (ok ? '<em>Conseillé</em>' : '') + '</button>'
+    + '<div><b>Avec une photo</b><span>' + (ok ? 'Le plus ressemblant. En pied, ta silhouette aussi.' : 'Réservé aux 18 ans et plus.') + '</span></div>' + (ok ? '<em>Conseillé</em>' : '') + '</button>'
     + '<button type="button" class="pc-opt" data-pc="sil"><span class="pc-opt-ic">' + pcSilhouette(Object.assign({}, PC.m, { build: 'athletique' })) + '</span>'
     + '<div><b>Sans photo</b><span>Tu choisis ta silhouette et ta coiffure.</span></div></button></div>'
     + (PC.err ? '<p class="pc-err" role="alert">' + esc(PC.err) + '</p>' : '')
-    + '<p class="pc-note">Ta taille et ton poids viennent de ton profil : rien à mesurer.</p>';
+    + '<p class="pc-note">Ta silhouette part de ton profil et de tes pesées : rien à mesurer.</p>';
 }
-// une silhouette « type » : le poids de la carte, sauf « Moyen » qui garde celui du profil
+// une silhouette « type » : le poids de la carte, sauf « Comme moi » qui garde celui du profil
 function pcBuildM(build) {
   const m = Object.assign({}, PC.m, { build });
   if (build !== 'auto') m.weight = pcFind(PC_BUILDS, build)[2] * Math.pow(m.height / 100, 2);
