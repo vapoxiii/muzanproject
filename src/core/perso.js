@@ -1,15 +1,17 @@
 // Personnage dessiné par l'IA : réseau et images (le créateur lui-même : src/legacy/24-perso.js).
 //
 // Le dessin passe par la fonction serveur « avatar » (clé OpenAI du serveur, quota par mois).
-// On y envoie une description en mots (jamais les mesures en chiffres, ni le prénom), Ren comme
-// référence de style, et la photo si l'utilisateur en a ajouté une : réduite à 1024 px et
+// On y envoie une description en mots (jamais les mesures en chiffres, ni le prénom), l'image de
+// référence de style (perso-style.webp : un personnage inventé, de carrure ordinaire, dans le style
+// manga d'action de l'app ; elle ne prête jamais son corps ni son visage), et la photo si
+// l'utilisateur en a ajouté une : réduite à 1024 px et
 // réencodée, ce qui retire ses métadonnées (lieu, appareil). Rien n'est gardé sur le serveur ;
 // le dessin reste sur ce téléphone.
 
 import { CLOUD_ENABLED, SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { auth, accessToken, setAvatarQuota, refreshAccount } from './auth.js';
 import * as P from './perso-prompt.js';
-import renStyleUrl from '../assets/img/ren-l-debout.webp';
+import styleUrl from '../assets/img/perso-style.webp';
 
 function fail(code, msg, extra) { const e = new Error(msg || code); e.code = code; return Object.assign(e, extra || {}); }
 
@@ -39,7 +41,7 @@ function blobToBase64(blob) {
 let styleP = null;
 function styleImage() {
   if (!styleP) {
-    styleP = fetch(renStyleUrl).then((r) => { if (!r.ok) throw new Error('style ' + r.status); return r.blob(); })
+    styleP = fetch(styleUrl).then((r) => { if (!r.ok) throw new Error('style ' + r.status); return r.blob(); })
       .then(blobToBase64).then((data) => ({ media_type: 'image/webp', data }))
       .catch((e) => { styleP = null; throw e; });
   }

@@ -54,7 +54,7 @@ describe('fonction « avatar »', () => {
     expect(calls.consume).toBe(0);
   });
 
-  it('dessine : la photo d’abord puis Ren en style, fidélité aux traits seulement avec une photo', async () => {
+  it('dessine : la photo d’abord puis la référence de style, fidélité aux traits seulement avec une photo', async () => {
     const { handler, calls } = setup();
     const r = await handler(req(body({ photo: PHOTO })));
     expect(r.status).toBe(200);
