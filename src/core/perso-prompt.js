@@ -6,7 +6,10 @@
 // mots (« a soft, slightly rounded lower belly »), ce qui suffit pour dessiner et en dit moins
 // sur la personne.
 //
-// Module pur (pas de réseau, pas de DOM) : testé dans tests/unit/perso.test.js.
+// Module pur (pas de réseau, pas de DOM) : testé dans tests/unit/perso.test.js. Le vocabulaire du corps
+// est partagé avec la fonction « avatar », qui peut réécrire la ligne « Body » d'après la photo.
+
+import { bodyText, bodyLine, HEIGHT_WORDS } from '../../supabase/functions/_shared/perso-corps.js';
 
 export const SEXES = [['male', 'Homme'], ['female', 'Femme']];
 
@@ -70,7 +73,10 @@ export const OUTFITS = [
   ['sweat', 'Sweat', 'an open dark purple hoodie over a black tank top, black joggers and white sneakers'],
   ['short', 'Short', 'a black t-shirt, black training shorts and white sneakers'],
   ['brassiere', 'Brassière', 'a black sports bra under an open black zip jacket, high-waisted black joggers and white sneakers'],
+  ['torse', 'Torse nu', 'no top (bare-chested), loose black joggers and white sneakers'],
 ];
+// tenues réservées : la brassière aux femmes, le torse nu aux hommes
+export function outfitFits(sex, id) { return sex === 'female' ? id !== 'torse' : id !== 'brassiere'; }
 
 export const DEFAULTS = {
   sex: 'male', height: 175, weight: 75, build: 'auto', chest: null, waist: null, arm: null, thigh: null,
@@ -106,43 +112,7 @@ export function heightWords(sex, height) {
 const FAT_CUTS = { male: [10, 14, 19, 24, 29, 35], female: [18, 22, 27, 32, 37, 43] };
 const LEAN_CUTS = { male: [18, 20, 22, 24], female: [15, 17.5, 19, 20.5] };
 const MUSCLE_RANGE = { debutant: [0, 2], intermediaire: [1, 3], avance: [2, 4] };
-const FAT_WORDS = {
-  male: [
-    'very lean: clearly visible abs, visible veins and sharp muscle separation, a narrow waist',
-    'lean: a flat stomach with visible abs and a defined waist',
-    'fit: a flat stomach with only a faint outline of abs',
-    'average: a flat but soft stomach, no visible abs, a little softness at the waist',
-    'some extra body fat: a soft chest, a soft, slightly rounded lower belly and a thicker waist, no visible muscle definition',
-    'a heavier body: a rounded belly, love handles, a soft chest, fuller arms and a fuller face and neck',
-    'a big, heavy body: a large round belly, a thick waist, a soft chest, full arms and a full face',
-  ],
-  female: [
-    'very lean: visible abs and muscle definition, a narrow waist and slim hips',
-    'lean: a flat, toned stomach and a defined waist',
-    'fit: a flat stomach and toned arms and legs',
-    'average: a soft, flat stomach and natural curves at the hips and thighs',
-    'some extra body fat: a soft stomach, fuller hips and thighs and soft upper arms',
-    'a heavier body: a rounded belly, wide hips, thick thighs, full upper arms and a fuller face',
-    'a big, heavy body: a large belly, wide hips, thick arms and thighs and a full face',
-  ],
-};
-// [muscle visible (peu de gras), muscle couvert (niveau de gras 4 et plus)]
-const MUSCLE_WORDS = {
-  male: [
-    ['a slight frame: narrow shoulders, thin arms and legs, very little muscle', 'a slight frame: narrow shoulders and thin arms'],
-    ['an average, untrained frame: average shoulders, arms and legs, little visible muscle', 'an average frame: average shoulders, no visible muscle'],
-    ['a solid frame with some muscle: fuller shoulders, chest and arms', 'a solid, broad frame: wide shoulders and sturdy arms and legs'],
-    ['a muscular frame: broad shoulders, a thick chest, big arms and strong legs', 'a big, strong frame: broad shoulders, a thick chest, big arms and legs'],
-    ['a very muscular, bodybuilder-like frame: very broad shoulders, a big chest, very big arms and thick legs', 'a very big, powerful frame: very broad shoulders, a huge chest and very thick arms and legs'],
-  ],
-  female: [
-    ['a slight, delicate frame: narrow shoulders, thin arms and legs', 'a slight frame: narrow shoulders and thin arms'],
-    ['an average frame: average shoulders, arms and legs, little visible muscle', 'an average frame: average shoulders, no visible muscle'],
-    ['a toned frame: some visible muscle in the shoulders, arms and legs', 'a solid frame: strong shoulders, arms and legs'],
-    ['a muscular frame: defined shoulders, strong arms and powerful legs', 'a strong, sturdy frame: broad shoulders, strong arms and legs'],
-    ['a very muscular, athletic frame: broad, defined shoulders, very strong arms and powerful legs', 'a big, powerful frame: broad shoulders, very strong arms and legs'],
-  ],
-};
+// les mots de chaque niveau : supabase/functions/_shared/perso-corps.js
 const levelOf = (v, cuts) => cuts.filter((c) => v >= c).length;
 const sexKey = (sex) => (sex === 'female' ? 'female' : 'male');
 
@@ -181,12 +151,15 @@ export function bodyLevels(m) {
   return { fat, muscle: Math.min(range[1], Math.max(range[0], raw)) };
 }
 
-// le corps en mots : taille, carrure (muscle), masse grasse
-export function bodyWords(m) {
+// le corps : ce que le serveur reçoit (des niveaux et la taille en mots, jamais de chiffres de mesure)
+export function bodyParams(m) {
   const p = Object.assign({}, DEFAULTS, m || {});
-  const sx = sexKey(p.sex), { fat, muscle } = bodyLevels(p);
-  return heightWords(p.sex, p.height) + ', ' + MUSCLE_WORDS[sx][muscle][fat >= 4 ? 1 : 0] + '; ' + FAT_WORDS[sx][fat];
+  const { fat, muscle } = bodyLevels(p);
+  const height = heightWords(p.sex, p.height);
+  return { sex: sexKey(p.sex), height: HEIGHT_WORDS.includes(height) ? height : 'average height', fat, muscle };
 }
+// le corps en mots : taille, carrure (muscle), masse grasse
+export function bodyWords(m) { return bodyText(bodyParams(m)); }
 
 // le style : teint, cheveux, barbe
 export function lookWords(m) {
@@ -202,48 +175,61 @@ export function lookWords(m) {
 export function outfitWords(m) {
   const p = Object.assign({}, DEFAULTS, m || {});
   let o = find(OUTFITS, p.outfit) || find(OUTFITS, DEFAULTS.outfit);
-  if (o[0] === 'brassiere' && p.sex !== 'female') o = find(OUTFITS, 'debardeur');
+  if (!outfitFits(p.sex, o[0])) o = find(OUTFITS, 'debardeur');
   return o[2];
 }
 
-// Le style : manga d'action moderne, en couleur. Décrit sans nommer d'œuvre ni de personnage ; l'image de
-// référence montre ce style (elle ne prête jamais son personnage).
-export const STYLE = 'a modern dark action anime look, in colour: bold black ink outlines with strong line-weight variation; '
-  + 'sharp, angular facial features; an intense, focused gaze; hard-edged two-tone cel shading with deep, near-black shadows '
-  + 'and no soft airbrushed gradients; high contrast; a muted, desaturated palette of charcoal, off-white and deep indigo '
-  + 'with a cool rim light; realistic, faithful anatomy drawn with a few strong lines. It must look like a frame from a modern '
-  + 'action anime, not a CGI render and not a soft or cute illustration.';
+// Le style : manga d'action sombre et moderne, en couleur. Décrit sans nommer d'œuvre ni d'artiste ; l'image
+// de référence, toujours la même, le montre (elle ne prête jamais son personnage). Pas le nom de l'app :
+// un modèle d'image a tendance à écrire les noms qu'on lui donne.
+export const STYLE = 'a contemporary dark-action manga illustration, in colour: bold black ink outlines with strong line-weight variation; '
+  + 'sharp, confident strokes and angular contours; selective rough ink details and fine cross-hatching in the shadows; '
+  + 'hard-edged two-tone cel shading with deep, near-black angular shadows and no soft airbrushed gradients; strong but controlled contrast; '
+  + 'muted, slightly desaturated colours with natural skin tones, deep charcoal and black, cool indigo highlights and a subtle rim light; '
+  + 'faithful human anatomy and natural proportions. It must feel like an original illustration: do not copy any existing artist’s '
+  + 'signature style, characters or compositions.';
 
-// La demande complète. Sans photo, une seule image : la référence de style. Avec une photo, elle passe
-// en premier (c'est de la première image que le modèle garde le plus de détails) et la référence en second.
-// Le corps vient des mots (profil, pesées) et, si la photo le montre, de la photo : même masse musculaire,
-// même masse grasse, sans idéaliser.
+// La demande complète (le « prompt maître »). Sans photo, une seule image : la référence de style. Avec une
+// photo, elle passe en premier (c'est de la première image que le modèle garde le plus de détails) : elle dit
+// QUI est le personnage, la référence dit seulement COMMENT le dessiner. Le corps est la priorité, au même
+// rang que le visage : la ligne « Body » vient du profil et des pesées ; avec une photo, le serveur la
+// remplace par ce que la photo montre quand elle montre le corps (supabase/functions/avatar/handler.js).
 // look : décrire aussi le teint, les cheveux et la barbe (avec une photo, on la laisse parler)
 export function buildPrompt(m, { photo = false, look = !photo } = {}) {
   const p = Object.assign({}, DEFAULTS, m || {});
   const who = p.sex === 'female' ? 'woman' : 'man';
-  const lines = [
-    'Create a full-body character illustration for a fitness app.',
-    'Style: ' + STYLE,
-    (photo ? 'The second image' : 'The reference image') + ' only shows this art style: follow its line work, shading and colours, '
-      + 'never its character: not its face, hair, skin tone, body, build or identity.',
-  ];
+  const lines = ['Create one full-body character illustration for a fitness app with a dark-action manga look.'];
   if (photo) {
-    lines.push('The first image is a photo of the user. Draw this person: keep their face recognisable (face shape, eyes, nose, eyebrows, '
-      + 'hairline, skin tone, facial hair, and glasses if they wear them), stylised but faithful, not a realistic portrait. '
-      + 'If the photo shows their body, it is the best guide to their build: match its shape and proportions. '
-      + 'Ignore the background, the clothes and the lighting of the photo.'
-      + (look ? ' For skin, hair and facial hair, follow the description below.' : ''));
+    lines.push(
+      'IMAGES: the first image is the user’s photo; it decides WHO the character is (face, hair, skin tone and body). '
+        + 'The second image is the app’s style reference; it decides only HOW the character is drawn (ink, shading, colours, finish). '
+        + 'Never transfer anything of the person in the second image (face, hairstyle, body or build) to the character.',
+      'IDENTITY: the character is an adult ' + who + ' and must be recognisably the same person as in the photo: face shape and proportions, '
+        + 'eyes and eye spacing, eyebrows, nose, lips, jawline and chin, hairline, hairstyle, hair texture and volume, facial hair, '
+        + 'skin tone and undertone, glasses if worn, any distinctive facial feature. Translate them into manga without changing who they are: '
+        + 'do not beautify, idealise or replace the face, and never draw a generic anime character.'
+        + (look ? ' For skin, hair and facial hair, follow this description: ' + lookWords(p) + '.' : ''),
+    );
+  } else {
+    lines.push(
+      'IMAGE: the reference image is the app’s style reference; it decides only HOW the character is drawn (ink, shading, colours, finish). '
+        + 'Never reuse its character: not its face, hairstyle, skin tone, body or build.',
+      'CHARACTER: an adult ' + who + ', ' + lookWords(p) + '.',
+    );
   }
   lines.push(
-    'Character: an adult ' + who + (look ? ', ' + lookWords(p) : '') + '.',
-    'Body: ' + bodyWords(p) + '.',
-    'The body matters as much as the face: draw this person’s real body, with the same amount of muscle and the same amount of body fat. '
-      + 'Do not idealise it: no extra muscle, no less fat, no slimmer waist, no added abs, veins or muscle definition. '
-      + 'Keep any belly, soft chest, love handles, thin arms or wide hips that are there. Every body is drawn with the same respect and in the same style.',
-    'Outfit: ' + outfitWords(p) + ', worn naturally so the real shape of the body shows. Modest, wholesome sportswear. No logos, brand marks or text on the clothes or shoes.',
-    'Pose: standing naturally, facing the viewer, relaxed, not flexing, arms by the sides, the whole body visible from the top of the head to the shoes, centred, with a small margin around.',
-    'Background: fully transparent. No floor, no shadow, no frame, no text.',
+    'BODY (critical, as important as the face). ' + bodyLine(bodyParams(p)),
+    'Reproduce this same amount of muscle, this same amount of body fat and the same proportions: shoulders, chest, arms, waist, belly, hips and legs. '
+      + (photo ? 'If the photo shows the body, it is the best guide; whatever it does not show, reconstruct conservatively from this description. ' : '')
+      + 'Never make the person more muscular, slimmer or leaner; no added abs, veins or muscle definition; no exaggerated shoulders, arms or chest; '
+      + 'no generic athletic template. Every body is drawn with the same quality and respect.',
+    'STYLE: ' + STYLE,
+    'OUTFIT: ' + outfitWords(p) + ', fitting naturally so the real shape of the body shows. Wholesome, non-suggestive sports look. '
+      + 'No logos, brand names or text, no tattoos or accessories ' + (photo ? 'that are not in the photo.' : 'beyond this description.'),
+    'POSE: standing upright, facing the viewer, relaxed and natural, not flexing, arms by the sides, hands visible, '
+      + 'the whole body visible from the top of the head to the shoes, centred with a small margin around.',
+    'BACKGROUND: fully transparent. No floor, ground shadow, frame, text, watermark or logo.',
+    'NEVER: a photorealistic portrait, a CGI or glossy render, soft or cute anime, chibi or cartoonish proportions, a generic muscular body, artificial abs.',
   );
   return lines.join('\n');
 }
@@ -261,7 +247,7 @@ export const EDITS = [
   ['tenue', 'Autre tenue', null],
 ];
 export function nextOutfit(m) {
-  const list = OUTFITS.filter((o) => m.sex === 'female' || o[0] !== 'brassiere').map((o) => o[0]);
+  const list = OUTFITS.filter((o) => outfitFits(m.sex, o[0])).map((o) => o[0]);
   return list[(list.indexOf(m.outfit) + 1) % list.length];
 }
 export function buildEditPrompt(action, m, { photo = false } = {}) {

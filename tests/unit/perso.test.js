@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as P from '../../src/core/perso-prompt.js';
+import { bodyLine } from '../../supabase/functions/_shared/perso-corps.js';
 
 describe('personnage : ce qu’on demande au dessinateur', () => {
   it('la taille en mots, selon le sexe', () => {
@@ -61,35 +62,51 @@ describe('personnage : ce qu’on demande au dessinateur', () => {
     expect(P.lookWords({ sex: 'male', hair: 'chauve', hairColor: 'blond', beard: 'aucune' })).toBe('olive skin, a bald head, clean-shaven');
   });
 
-  it('la tenue ; la brassière seulement pour une femme', () => {
+  it('la tenue ; la brassière seulement pour une femme, le torse nu seulement pour un homme', () => {
     expect(P.outfitWords({ outfit: 'sweat' })).toMatch(/purple hoodie/);
     expect(P.outfitWords({ sex: 'male', outfit: 'brassiere' })).toMatch(/black tank top/);
     expect(P.outfitWords({ sex: 'female', outfit: 'brassiere' })).toMatch(/sports bra/);
+    expect(P.outfitWords({ sex: 'male', outfit: 'torse' })).toMatch(/no top \(bare-chested\)/);
+    expect(P.outfitWords({ sex: 'female', outfit: 'torse' })).toMatch(/black tank top/);
+    expect(P.outfitFits('female', 'torse')).toBe(false);
+    expect(P.outfitFits('male', 'brassiere')).toBe(false);
+    expect(P.DEFAULTS.outfit).toBe('debardeur');
   });
 
-  it('la demande : le style décrit sans nommer d’œuvre, la référence pour le style seulement, la photo si elle est là', () => {
+  it('le prompt maître : la photo dit QUI, la référence dit seulement COMMENT ; le style décrit sans nommer d’œuvre', () => {
     const sans = P.buildPrompt({ sex: 'female' });
-    expect(sans).toMatch(/modern dark action anime look, in colour/);
-    expect(sans).toMatch(/The reference image only shows this art style: .*never its character: not its face, hair, skin tone, body, build or identity/);
-    expect(sans).not.toMatch(/second image|first image/);
-    expect(sans).toMatch(/an adult woman/);
-    expect(sans).toMatch(/fully transparent/);
-    expect(sans).toMatch(/No logos/);
-    expect(sans).not.toMatch(/flatter|Jujutsu|JJK|Toji/i);
+    expect(sans).toMatch(/dark-action manga illustration, in colour/);
+    expect(sans).toMatch(/IMAGE: the reference image is the app’s style reference; it decides only HOW/);
+    expect(sans).toMatch(/Never reuse its character: not its face, hairstyle, skin tone, body or build/);
+    expect(sans).toMatch(/CHARACTER: an adult woman, /);
+    expect(sans).not.toMatch(/second image|first image|the photo|user’s photo/);
+    expect(sans).toMatch(/BACKGROUND: fully transparent/);
+    expect(sans).toMatch(/No logos, brand names or text/);
+    expect(sans).toMatch(/do not copy any existing artist’s signature style, characters or compositions/);
+    expect(sans).not.toMatch(/flatter|Jujutsu|JJK|Toji|GRIND|Grind/i);
     const avec = P.buildPrompt({}, { photo: true });
-    expect(avec).toMatch(/first image is a photo of the user/);
-    expect(avec).toMatch(/The second image only shows this art style/);
-    expect(avec).toMatch(/If the photo shows their body, it is the best guide to their build/);
+    expect(avec).toMatch(/IMAGES: the first image is the user’s photo; it decides WHO the character is/);
+    expect(avec).toMatch(/The second image is the app’s style reference; it decides only HOW/);
+    expect(avec).toMatch(/Never transfer anything of the person in the second image/);
+    expect(avec).toMatch(/IDENTITY: the character is an adult man and must be recognisably the same person/);
+    expect(avec).toMatch(/never draw a generic anime character/);
+    expect(avec).toMatch(/If the photo shows the body, it is the best guide; whatever it does not show, reconstruct conservatively/);
+    expect(avec).not.toMatch(/CHARACTER:/);
   });
 
   it('le vrai corps : même masse musculaire, même masse grasse, rien d’idéalisé, sans poser', () => {
-    const p = P.buildPrompt({ sex: 'male', height: 175, weight: 82, waist: 92, experience: 'intermediaire' }, { photo: true });
-    expect(p).toMatch(/Body: tall, an average frame/);
-    expect(p).toMatch(/the same amount of muscle and the same amount of body fat/);
-    expect(p).toMatch(/Do not idealise it: no extra muscle, no less fat, no slimmer waist, no added abs, veins or muscle definition/);
-    expect(p).toMatch(/worn naturally so the real shape of the body shows/);
-    expect(p).toMatch(/not flexing/);
+    const m = { sex: 'male', height: 175, weight: 82, waist: 92, experience: 'intermediaire' };
+    const p = P.buildPrompt(m, { photo: true });
+    expect(p).toContain('BODY (critical, as important as the face). Body: tall, an average frame');
+    expect(p).toMatch(/Reproduce this same amount of muscle, this same amount of body fat and the same proportions/);
+    expect(p).toMatch(/Never make the person more muscular, slimmer or leaner; no added abs, veins or muscle definition/);
+    expect(p).toMatch(/fitting naturally so the real shape of the body shows/);
+    expect(p).toMatch(/not flexing, arms by the sides, hands visible/);
+    expect(p).toMatch(/NEVER: .*a generic muscular body, artificial abs/);
     expect(p.length).toBeLessThan(4000);
+    // le serveur retrouve la ligne « Body » grâce aux niveaux envoyés avec la photo
+    expect(P.bodyParams(m)).toEqual({ sex: 'male', height: 'tall', fat: 4, muscle: 1 });
+    expect(p).toContain(bodyLine(P.bodyParams(m)));
   });
 
   it('avec une photo, la photo parle pour le teint et les cheveux ; retouches', () => {
@@ -101,8 +118,10 @@ describe('personnage : ce qu’on demande au dessinateur', () => {
     expect(P.buildEditPrompt('muscle', {})).not.toMatch(/the same body/);
     expect(P.buildEditPrompt('barbe', {})).toMatch(/the same body \(shape, proportions, muscle and body fat\)/);
     expect(P.buildEditPrompt('sourire', {}, { photo: true })).toMatch(/second image is a photo/);
-    expect(P.nextOutfit({ sex: 'male', outfit: 'short' })).toBe('debardeur');
+    expect(P.nextOutfit({ sex: 'male', outfit: 'short' })).toBe('torse');
+    expect(P.nextOutfit({ sex: 'male', outfit: 'torse' })).toBe('debardeur');
     expect(P.nextOutfit({ sex: 'female', outfit: 'short' })).toBe('brassiere');
+    expect(P.nextOutfit({ sex: 'female', outfit: 'brassiere' })).toBe('debardeur');
     expect(P.buildEditPrompt('tenue', { outfit: 'sweat' })).toMatch(/purple hoodie/);
   });
 

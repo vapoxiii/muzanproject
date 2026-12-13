@@ -12,7 +12,7 @@ import { createClient } from '@supabase/supabase-js';
 import { createAiHandler, anthropicCaller } from '../../supabase/functions/ai/handler.js';
 import { PLATE } from '../fixtures/ai-plate.js';
 import { createAccountHandler } from '../../supabase/functions/account/handler.js';
-import { createAvatarHandler, openaiImageCaller } from '../../supabase/functions/avatar/handler.js';
+import { createAvatarHandler, openaiImageCaller, openaiAnalysisCaller } from '../../supabase/functions/avatar/handler.js';
 import { readFileSync } from 'node:fs';
 import { makeDeps } from '../../supabase/functions/_shared/supabase-deps.js';
 import { freshDatabase } from './db.js';
@@ -76,7 +76,9 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
   });
   await waitFor(`http://127.0.0.1:${pgrstPort}/`);
 
-  const state = { outbox: new Map(), refresh: new Map(), anthropic: { mode: 'ok', calls: 0, last: null }, openai: { mode: 'ok', delay: 0, calls: 0, last: null } };
+  const state = { outbox: new Map(), refresh: new Map(), anthropic: { mode: 'ok', calls: 0, last: null }, openai: { mode: 'ok', delay: 0, calls: 0, last: null,
+    // lecture de la carrure (API Responses) : ok (corps visible), hidden (pas visible), down (erreur)
+    analysis: { mode: 'ok', calls: 0, last: null, answer: { body_visible: true, body_fat: 'some_extra_fat', muscle: 'average', features: 'narrow shoulders, belly mostly low' } } } };
   const anonKey = signJWT({ role: 'anon', iss: 'supabase-local', iat: 1700000000, exp: 4000000000 });
   const serviceKey = signJWT({ role: 'service_role', iss: 'supabase-local', iat: 1700000000, exp: 4000000000 });
 
@@ -296,6 +298,15 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
   // OpenAI simulé : lit la vraie requête multipart et renvoie un dessin de test (fond transparent)
   const drawing = readFileSync(new URL('../fixtures/perso-dessin.webp', import.meta.url)).toString('base64');
   const fakeOpenAI = async (url, init) => {
+    if (/\/v1\/responses$/.test(url)) {
+      const a = state.openai.analysis, b = JSON.parse(init.body);
+      a.calls++;
+      a.last = { url, auth: init.headers.Authorization, model: b.model, store: b.store, format: b.text && b.text.format && b.text.format.type,
+        strict: b.text && b.text.format && b.text.format.strict, image: String(b.input[0].content[1].image_url).slice(0, 23), detail: b.input[0].content[1].detail };
+      if (a.mode === 'down') return new Response('{}', { status: 500 });
+      const answer = a.mode === 'hidden' ? { ...a.answer, body_visible: false } : a.answer;
+      return new Response(JSON.stringify({ output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(answer) }] }] }), { status: 200 });
+    }
     const f = init.body, o = state.openai;
     o.calls++;
     const imgs = f.getAll('image[]');
@@ -307,7 +318,8 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
     if (o.mode === 'down') return new Response('{}', { status: 502 });
     return new Response(JSON.stringify({ data: Array.from({ length: o.last.n }, () => ({ b64_json: drawing })) }), { status: 200 });
   };
-  avatarHandler = createAvatarHandler({ getUser: deps.getUser, consume: deps.avatarConsume, refund: deps.avatarRefund, callImage: openaiImageCaller('cle-openai-serveur', 'http://openai.invalid', fakeOpenAI), allowedOrigins: ['*'] });
+  avatarHandler = createAvatarHandler({ getUser: deps.getUser, consume: deps.avatarConsume, refund: deps.avatarRefund, callImage: openaiImageCaller('cle-openai-serveur', 'http://openai.invalid', fakeOpenAI),
+    callAnalysis: openaiAnalysisCaller('cle-openai-serveur', 'http://openai.invalid', fakeOpenAI), allowedOrigins: ['*'] });
 
   return {
     url: base, anonKey, serviceKey, db, state,

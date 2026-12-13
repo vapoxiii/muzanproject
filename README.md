@@ -62,7 +62,8 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
    est vérifié dans la fonction.) Le personnage est dessiné par OpenAI (`gpt-image-2.6-sunburst` : il sait rendre
    un fond transparent) ; l'organisation OpenAI doit être **vérifiée** pour ses modèles d'image
    (*Settings → Organization → General*). Réglages facultatifs : `AVATAR_MODEL`, `AVATAR_QUALITY`
-   (`low`, `medium` par défaut, `high`).
+   (`low`, `medium` par défaut, `high`), `AVATAR_ANALYSIS_MODEL` (`gpt-6.2-sol` par défaut : lit la
+   carrure sur la photo avant le dessin).
 5. **Brancher l’app** : *Project Settings → API* → URL du projet et clé *anon* (ou *publishable*).
    Sur GitHub : *Settings → Secrets and variables → Actions → Variables* :
    `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`. Relance le workflow. Le bloc **Compte** apparaît
@@ -96,8 +97,12 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   OpenAI). Seule une description en mots part (jamais les mesures en chiffres ni le prénom) ; la photo
   n’est pas gardée ; le dessin reste sur le téléphone (non synchronisé). Le corps dessiné est le vrai :
   même masse grasse (RFM avec le dernier tour de taille, sinon IMC, âge et sexe) et même masse musculaire
-  (FFMI, bornée par l’ancienneté en musculation), traduites en mots, et la photo en pied si elle le montre ;
-  la consigne interdit d’idéaliser (`src/core/perso-prompt.js`). 3 dessins par mois en gratuit,
+  (FFMI, bornée par l’ancienneté en musculation), traduites en mots. Avec une photo, la fonction lit
+  d’abord la carrure sur la photo (modèle de vision, sortie JSON imposée, rien de gardé chez OpenAI) et, si
+  la photo montre le corps, remplace la ligne « Body » du profil par la sienne
+  (`supabase/functions/_shared/perso-corps.js`, partagé par l’app et la fonction). Le « prompt maître »
+  (`src/core/perso-prompt.js`) sépare QUI (la photo) et COMMENT (l’image de référence de style, toujours
+  la même), et interdit d’idéaliser. Torse nu en option pour les hommes. 3 dessins par mois en gratuit,
   10 en Pro, illimité en Pro+ ; un dessin raté ou refusé n’est pas compté.
 - **Analyse IA** : avec un compte, plus besoin de clé (3 analyses par jour en gratuit). Avec une clé
   personnelle enregistrée, c’est elle qui est utilisée, sans quota.

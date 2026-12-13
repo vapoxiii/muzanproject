@@ -57,6 +57,9 @@ test.describe.serial('personnage dessiné par l’IA', () => {
     await p.setInputFiles('#pcFile', PHOTO);
     await expect(p.locator('#perso')).toHaveAttribute('data-step', 'pret');
     await expect(p.locator('#pcStage .pc-pola img')).toBeVisible();
+    // tenues d'homme : le torse nu en plus, pas la brassière
+    await expect(p.locator('#pcCtl [data-set="outfit"][data-val="torse"]')).toHaveText('Torse nu');
+    await expect(p.locator('#pcCtl [data-set="outfit"][data-val="brassiere"]')).toHaveCount(0);
     await p.click('#pcCtl [data-set="outfit"][data-val="sweat"]');
     await expect(foot(p, 'login')).toHaveText('Me connecter pour dessiner');
     await foot(p, 'login').click();
@@ -77,10 +80,14 @@ test.describe.serial('personnage dessiné par l’IA', () => {
     expect(o.calls).toBe(1);
     expect(o.last).toMatchObject({ model: 'gpt-image-2.6-flare', n: 3, background: 'transparent', format: 'webp', fidelity: null, auth: 'Bearer cle-openai-serveur' });
     expect(o.last.images.map((x) => x.type)).toEqual(['image/jpeg', 'image/webp']);   // la photo, puis Ren
-    expect(o.last.prompt).toMatch(/first image is a photo of the user/);
+    expect(o.last.prompt).toMatch(/the first image is the user’s photo; it decides WHO the character is/);
     expect(o.last.prompt).toMatch(/purple hoodie/);
     expect(o.last.prompt).not.toMatch(/\d/);
     expect(o.last.prompt).not.toMatch(/Alex/);
+    // la carrure lue d'abord sur la photo (rien de gardé chez OpenAI) remplace celle du profil
+    expect(o.analysis.calls).toBe(1);
+    expect(o.analysis.last).toMatchObject({ model: 'gpt-6.2-sol', store: false, format: 'json_schema', strict: true, image: 'data:image/jpeg;base64,', detail: 'low', auth: 'Bearer cle-openai-serveur' });
+    expect(o.last.prompt).toMatch(/Body: tall, an average frame: average shoulders, no visible muscle; some extra body fat: .*As seen in the photo: narrow shoulders, belly mostly low\./);
     await p.click('#pcCtl [data-draft="1"]');
     await expect(p.locator('#pcCtl [data-draft="1"]')).toHaveAttribute('aria-pressed', 'true');
     await shot(p, '4-choix');
@@ -94,6 +101,7 @@ test.describe.serial('personnage dessiné par l’IA', () => {
     expect(o.last).toMatchObject({ model: 'gpt-image-2.6-sunburst', n: 1 });
     expect(o.last.images.map((x) => x.type)).toEqual(['image/webp', 'image/jpeg']);   // le dessin, puis la photo
     expect(o.last.prompt).toMatch(/more muscular/);
+    expect(o.analysis.calls).toBe(1);   // pas de lecture pour une retouche
     await expect(p.locator('#pcCtl [data-pc="undo"]')).toBeVisible();
     await shot(p, '5-retouche');
     await foot(p, 'final').click();
@@ -140,10 +148,12 @@ test.describe.serial('personnage dessiné par l’IA', () => {
     await expect(p.locator('#pcCtl .pc-err')).toContainText('filtre de sécurité');
     await expect(p.locator('#pcQ')).toContainText('Il te reste 1 dessin ');   // le refus est rendu
     await openai({ mode: 'ok' });
+    const lus = (await api('/__test/openai')).analysis.calls;
     await foot(p, 'draw').click();
     await expect(p.locator('#perso')).toHaveAttribute('data-step', 'choix', { timeout: 15000 });
     const o = await api('/__test/openai');
     expect(o.last.images.map((x) => x.type)).toEqual(['image/webp']);    // sans photo : Ren seul
+    expect(o.analysis.calls).toBe(lus);                                   // et pas de lecture de photo
     expect(o.last.prompt).toMatch(/a muscular frame: broad shoulders/);   // la silhouette « Costaud »
     expect(o.last.prompt).toMatch(/short, tight .* curls, a short trimmed beard/);
     await foot(p, 'take').click();

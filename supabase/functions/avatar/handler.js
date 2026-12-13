@@ -7,15 +7,24 @@
 // de la demande (déjà rédigé, sans chiffres bruts). Le serveur vérifie le compte, réserve un dessin sur le quota
 // du mois, demande l'image à OpenAI avec la clé du serveur et la renvoie. Si OpenAI ne dessine pas,
 // le dessin est rendu. Ni la demande ni la photo ne sont gardées ou journalisées.
+// Avec une photo, les propositions passent d'abord par une lecture de la carrure (modèle de vision, API
+// Responses, réponse au format imposé, rien de gardé chez OpenAI) : si la photo montre le corps, la ligne
+// « Body » écrite d'après le profil est remplacée par celle de la photo. Si la lecture échoue ou que le
+// corps n'est pas visible, la demande part telle quelle : la lecture ne bloque jamais un dessin.
 //
 // Indépendant de l'environnement : index.ts le branche sur Deno et Supabase, les tests sur Node.
 
 import { corsHeaders, json, bearer, originAllowed } from '../_shared/http.js';
+import { cleanBody, bodyLine, readAnalysis, ANALYSIS_INSTRUCTIONS, ANALYSIS_SCHEMA } from '../_shared/perso-corps.js';
 
 export const DEFAULTS = {
   model: 'gpt-image-2.6-sunburst', draftModel: 'gpt-image-2.6-flare', quality: 'medium', size: '1024x1536',
-  maxPromptChars: 4000, maxStyleChars: 1500000, maxPhotoChars: 4200000, maxBaseChars: 4200000, maxDrafts: 4,
+  maxPromptChars: 6000, maxStyleChars: 1500000, maxPhotoChars: 4200000, maxBaseChars: 4200000, maxDrafts: 4,
+  analysisModel: 'gpt-6.2-sol', analysisTimeoutMs: 25000,
 };
+// modèles de secours pour lire la carrure (vision et sortie JSON imposée)
+export const ANALYSIS_FALLBACK_MODELS = ['gpt-6.2-sol', 'gpt-6-luna', 'gpt-5.6-terra', 'gpt-5.5'];
+const modelMissing = (r) => (r.status === 400 || r.status === 404) && /model/i.test(r.message || '') && /exist|not found|access/i.test(r.message || '');
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 // modèles de secours qui savent rendre un fond transparent (gpt-image-1 et 1.5 sont arrêtés depuis fin 2026)
 export const FALLBACK_MODELS = ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.5-sunburst'];
@@ -53,6 +62,40 @@ export function openaiImageCaller(apiKey, baseUrl = 'https://api.openai.com', fe
   };
 }
 
+// Lecture de la carrure sur la photo (API Responses). store: false : OpenAI ne garde pas la réponse.
+// Renvoie { ok, status, data (l'objet JSON lu), message, code }.
+export function openaiAnalysisCaller(apiKey, baseUrl = 'https://api.openai.com', fetchImpl = fetch) {
+  return async ({ model, photo, signal }) => {
+    const r = await fetchImpl(baseUrl.replace(/\/+$/, '') + '/v1/responses', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model, store: false,
+        input: [{ role: 'user', content: [
+          { type: 'input_text', text: ANALYSIS_INSTRUCTIONS },
+          { type: 'input_image', image_url: 'data:' + photo.media_type + ';base64,' + photo.data, detail: 'low' },
+        ] }],
+        text: { format: { type: 'json_schema', name: 'body_shape', strict: true, schema: ANALYSIS_SCHEMA } },
+      }),
+      signal,
+    });
+    let data = null; try { data = await r.json(); } catch (e) { /* vide */ }
+    const err = (data && data.error) || {};
+    if (!r.ok) return { ok: false, status: r.status, data: null, message: err.message || '', code: err.code || '' };
+    let out = null; try { out = JSON.parse(outputText(data)); } catch (e) { /* refus ou réponse incomplète */ }
+    return { ok: !!out, status: r.status, data: out, message: '', code: '' };
+  };
+}
+// le texte produit, dans la réponse brute de l'API Responses
+function outputText(d) {
+  if (!d) return '';
+  if (typeof d.output_text === 'string') return d.output_text;
+  for (const item of Array.isArray(d.output) ? d.output : []) {
+    for (const c of (item && Array.isArray(item.content)) ? item.content : []) if (c && c.type === 'output_text' && typeof c.text === 'string') return c.text;
+  }
+  return '';
+}
+
 function checkImage(img, max) {
   if (!img || typeof img !== 'object' || !IMAGE_TYPES.includes(img.media_type) || typeof img.data !== 'string' || !img.data) return 'invalide';
   if (img.data.length > max) return 'lourde';
@@ -60,9 +103,23 @@ function checkImage(img, max) {
   return '';
 }
 
-export function createAvatarHandler({ getUser, consume, refund, callImage, allowedOrigins = ['*'], model = DEFAULTS.model,
+export function createAvatarHandler({ getUser, consume, refund, callImage, callAnalysis = null, allowedOrigins = ['*'], model = DEFAULTS.model,
   draftModel = DEFAULTS.draftModel, quality = DEFAULTS.quality, size = DEFAULTS.size, maxPromptChars = DEFAULTS.maxPromptChars,
-  maxStyleChars = DEFAULTS.maxStyleChars, maxPhotoChars = DEFAULTS.maxPhotoChars, maxBaseChars = DEFAULTS.maxBaseChars, log = () => {} }) {
+  maxStyleChars = DEFAULTS.maxStyleChars, maxPhotoChars = DEFAULTS.maxPhotoChars, maxBaseChars = DEFAULTS.maxBaseChars,
+  analysisModel = DEFAULTS.analysisModel, analysisTimeoutMs = DEFAULTS.analysisTimeoutMs, log = () => {} }) {
+  // la carrure lue sur la photo : { fat, muscle, seen } si le corps est visible, sinon null ; jamais d'exception
+  const analyse = async (photo) => {
+    for (const m of [analysisModel].concat(ANALYSIS_FALLBACK_MODELS.filter((x) => x !== analysisModel))) {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = setTimeout(() => { if (ctl) ctl.abort(); }, analysisTimeoutMs);
+      let r;
+      try { r = await callAnalysis({ model: m, photo, signal: ctl ? ctl.signal : undefined }); } catch (e) { return null; } finally { clearTimeout(timer); }
+      if (r && r.ok) return readAnalysis(r.data);
+      if (!r || !modelMissing(r)) return null;
+      log('modèle de lecture indisponible', m);
+    }
+    return null;
+  };
   return async function handle(req) {
     const origin = req.headers.get('origin') || '';
     const cors = corsHeaders(origin, allowedOrigins);
@@ -111,12 +168,21 @@ export function createAvatarHandler({ getUser, consume, refund, callImage, allow
     const giveBack = async () => {
       try { await refund(user.id, q.month); quota.used = Math.max(0, quota.used - 1); } catch (e) { log('remboursement impossible', e && e.message); }
     };
+    // avec une photo : la carrure de la photo remplace celle du profil, si la photo montre le corps
+    let ask = prompt;
+    const cb = !edit && photo && callAnalysis ? cleanBody(body.body) : null;
+    const dataLine = cb ? bodyLine(cb) : '';
+    if (dataLine && prompt.includes(dataLine)) {
+      const seen = await analyse(photo);
+      if (seen) ask = prompt.replace(dataLine, bodyLine({ ...cb, fat: seen.fat, muscle: seen.muscle }, seen.seen));
+      log(seen ? 'carrure lue sur la photo' : 'carrure d’après le profil');
+    }
     let r;
     try {
       // modèle inconnu pour ce compte OpenAI : on essaie le suivant de la liste
       for (const m of [useModel].concat(FALLBACK_MODELS.filter((x) => x !== useModel))) {
-        r = await callImage({ model: m, prompt, images, size, quality, n, fidelity: !!photo && keepsFaces(m) });
-        if (r.ok || !(r.status === 400 || r.status === 404) || !/model/i.test(r.message || '') || !/exist|not found|access/i.test(r.message || '')) break;
+        r = await callImage({ model: m, prompt: ask, images, size, quality, n, fidelity: !!photo && keepsFaces(m) });
+        if (r.ok || !modelMissing(r)) break;
         log('modèle indisponible', m);
       }
     } catch (e) {

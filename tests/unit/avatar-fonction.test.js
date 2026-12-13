@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { createAvatarHandler, openaiImageCaller, keepsFaces } from '../../supabase/functions/avatar/handler.js';
+import { createAvatarHandler, openaiImageCaller, openaiAnalysisCaller, keepsFaces } from '../../supabase/functions/avatar/handler.js';
+import { bodyLine, cleanSeen, readAnalysis } from '../../supabase/functions/_shared/perso-corps.js';
 
 const USER = { id: 'u-1' };
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -47,7 +48,7 @@ describe('fonction « avatar »', () => {
     expect((await handler(req({ prompt: 'x' }))).status).toBe(400);                                   // pas d'image de style
     expect((await handler(req(body({ photo: { media_type: 'image/gif', data: 'R0lG' } })))).status).toBe(400);
     expect((await handler(req(body({ photo: { media_type: 'image/jpeg', data: 'pas<du>base64' } })))).status).toBe(400);
-    expect((await handler(req({ prompt: 'x'.repeat(5000), style: STYLE }))).status).toBe(413);
+    expect((await handler(req({ prompt: 'x'.repeat(7000), style: STYLE }))).status).toBe(413);
     const lourd = setup({ maxPhotoChars: 4 });
     expect((await lourd.handler(req(body({ photo: PHOTO })))).status).toBe(413);
     expect(calls.consume).toBe(0);
@@ -154,5 +155,90 @@ describe('fonction « avatar »', () => {
     expect(keepsFaces('gpt-image-1')).toBe(true);
     expect(keepsFaces('gpt-image-1-mini')).toBe(false);
     expect(keepsFaces('gpt-image-2.6-sunburst')).toBe(false);
+  });
+  // ---- la carrure lue sur la photo ----
+  const BODY = { sex: 'male', height: 'tall', fat: 2, muscle: 3 };
+  const withBody = (extra = {}) => body({ prompt: 'Create a full-body character.\nBODY (critical). ' + bodyLine(BODY) + '\nSTYLE: ink.', photo: PHOTO, body: BODY, ...extra });
+  const seenOk = { ok: true, status: 200, data: { body_visible: true, body_fat: 'some_extra_fat', muscle: 'average', features: 'Narrow shoulders, belly mostly low, 2 thin forearms' } };
+
+  it('avec une photo : la carrure de la photo remplace celle du profil, avant le dessin', async () => {
+    const asked = [];
+    const { handler, calls } = setup({ callAnalysis: async (a) => { asked.push(a); return seenOk; } });
+    expect((await handler(req(withBody()))).status).toBe(200);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].model).toBe('gpt-6.2-sol');
+    expect(asked[0].photo).toEqual(PHOTO);
+    const p = calls.image[0].prompt;
+    expect(p).not.toContain(bodyLine(BODY));
+    expect(p).toContain(bodyLine({ ...BODY, fat: 4, muscle: 1 }, 'narrow shoulders, belly mostly low, thin forearms'));
+    expect(p).toMatch(/As seen in the photo: narrow shoulders, belly mostly low, thin forearms\./);
+    expect(p).not.toMatch(/\d/);
+    expect(calls.consume).toBe(1);
+  });
+
+  it('la lecture ne bloque jamais : corps invisible, erreur, délai ou réponse illisible → la demande part telle quelle', async () => {
+    const cases = [
+      async () => ({ ok: true, status: 200, data: { body_visible: false, body_fat: 'average', muscle: 'average', features: '' } }),
+      async () => ({ ok: false, status: 500, message: 'oops' }),
+      async () => { throw new Error('réseau'); },
+      async () => ({ ok: true, status: 200, data: { body_visible: true, body_fat: 'énorme', muscle: 'average', features: '' } }),
+      ({ signal }) => new Promise((res, rej) => signal.addEventListener('abort', () => rej(new Error('abort')))),
+    ];
+    for (const callAnalysis of cases) {
+      const { handler, calls } = setup({ callAnalysis, analysisTimeoutMs: 20 });
+      expect((await handler(req(withBody()))).status).toBe(200);
+      expect(calls.image[0].prompt).toContain(bodyLine(BODY));
+    }
+  });
+
+  it('pas de lecture sans photo, en retouche, sans niveaux valides ou si la ligne du profil n’est pas dans la demande', async () => {
+    let n = 0;
+    const callAnalysis = async () => { n++; return seenOk; };
+    const { handler } = setup({ callAnalysis });
+    await handler(req(withBody({ photo: undefined })));
+    await handler(req({ mode: 'edit', prompt: 'Edit. ' + bodyLine(BODY), base: { media_type: 'image/webp', data: PNG }, photo: PHOTO, body: BODY }));
+    await handler(req(withBody({ body: { ...BODY, fat: 'beaucoup' } })));
+    await handler(req(withBody({ body: { ...BODY, height: '1,80 m' } })));
+    await handler(req(withBody({ body: { ...BODY, fat: 5 } })));          // la ligne envoyée ne correspond pas
+    expect(n).toBe(0);
+    const sans = setup();                                                   // serveur sans lecture
+    expect((await sans.handler(req(withBody()))).status).toBe(200);
+    expect(sans.calls.image[0].prompt).toContain(bodyLine(BODY));
+  });
+
+  it('modèle de lecture inconnu : essaie le suivant', async () => {
+    const seen = [];
+    const { handler, calls } = setup({ callAnalysis: async (a) => { seen.push(a.model); return a.model === 'gpt-6.2-sol' ? { ok: false, status: 404, message: 'The model gpt-6.2-sol does not exist' } : seenOk; } });
+    expect((await handler(req(withBody()))).status).toBe(200);
+    expect(seen).toEqual(['gpt-6.2-sol', 'gpt-6-luna']);
+    expect(calls.image[0].prompt).toMatch(/As seen in the photo/);
+  });
+
+  it('la requête de lecture : API Responses, rien de gardé, sortie JSON imposée, image en basse définition', async () => {
+    let seen = null;
+    const out = { body_visible: true, body_fat: 'fit', muscle: 'solid', features: 'broad shoulders' };
+    const fake = async (url, init) => { seen = { url, init, body: JSON.parse(init.body) }; return new Response(JSON.stringify({ output: [{ type: 'reasoning' }, { type: 'message', content: [{ type: 'output_text', text: JSON.stringify(out) }] }] }), { status: 200 }); };
+    const call = openaiAnalysisCaller('sk-serveur', 'https://api.openai.test/', fake);
+    const r = await call({ model: 'gpt-6.2-sol', photo: PHOTO });
+    expect(r).toMatchObject({ ok: true, data: out });
+    expect(seen.url).toBe('https://api.openai.test/v1/responses');
+    expect(seen.init.headers.Authorization).toBe('Bearer sk-serveur');
+    expect(seen.body.store).toBe(false);
+    expect(seen.body.text.format).toMatchObject({ type: 'json_schema', strict: true, name: 'body_shape' });
+    const parts = seen.body.input[0].content;
+    expect(parts[1]).toEqual({ type: 'input_image', image_url: 'data:image/jpeg;base64,' + PHOTO.data, detail: 'low' });
+    const refus = openaiAnalysisCaller('k', undefined, async () => new Response(JSON.stringify({ output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'non' }] }] }), { status: 200 }));
+    expect(await refus({ model: 'm', photo: PHOTO })).toMatchObject({ ok: false });
+    const err = openaiAnalysisCaller('k', undefined, async () => new Response(JSON.stringify({ error: { message: 'bad' } }), { status: 400 }));
+    expect(await err({ model: 'm', photo: PHOTO })).toMatchObject({ ok: false, status: 400, message: 'bad' });
+  });
+
+  it('ce que la photo montre : des mots simples, trois au plus, sans chiffres ; rien si le corps n’est pas visible', () => {
+    expect(cleanSeen('Narrow shoulders, belly mostly LOW, 2 thin forearms, wide hips')).toBe('narrow shoulders, belly mostly low, thin forearms');
+    expect(cleanSeen('x, ' + 'a'.repeat(60))).toBe('');
+    expect(cleanSeen(null)).toBe('');
+    expect(readAnalysis({ body_visible: true, body_fat: 'heavy', muscle: 'very_muscular', features: '' })).toEqual({ fat: 6, muscle: 4, seen: '' });
+    expect(readAnalysis({ body_visible: false, body_fat: 'heavy', muscle: 'average', features: '' })).toBeNull();
+    expect(readAnalysis(null)).toBeNull();
   });
 });

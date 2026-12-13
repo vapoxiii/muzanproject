@@ -258,9 +258,9 @@ function pcQuotaLine() {
 function pcLeft() { const q = MS.perso.quota(); return !q || q.limit == null ? Infinity : Math.max(0, q.limit - q.used); }
 function pcPret(stage, ctl, foot) {
   const m = PC.m, ph = !!PC.photo, female = m.sex === 'female';
-  if (!female && m.outfit === 'brassiere') m.outfit = 'debardeur';
+  if (!PCO.outfitFits(m.sex, m.outfit)) m.outfit = 'debardeur';
   stage.innerHTML = ph ? '<div class="pc-pola"><img src="' + PC.photo.url + '" alt="Ta photo"><span>Ta photo</span></div>' : '<div class="pc-big">' + pcSilhouette(pcBuildM(m.build)) + '</div>';
-  ctl.innerHTML = '<p class="pc-k">Tenue</p><div class="pc-chips" role="group" aria-label="Tenue">' + PCO.OUTFITS.filter(o => female || o[0] !== 'brassiere').map(([v, l]) => '<button type="button" class="pc-chip" data-set="outfit" data-val="' + v + '" aria-pressed="' + (m.outfit === v) + '">' + esc(l) + '</button>').join('') + '</div>'
+  ctl.innerHTML = '<p class="pc-k">Tenue</p><div class="pc-chips" role="group" aria-label="Tenue">' + PCO.OUTFITS.filter(o => PCO.outfitFits(m.sex, o[0])).map(([v, l]) => '<button type="button" class="pc-chip" data-set="outfit" data-val="' + v + '" aria-pressed="' + (m.outfit === v) + '">' + esc(l) + '</button>').join('') + '</div>'
     + (ph ? '<div class="pc-row1">' + pcBtn('pick', 'Changer de photo', 'pc-mini') + '</div>' : '')
     + '<label class="pc-ok"><input type="checkbox" id="pcOk"' + (PC.consent ? ' checked' : '') + '><span>J’accepte que ' + (ph ? 'ma photo et une description en mots soient envoyées' : 'une description en mots soit envoyée') + ' à OpenAI pour ce dessin.</span></label>'
     + '<p class="pc-legal">OpenAI (États-Unis) dessine. Il ne reçoit ni tes mesures en chiffres ni ton prénom, peut garder ces données jusqu’à 30 jours pour lutter contre les abus et ne s’en sert pas pour entraîner ses modèles.' + (ph ? ' Ta photo n’est gardée ni sur ton téléphone ni par Grind.' : '') + ' Ton personnage reste sur ce téléphone.</p>'

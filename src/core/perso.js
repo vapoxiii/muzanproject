@@ -112,7 +112,9 @@ export async function persoGenerate(m, { photo = null, n = 3, signal } = {}) {
   let style;
   try { style = await styleImage(); } catch (e) { throw fail('network'); }
   const body = { prompt: P.buildPrompt(m, { photo: !!photo }), style, n };
-  if (photo) body.photo = { media_type: photo.media_type, data: photo.data };
+  // avec une photo, le serveur la fait d'abord lire (carrure, gras, muscle) et réécrit la ligne « Body »
+  // si elle montre le corps : il reçoit les niveaux d'après le profil pour retrouver cette ligne
+  if (photo) { body.photo = { media_type: photo.media_type, data: photo.data }; body.body = P.bodyParams(m); }
   return callAvatar(body, signal);
 }
 // Retouche d'un dessin choisi (action : voir P.EDITS)
