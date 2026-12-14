@@ -48,7 +48,7 @@ describe('fonction « avatar »', () => {
     expect((await handler(req({ prompt: 'x' }))).status).toBe(400);                                   // pas d'image de style
     expect((await handler(req(body({ photo: { media_type: 'image/gif', data: 'R0lG' } })))).status).toBe(400);
     expect((await handler(req(body({ photo: { media_type: 'image/jpeg', data: 'pas<du>base64' } })))).status).toBe(400);
-    expect((await handler(req({ prompt: 'x'.repeat(7000), style: STYLE }))).status).toBe(413);
+    expect((await handler(req({ prompt: 'x'.repeat(15000), style: STYLE }))).status).toBe(413);
     const lourd = setup({ maxPhotoChars: 4 });
     expect((await lourd.handler(req(body({ photo: PHOTO })))).status).toBe(413);
     expect(calls.consume).toBe(0);
@@ -170,8 +170,8 @@ describe('fonction « avatar »', () => {
     expect(asked[0].photo).toEqual(PHOTO);
     const p = calls.image[0].prompt;
     expect(p).not.toContain(bodyLine(BODY));
-    expect(p).toContain(bodyLine({ ...BODY, fat: 4, muscle: 1 }, 'narrow shoulders, belly mostly low, thin forearms'));
-    expect(p).toMatch(/As seen in the photo: narrow shoulders, belly mostly low, thin forearms\./);
+    expect(p).toContain(bodyLine({ ...BODY, fat: 4, muscle: 1 }, 'narrow shoulders, belly mostly low, thin forearms', 'photo'));
+    expect(p).toMatch(/BODY READING \(from this photograph\): tall, .*Visible details: narrow shoulders, belly mostly low, thin forearms\./);
     expect(p).not.toMatch(/\d/);
     expect(calls.consume).toBe(1);
   });
@@ -211,7 +211,7 @@ describe('fonction « avatar »', () => {
     const { handler, calls } = setup({ callAnalysis: async (a) => { seen.push(a.model); return a.model === 'gpt-6.2-sol' ? { ok: false, status: 404, message: 'The model gpt-6.2-sol does not exist' } : seenOk; } });
     expect((await handler(req(withBody()))).status).toBe(200);
     expect(seen).toEqual(['gpt-6.2-sol', 'gpt-6-luna']);
-    expect(calls.image[0].prompt).toMatch(/As seen in the photo/);
+    expect(calls.image[0].prompt).toMatch(/BODY READING \(from this photograph\)/);
   });
 
   it('la requête de lecture : API Responses, rien de gardé, sortie JSON imposée, image en basse définition', async () => {

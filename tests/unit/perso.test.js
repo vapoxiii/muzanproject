@@ -45,68 +45,50 @@ describe('personnage : ce qu’on demande au dessinateur', () => {
     expect(P.bodyWords({ sex: 'male', build: 'costaud' })).toMatch(/a muscular frame: broad shoulders/);
   });
 
-  it('aucun chiffre ne part : ni taille, ni poids, ni tour, ni estimation', () => {
+  it('aucune mesure ne part : ni taille, ni poids, ni tour, ni âge, ni estimation', () => {
     for (const m of [
-      { sex: 'male', height: 185, weight: 94, waist: 98, chest: 104, arm: 36, thigh: 58, age: 41, experience: 'avance' },
+      { sex: 'male', height: 187, weight: 94, waist: 99, chest: 104, arm: 36, thigh: 58, age: 41, experience: 'avance' },
       { sex: 'female', height: 158, weight: 112, waist: 121, age: 19, experience: 'debutant', build: 'auto' },
-      { sex: 'male', build: 'fin' },
     ]) {
-      expect(P.buildPrompt(m, { photo: true })).not.toMatch(/\d/);
-      expect(P.buildPrompt(m)).not.toMatch(/\d/);
+      for (const p of [P.buildPrompt(m, { photo: true }), P.buildPrompt(m)]) {
+        for (const v of [m.height, m.weight, m.waist, m.chest, m.arm, m.thigh, m.age]) if (v != null) expect(p).not.toContain(String(v));
+        // les seuls chiffres sont ceux du gabarit : numéros de parties, « IMAGE 1 / 2 », format 2:3
+        expect(p.replace(/^[1-7]\. /gm, '').replace(/IMAGE [12]/g, '').replace(/2:3/g, '').replace(/\(RGBA\)/g, '').replace(/3D render/g, '')).not.toMatch(/\d/);
+      }
+      expect(P.bodyWords(m)).not.toMatch(/\d/);
     }
   });
 
-  it('le style : teint, cheveux, barbe (pas de barbe chez une femme)', () => {
-    expect(P.lookWords({ sex: 'male', skin: 's5', hair: 'boucles', hairColor: 'noir', beard: 'courte' })).toBe('tan skin, short, tight black curls, a short trimmed beard');
-    expect(P.lookWords({ sex: 'female', hair: 'queue', hairColor: 'violet', beard: 'longue' })).toBe('olive skin, dyed purple hair tied in a high ponytail');
-    expect(P.lookWords({ sex: 'male', hair: 'chauve', hairColor: 'blond', beard: 'aucune' })).toBe('olive skin, a bald head, clean-shaven');
+  it('le prompt de Grind, avec photo : tel quel, la photo dit QUI (visage, corps, tenue), la référence dit COMMENT', () => {
+    const p = P.buildPrompt({ sex: 'male', outfit: 'sweat' }, { photo: true });
+    expect(p).toMatch(/^GRIND — ONE-SHOT PERSONALIZED CHARACTER GENERATION\n/);
+    expect(p).toMatch(/IMAGE 1 — USER PHOTOGRAPH\n\nThis image determines WHO the character is\./);
+    expect(p).toMatch(/IMAGE 2 — GRIND ART DIRECTION REFERENCE\n\nThis image determines HOW the character is illustrated\./);
+    expect(p).toMatch(/MODERN DARK SEMI-REALISTIC ANIME/);
+    expect(p).toMatch(/Avoid excessively thick black outlines\./);
+    expect(p).toMatch(/The user’s original photograph determines the character’s clothing\./);
+    expect(p).not.toMatch(/purple hoodie|Outfit:/);   // la tenue choisie ne compte pas : c'est celle de la photo
+    expect(p).toMatch(/SAME IDENTITY\. SAME PHYSIQUE\. SAME CLOTHING\. CONSISTENT GRIND ART DIRECTION\.$/);
+    expect(p).not.toMatch(/Jujutsu|JJK|Toji|flatter/i);
+    expect(p.length).toBeLessThan(14000);
   });
 
-  it('la tenue ; la brassière seulement pour une femme, le torse nu seulement pour un homme', () => {
-    expect(P.outfitWords({ outfit: 'sweat' })).toMatch(/purple hoodie/);
-    expect(P.outfitWords({ sex: 'male', outfit: 'brassiere' })).toMatch(/black tank top/);
-    expect(P.outfitWords({ sex: 'female', outfit: 'brassiere' })).toMatch(/sports bra/);
-    expect(P.outfitWords({ sex: 'male', outfit: 'torse' })).toMatch(/no top \(bare-chested\)/);
-    expect(P.outfitWords({ sex: 'female', outfit: 'torse' })).toMatch(/black tank top/);
-    expect(P.outfitFits('female', 'torse')).toBe(false);
-    expect(P.outfitFits('male', 'brassiere')).toBe(false);
-    expect(P.DEFAULTS.outfit).toBe('debardeur');
-  });
-
-  it('le prompt maître : la photo dit QUI, la référence dit seulement COMMENT ; le style décrit sans nommer d’œuvre', () => {
-    const sans = P.buildPrompt({ sex: 'female' });
-    expect(sans).toMatch(/dark-action manga illustration, in colour/);
-    expect(sans).toMatch(/IMAGE: the reference image is the app’s style reference; it decides only HOW/);
-    expect(sans).toMatch(/Never reuse its character: not its face, hairstyle, skin tone, body or build/);
-    expect(sans).toMatch(/CHARACTER: an adult woman, /);
-    expect(sans).not.toMatch(/second image|first image|the photo|user’s photo/);
-    expect(sans).toMatch(/BACKGROUND: fully transparent/);
-    expect(sans).toMatch(/No logos, brand names or text/);
-    expect(sans).toMatch(/do not copy any existing artist’s signature style, characters or compositions/);
-    expect(sans).not.toMatch(/flatter|Jujutsu|JJK|Toji|GRIND|Grind/i);
-    const avec = P.buildPrompt({}, { photo: true });
-    expect(avec).toMatch(/IMAGES: the first image is the user’s photo; it decides WHO the character is/);
-    expect(avec).toMatch(/The second image is the app’s style reference; it decides only HOW/);
-    expect(avec).toMatch(/Never transfer anything of the person in the second image/);
-    expect(avec).toMatch(/IDENTITY: the character is an adult man and must be recognisably the same person/);
-    expect(avec).toMatch(/never draw a generic anime character/);
-    expect(avec).toMatch(/If the photo shows the body, it is the best guide; whatever it does not show, reconstruct conservatively/);
-    expect(avec).not.toMatch(/CHARACTER:/);
-  });
-
-  it('le vrai corps : même masse musculaire, même masse grasse, rien d’idéalisé, sans poser', () => {
+  it('le corps : la ligne du profil pour ce que la photo ne montre pas ; sans photo, le corps à dessiner', () => {
     const m = { sex: 'male', height: 175, weight: 82, waist: 92, experience: 'intermediaire' };
     const p = P.buildPrompt(m, { photo: true });
-    expect(p).toContain('BODY (critical, as important as the face). Body: tall, an average frame');
-    expect(p).toMatch(/Reproduce this same amount of muscle, this same amount of body fat and the same proportions/);
-    expect(p).toMatch(/Never make the person more muscular, slimmer or leaner; no added abs, veins or muscle definition/);
-    expect(p).toMatch(/fitting naturally so the real shape of the body shows/);
-    expect(p).toMatch(/not flexing, arms by the sides, hands visible/);
-    expect(p).toMatch(/NEVER: .*a generic muscular body, artificial abs/);
-    expect(p.length).toBeLessThan(4000);
-    // le serveur retrouve la ligne « Body » grâce aux niveaux envoyés avec la photo
     expect(P.bodyParams(m)).toEqual({ sex: 'male', height: 'tall', fat: 4, muscle: 1 });
-    expect(p).toContain(bodyLine(P.bodyParams(m)));
+    expect(p).toContain('The user’s photograph is the primary reference for their actual physical appearance.\n\n' + bodyLine(P.bodyParams(m)));
+    expect(bodyLine(P.bodyParams(m))).toMatch(/^BODY READING \(from the user’s profile, only for what the photograph does not show\): tall, an average frame/);
+    expect(p).toMatch(/Never create visible abdominal muscles unless genuinely present\./);
+    expect(p).toMatch(/INDIVIDUAL ANATOMICAL PROPORTIONS/);
+    const sans = P.buildPrompt({ ...m, hair: 'boucles', outfit: 'torse' });
+    expect(sans).toMatch(/^GRIND — PERSONALIZED CHARACTER GENERATION \(NO PHOTOGRAPH\)/);
+    expect(sans).toMatch(/1\. CHARACTER\n\nAn adult man, /);
+    expect(sans).toContain(bodyLine(P.bodyParams(m), '', 'drawn'));
+    expect(sans).toMatch(/Outfit: no top \(bare-chested\), loose black joggers and white sneakers\./);
+    expect(sans).not.toMatch(/IMAGE 1|INDIVIDUAL ANATOMICAL PROPORTIONS|photograph is the primary/);
+    expect(sans).toMatch(/MODERN DARK SEMI-REALISTIC ANIME/);
+    expect(sans.length).toBeLessThan(14000);
   });
 
   it('avec une photo, la photo parle pour le teint et les cheveux ; retouches', () => {

@@ -216,7 +216,7 @@ function pcDepart(stage, ctl) {
   const ok = PCO.photoAllowed(PC.birthYear);
   ctl.innerHTML = '<div class="pc-opts">'
     + '<button type="button" class="pc-opt" data-pc="pick"' + (ok ? '' : ' disabled') + '><span class="pc-opt-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg></span>'
-    + '<div><b>Avec une photo</b><span>' + (ok ? 'Le plus ressemblant. En pied, ta silhouette aussi.' : 'Réservé aux 18 ans et plus.') + '</span></div>' + (ok ? '<em>Conseillé</em>' : '') + '</button>'
+    + '<div><b>Avec une photo</b><span>' + (ok ? 'Le plus ressemblant. En pied, dans la tenue voulue.' : 'Réservé aux 18 ans et plus.') + '</span></div>' + (ok ? '<em>Conseillé</em>' : '') + '</button>'
     + '<button type="button" class="pc-opt" data-pc="sil"><span class="pc-opt-ic">' + pcSilhouette(Object.assign({}, PC.m, { build: 'athletique' })) + '</span>'
     + '<div><b>Sans photo</b><span>Tu choisis ta silhouette et ta coiffure.</span></div></button></div>'
     + (PC.err ? '<p class="pc-err" role="alert">' + esc(PC.err) + '</p>' : '')
@@ -260,7 +260,9 @@ function pcPret(stage, ctl, foot) {
   const m = PC.m, ph = !!PC.photo, female = m.sex === 'female';
   if (!PCO.outfitFits(m.sex, m.outfit)) m.outfit = 'debardeur';
   stage.innerHTML = ph ? '<div class="pc-pola"><img src="' + PC.photo.url + '" alt="Ta photo"><span>Ta photo</span></div>' : '<div class="pc-big">' + pcSilhouette(pcBuildM(m.build)) + '</div>';
-  ctl.innerHTML = '<p class="pc-k">Tenue</p><div class="pc-chips" role="group" aria-label="Tenue">' + PCO.OUTFITS.filter(o => PCO.outfitFits(m.sex, o[0])).map(([v, l]) => '<button type="button" class="pc-chip" data-set="outfit" data-val="' + v + '" aria-pressed="' + (m.outfit === v) + '">' + esc(l) + '</button>').join('') + '</div>'
+  // avec une photo, le perso porte la tenue de la photo (le prompt le demande) : pas de choix ici
+  ctl.innerHTML = '<p class="pc-k">Tenue</p>' + (ph ? '<p class="pc-note" id="pcTenue">Celle de ta photo : ton perso la porte telle quelle.</p>'
+    : '<div class="pc-chips" role="group" aria-label="Tenue">' + PCO.OUTFITS.filter(o => PCO.outfitFits(m.sex, o[0])).map(([v, l]) => '<button type="button" class="pc-chip" data-set="outfit" data-val="' + v + '" aria-pressed="' + (m.outfit === v) + '">' + esc(l) + '</button>').join('') + '</div>')
     + (ph ? '<div class="pc-row1">' + pcBtn('pick', 'Changer de photo', 'pc-mini') + '</div>' : '')
     + '<label class="pc-ok"><input type="checkbox" id="pcOk"' + (PC.consent ? ' checked' : '') + '><span>J’accepte que ' + (ph ? 'ma photo et une description en mots soient envoyées' : 'une description en mots soit envoyée') + ' à OpenAI pour ce dessin.</span></label>'
     + '<p class="pc-legal">OpenAI (États-Unis) dessine. Il ne reçoit ni tes mesures en chiffres ni ton prénom, peut garder ces données jusqu’à 30 jours pour lutter contre les abus et ne s’en sert pas pour entraîner ses modèles.' + (ph ? ' Ta photo n’est gardée ni sur ton téléphone ni par Grind.' : '') + ' Ton personnage reste sur ce téléphone.</p>'

@@ -9,8 +9,8 @@
 // le dessin est rendu. Ni la demande ni la photo ne sont gardées ou journalisées.
 // Avec une photo, les propositions passent d'abord par une lecture de la carrure (modèle de vision, API
 // Responses, réponse au format imposé, rien de gardé chez OpenAI) : si la photo montre le corps, la ligne
-// « Body » écrite d'après le profil est remplacée par celle de la photo. Si la lecture échoue ou que le
-// corps n'est pas visible, la demande part telle quelle : la lecture ne bloque jamais un dessin.
+// « BODY READING » écrite d'après le profil est remplacée par celle de la photo. Si la lecture échoue ou que
+// le corps n'est pas visible, la demande part telle quelle : la lecture ne bloque jamais un dessin.
 //
 // Indépendant de l'environnement : index.ts le branche sur Deno et Supabase, les tests sur Node.
 
@@ -19,7 +19,7 @@ import { cleanBody, bodyLine, readAnalysis, ANALYSIS_INSTRUCTIONS, ANALYSIS_SCHE
 
 export const DEFAULTS = {
   model: 'gpt-image-2.6-sunburst', draftModel: 'gpt-image-2.6-flare', quality: 'medium', size: '1024x1536',
-  maxPromptChars: 6000, maxStyleChars: 1500000, maxPhotoChars: 4200000, maxBaseChars: 4200000, maxDrafts: 4,
+  maxPromptChars: 14000, maxStyleChars: 1500000, maxPhotoChars: 4200000, maxBaseChars: 4200000, maxDrafts: 4,
   analysisModel: 'gpt-6.2-sol', analysisTimeoutMs: 25000,
 };
 // modèles de secours pour lire la carrure (vision et sortie JSON imposée)
@@ -174,7 +174,7 @@ export function createAvatarHandler({ getUser, consume, refund, callImage, callA
     const dataLine = cb ? bodyLine(cb) : '';
     if (dataLine && prompt.includes(dataLine)) {
       const seen = await analyse(photo);
-      if (seen) ask = prompt.replace(dataLine, bodyLine({ ...cb, fat: seen.fat, muscle: seen.muscle }, seen.seen));
+      if (seen) ask = prompt.replace(dataLine, bodyLine({ ...cb, fat: seen.fat, muscle: seen.muscle }, seen.seen, 'photo'));
       log(seen ? 'carrure lue sur la photo' : 'carrure d’après le profil');
     }
     let r;

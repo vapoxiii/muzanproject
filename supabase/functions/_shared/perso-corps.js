@@ -62,10 +62,19 @@ export function bodyText(b) {
   return c.height + ', ' + MUSCLE_WORDS[sx][c.muscle][c.fat >= 4 ? 1 : 0] + '; ' + FAT_WORDS[sx][c.fat];
 }
 
-// La ligne « Body » de la demande ; seen : ce que la photo montre en plus (déjà nettoyé)
-export function bodyLine(b, seen = '') {
+// La ligne du corps dans la demande. source :
+//  - 'profile' (avec photo) : d'après le profil, seulement pour ce que la photo ne montre pas ; la fonction
+//    « avatar » la remplace par la ligne 'photo' quand la photo montre le corps ;
+//  - 'photo' : lue sur la photo ; seen : les détails visibles (déjà nettoyés) ;
+//  - 'drawn' (sans photo) : le corps à dessiner.
+export const BODY_HEADS = {
+  profile: 'BODY READING (from the user’s profile, only for what the photograph does not show): ',
+  photo: 'BODY READING (from this photograph): ',
+  drawn: 'BODY TO DRAW: ',
+};
+export function bodyLine(b, seen = '', source = 'profile') {
   const t = bodyText(b); if (!t) return '';
-  return 'Body: ' + t + '.' + (seen ? ' As seen in the photo: ' + seen + '.' : '');
+  return (BODY_HEADS[source] || BODY_HEADS.profile) + t + '.' + (seen ? ' Visible details: ' + seen + '.' : '');
 }
 
 // ---- L'analyse de la photo (fonction « avatar ») ----

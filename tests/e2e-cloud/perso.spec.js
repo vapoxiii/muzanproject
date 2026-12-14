@@ -57,10 +57,9 @@ test.describe.serial('personnage dessiné par l’IA', () => {
     await p.setInputFiles('#pcFile', PHOTO);
     await expect(p.locator('#perso')).toHaveAttribute('data-step', 'pret');
     await expect(p.locator('#pcStage .pc-pola img')).toBeVisible();
-    // tenues d'homme : le torse nu en plus, pas la brassière
-    await expect(p.locator('#pcCtl [data-set="outfit"][data-val="torse"]')).toHaveText('Torse nu');
-    await expect(p.locator('#pcCtl [data-set="outfit"][data-val="brassiere"]')).toHaveCount(0);
-    await p.click('#pcCtl [data-set="outfit"][data-val="sweat"]');
+    // avec une photo, le perso porte la tenue de la photo : pas de choix de tenue
+    await expect(p.locator('#pcCtl [data-set="outfit"]')).toHaveCount(0);
+    await expect(p.locator('#pcTenue')).toHaveText('Celle de ta photo : ton perso la porte telle quelle.');
     await expect(foot(p, 'login')).toHaveText('Me connecter pour dessiner');
     await foot(p, 'login').click();
     await enterCode(p, EMAIL);
@@ -80,14 +79,18 @@ test.describe.serial('personnage dessiné par l’IA', () => {
     expect(o.calls).toBe(1);
     expect(o.last).toMatchObject({ model: 'gpt-image-2.6-flare', n: 3, background: 'transparent', format: 'webp', fidelity: null, auth: 'Bearer cle-openai-serveur' });
     expect(o.last.images.map((x) => x.type)).toEqual(['image/jpeg', 'image/webp']);   // la photo, puis la référence de style
-    expect(o.last.prompt).toMatch(/the first image is the user’s photo; it decides WHO the character is/);
-    expect(o.last.prompt).toMatch(/purple hoodie/);
-    expect(o.last.prompt).not.toMatch(/\d/);
-    expect(o.last.prompt).not.toMatch(/Alex/);
+    // le prompt de Grind (one-shot) : la photo dit qui, la référence dit comment, la tenue est celle de la photo
+    expect(o.last.prompt).toMatch(/^GRIND — ONE-SHOT PERSONALIZED CHARACTER GENERATION/);
+    expect(o.last.prompt).toMatch(/IMAGE 1 — USER PHOTOGRAPH\n\nThis image determines WHO the character is\./);
+    expect(o.last.prompt).toMatch(/The user’s original photograph determines the character’s clothing\./);
+    expect(o.last.prompt).toMatch(/SAME IDENTITY\. SAME PHYSIQUE\. SAME CLOTHING\. CONSISTENT GRIND ART DIRECTION\.$/);
+    expect(o.last.prompt).not.toMatch(/tank top, loose|purple hoodie/);   // pas de tenue imposée
+    expect(o.last.prompt).not.toMatch(/178|76[.,]5|1996|Alex/);             // ni mesures, ni année, ni prénom
     // la carrure lue d'abord sur la photo (rien de gardé chez OpenAI) remplace celle du profil
     expect(o.analysis.calls).toBe(1);
     expect(o.analysis.last).toMatchObject({ model: 'gpt-6.2-sol', store: false, format: 'json_schema', strict: true, image: 'data:image/jpeg;base64,', detail: 'low', auth: 'Bearer cle-openai-serveur' });
-    expect(o.last.prompt).toMatch(/Body: tall, an average frame: average shoulders, no visible muscle; some extra body fat: .*As seen in the photo: narrow shoulders, belly mostly low\./);
+    expect(o.last.prompt).toMatch(/BODY READING \(from this photograph\): tall, an average frame: average shoulders, no visible muscle; some extra body fat: .*Visible details: narrow shoulders, belly mostly low\./);
+    expect(o.last.prompt).not.toMatch(/from the user’s profile/);
     await p.click('#pcCtl [data-draft="1"]');
     await expect(p.locator('#pcCtl [data-draft="1"]')).toHaveAttribute('aria-pressed', 'true');
     await shot(p, '4-choix');
@@ -142,6 +145,10 @@ test.describe.serial('personnage dessiné par l’IA', () => {
     await shot(p, '10-visage');
     await foot(p, 'next').click();
     expect(await step(p)).toBe('pret');
+    // sans photo, on choisit la tenue ; tenues d'homme : le torse nu en plus, pas la brassière
+    await expect(p.locator('#pcCtl [data-set="outfit"][data-val="torse"]')).toHaveText('Torse nu');
+    await expect(p.locator('#pcCtl [data-set="outfit"][data-val="brassiere"]')).toHaveCount(0);
+    await p.click('#pcCtl [data-set="outfit"][data-val="sweat"]');
     await p.check('#pcOk');
     await openai({ mode: 'refuse', delay: 0 });
     await foot(p, 'draw').click();
@@ -154,8 +161,10 @@ test.describe.serial('personnage dessiné par l’IA', () => {
     const o = await api('/__test/openai');
     expect(o.last.images.map((x) => x.type)).toEqual(['image/webp']);    // sans photo : la référence seule
     expect(o.analysis.calls).toBe(lus);                                   // et pas de lecture de photo
-    expect(o.last.prompt).toMatch(/a muscular frame: broad shoulders/);   // la silhouette « Costaud »
+    expect(o.last.prompt).toMatch(/^GRIND — PERSONALIZED CHARACTER GENERATION \(NO PHOTOGRAPH\)/);
+    expect(o.last.prompt).toMatch(/BODY TO DRAW: .*a muscular frame: broad shoulders/);   // la silhouette « Costaud »
     expect(o.last.prompt).toMatch(/short, tight .* curls, a short trimmed beard/);
+    expect(o.last.prompt).toMatch(/Outfit: an open dark purple hoodie/);
     await foot(p, 'take').click();
     await expect(p.locator('#pcCtl [data-edit]').first()).toBeDisabled();   // plus de dessin ce mois-ci
     await expect(p.locator('#pcCtl')).toContainText('Plus de retouche possible ce mois-ci');

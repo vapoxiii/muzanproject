@@ -179,59 +179,244 @@ export function outfitWords(m) {
   return o[2];
 }
 
-// Le style : manga d'action sombre et moderne, en couleur. Décrit sans nommer d'œuvre ni d'artiste ; l'image
-// de référence, toujours la même, le montre (elle ne prête jamais son personnage). Pas le nom de l'app :
-// un modèle d'image a tendance à écrire les noms qu'on lui donne.
-export const STYLE = 'a contemporary dark-action manga illustration, in colour: bold black ink outlines with strong line-weight variation; '
-  + 'sharp, confident strokes and angular contours; selective rough ink details and fine cross-hatching in the shadows; '
-  + 'hard-edged two-tone cel shading with deep, near-black angular shadows and no soft airbrushed gradients; strong but controlled contrast; '
-  + 'muted, slightly desaturated colours with natural skin tones, deep charcoal and black, cool indigo highlights and a subtle rim light; '
-  + 'faithful human anatomy and natural proportions. It must feel like an original illustration: do not copy any existing artist’s '
-  + 'signature style, characters or compositions.';
+// ---- Le prompt de Grind (« one-shot ») ----
+// Le texte de Sabri, tel quel, avec deux ajouts : la ligne du corps (BODY READING, d'après le profil puis,
+// côté serveur, d'après la photo quand elle montre le corps) et une variante sans photo. Avec une photo,
+// la photo dit QUI (visage, corps, tenue), l'image de référence dit COMMENT (le style) ; la tenue est celle
+// de la photo. Sans photo, la description (teint, cheveux, barbe, carrure, tenue choisis) remplace la photo.
+// Les chiffres du gabarit (« IMAGE 1 », « 2:3 », numéros de parties) sont fixes : aucune mesure ne part.
+const SEP = '⸻';
+const bullets = (a) => a.map((x) => '* ' + x).join('\n');
+const STYLE_USES = bullets(['Linework.', 'Shading technique.', 'Colour treatment.', 'Lighting.', 'Visual rendering.', 'Overall artistic finish.']);
 
-// La demande complète (le « prompt maître »). Sans photo, une seule image : la référence de style. Avec une
-// photo, elle passe en premier (c'est de la première image que le modèle garde le plus de détails) : elle dit
-// QUI est le personnage, la référence dit seulement COMMENT le dessiner. Le corps est la priorité, au même
-// rang que le visage : la ligne « Body » vient du profil et des pesées ; avec une photo, le serveur la
-// remplace par ce que la photo montre quand elle montre le corps (supabase/functions/avatar/handler.js).
-// look : décrire aussi le teint, les cheveux et la barbe (avec une photo, on la laisse parler)
+const MUSCLE_FAT_TEXT = [
+  'MUSCLE MASS AND BODY FAT',
+  'Distinguish clearly between:',
+  bullets(['Overall body size.', 'Actual muscle mass.', 'Subcutaneous body fat.', 'Individual anatomical proportions.']),
+  'Do not confuse body volume with muscular development.',
+  'A person can have relatively large arms without significant muscle definition.',
+  'A person can have broad shoulders without developed deltoids.',
+  'A person can have a soft chest and a rounded lower abdomen while having relatively developed muscles elsewhere.',
+  'Preserve these individual characteristics.',
+].join('\n\n');
+
+const PROPORTIONS_TEXT = [
+  'INDIVIDUAL ANATOMICAL PROPORTIONS',
+  'Analyse each body region independently.',
+  'Pay particular attention to relative differences between:',
+  bullets(['Shoulders and upper arms.', 'Upper arms and forearms.', 'Forearms and wrists.', 'Chest and abdomen.', 'Upper torso and waist.', 'Thighs and calves.']),
+  'Do not automatically balance or correct anatomical proportions.',
+  'If a body part is naturally less developed than another, preserve that difference.',
+  'Preserve natural asymmetries whenever visible.',
+].join('\n\n');
+
+const RESTRICTIONS_TEXT = [
+  'STRICT RESTRICTIONS',
+  bullets(['Never increase muscle mass.', 'Never decrease visible body fat.', 'Never artificially enlarge or reduce body regions.',
+    'Never create an artificial V-shaped torso.', 'Never exaggerate shoulder width.', 'Never enlarge the forearms.',
+    'Never add artificial pectoral definition.', 'Never create visible abdominal muscles unless genuinely present.',
+    'Never add veins or artificial muscle separation.', 'Never make the person slimmer or leaner.',
+    'Never apply a generic athletic or bodybuilding template.']),
+  'The person’s actual physique must always take priority over conventional fitness aesthetics.',
+  'The objective is to draw the actual person, not the person they might become after months of training.',
+].join('\n\n');
+
+export const STYLE = [
+  '4. OFFICIAL GRIND ART DIRECTION',
+  'MODERN DARK SEMI-REALISTIC ANIME',
+  'Create a premium contemporary Japanese anime illustration with a sophisticated Korean manhwa-inspired finish.',
+  'The visual identity should combine realistic human anatomy, refined anime facial design, elegant linework and cinematic lighting.',
+  'The result must look like a beautifully illustrated frame from a premium contemporary dark-action anime or high-end manhwa.',
+  'LINEWORK',
+  bullets(['Clean, precise and elegant outlines.', 'Thin-to-medium line weight.', 'Subtle variations in line thickness.', 'Controlled, refined contours.',
+    'Natural and individually defined hair strands.', 'Fine facial details.', 'Carefully drawn anatomical transitions.']),
+  'Avoid excessively thick black outlines.',
+  'The linework should feel sophisticated, deliberate and professional rather than rough or overly graphic.',
+  'FACIAL RENDERING',
+  bullets(['Mature and natural facial proportions.', 'Defined but realistic facial structures.', 'Expressive, slightly narrow eyes.', 'Carefully rendered eyebrows.',
+    'Natural nose and lip structures.', 'Subtle facial shadows.', 'Refined jawline and cheekbone shading.']),
+  'Avoid oversized anime eyes, exaggerated expressions and generic anime facial features.',
+  'ANATOMICAL RENDERING',
+  bullets(['Faithful human anatomy.', 'Natural body proportions.', 'Realistic anatomical volumes.', 'Subtle muscle definition only where naturally present.',
+    'Natural transitions between muscles and body fat.', 'No exaggerated anatomical separation.']),
+  'The body should look convincingly human while remaining clearly illustrated.',
+  'SHADING AND LIGHTING',
+  'Use refined semi-realistic cel shading combined with subtle tonal gradients.',
+  bullets(['Smooth transitions between light and shadow.', 'Carefully controlled highlights.', 'Natural ambient occlusion.', 'Deep but soft-edged shadows.',
+    'Directional cinematic lighting.', 'Subtle rim lighting.', 'Natural skin shading.', 'Gentle highlights on hair and clothing.']),
+  'Avoid harsh two-tone comic-book shading.',
+  'Avoid large, angular, near-black shadow blocks.',
+  'Avoid excessive cross-hatching.',
+  'The shading should create depth and volume without artificially changing the person’s anatomy.',
+  'COLOUR PALETTE',
+  'Use a sophisticated, slightly desaturated colour palette.',
+  bullets(['Natural and nuanced skin tones.', 'Deep charcoal and soft black.', 'Muted off-white.', 'Deep indigo and cool blue-grey accents.',
+    'Restrained warm highlights.', 'Subtle cool rim lighting.']),
+  'Maintain rich tonal depth without excessive saturation.',
+  'OVERALL FINISH',
+  'The final illustration must have:',
+  bullets(['Premium anime production quality.', 'Refined manhwa-inspired rendering.', 'Natural anatomical proportions.', 'Elegant linework.',
+    'Sophisticated lighting.', 'Subtle texture.', 'Consistent visual polish.']),
+  'The result should feel like an original premium anime character illustration, not a photorealistic image, not a 3D render and not a traditional Western comic-book drawing.',
+  'Do not copy any existing artist’s exact signature style, characters or compositions.',
+].join('\n\n');
+
+const POSE_TEXT = [
+  '5. POSE AND COMPOSITION',
+  'Create one complete full-body character illustration.',
+  'Default pose:',
+  bullets(['Standing upright.', 'Facing the viewer.', 'Relaxed and natural posture.', 'Not flexing.', 'Arms naturally positioned by the sides.',
+    'Hands visible.', 'Both legs visible.', 'Both feet visible.']),
+  'The entire character must fit inside the image, from the top of the head to the feet.',
+  'Keep the character centred with a small, consistent margin around the silhouette.',
+  'Use a portrait 2:3 composition.',
+  'Do not crop the head, hands, legs or feet.',
+  'Do not exaggerate the body proportions to improve the composition.',
+].join('\n\n');
+
+const OUTPUT_TEXT = [
+  '6. BACKGROUND AND OUTPUT',
+  bullets(['Fully transparent background (RGBA).', 'No environment.', 'No floor.', 'No ground shadow.', 'No decorative elements.', 'No frame.',
+    'No text.', 'No watermark.', 'No logo.']),
+  'The character must be cleanly isolated and ready for integration into the GRIND mobile application.',
+  'Ensure that the background is genuinely transparent rather than black, white or simulated transparency.',
+].join('\n\n');
+
+// La demande complète. look : avec une photo, décrire aussi le teint, les cheveux et la barbe (l'app ne
+// s'en sert pas : la photo parle).
 export function buildPrompt(m, { photo = false, look = !photo } = {}) {
   const p = Object.assign({}, DEFAULTS, m || {});
   const who = p.sex === 'female' ? 'woman' : 'man';
-  const lines = ['Create one full-body character illustration for a fitness app with a dark-action manga look.'];
+  const b = bodyParams(p);
   if (photo) {
-    lines.push(
-      'IMAGES: the first image is the user’s photo; it decides WHO the character is (face, hair, skin tone and body). '
-        + 'The second image is the app’s style reference; it decides only HOW the character is drawn (ink, shading, colours, finish). '
-        + 'Never transfer anything of the person in the second image (face, hairstyle, body or build) to the character.',
-      'IDENTITY: the character is an adult ' + who + ' and must be recognisably the same person as in the photo: face shape and proportions, '
-        + 'eyes and eye spacing, eyebrows, nose, lips, jawline and chin, hairline, hairstyle, hair texture and volume, facial hair, '
-        + 'skin tone and undertone, glasses if worn, any distinctive facial feature. Translate them into manga without changing who they are: '
-        + 'do not beautify, idealise or replace the face, and never draw a generic anime character.'
+    return [
+      'GRIND — ONE-SHOT PERSONALIZED CHARACTER GENERATION',
+      'ROLE',
+      'Create one full-body personalized character illustration for the GRIND fitness application.',
+      'This is a ONE-SHOT generation process using the user’s original photograph as the sole reference for their identity, appearance and physical characteristics.',
+      'IMAGE REFERENCES — STRICT SEPARATION OF ROLES',
+      'IMAGE 1 — USER PHOTOGRAPH',
+      'This image determines WHO the character is.',
+      'Use it as the exclusive reference for:',
+      bullets(['Facial identity.', 'Hair and hairstyle.', 'Skin tone and undertone.', 'Facial hair.', 'Body shape and proportions.', 'Muscle development.',
+        'Body fat distribution.', 'Clothing and visible accessories.']),
+      'IMAGE 2 — GRIND ART DIRECTION REFERENCE',
+      'This image determines HOW the character is illustrated.',
+      'Use it exclusively for:',
+      STYLE_USES,
+      'Never transfer the second image’s face, hairstyle, identity, skin tone, body proportions, physique or clothing to the generated character.',
+      'The two references have completely separate purposes.',
+      SEP,
+      '1. IDENTITY PRESERVATION',
+      'The character must be recognisably the same person as in the original photograph.',
+      'Preserve:',
+      bullets(['Face shape and proportions.', 'Eye shape and spacing.', 'Eyebrows.', 'Nose.', 'Lips.', 'Jawline and chin.', 'Hairline.',
+        'Hairstyle, texture and volume.', 'Facial hair.', 'Skin tone and undertone.', 'Glasses, if worn.', 'Distinctive facial characteristics.']),
+      'Translate these features into the GRIND illustration style without changing the person’s identity.'
         + (look ? ' For skin, hair and facial hair, follow this description: ' + lookWords(p) + '.' : ''),
-    );
-  } else {
-    lines.push(
-      'IMAGE: the reference image is the app’s style reference; it decides only HOW the character is drawn (ink, shading, colours, finish). '
-        + 'Never reuse its character: not its face, hairstyle, skin tone, body or build.',
-      'CHARACTER: an adult ' + who + ', ' + lookWords(p) + '.',
-    );
+      'Do not beautify, idealise, redesign or replace the face.',
+      'Never generate a generic anime character.',
+      SEP,
+      '2. BODY REPRODUCTION — ABSOLUTE PRIORITY',
+      'The body is just as important as the face.',
+      'The user’s photograph is the primary reference for their actual physical appearance.',
+      bodyLine(b),
+      'Reproduce the person’s real:',
+      bullets(['Overall body frame.', 'Shoulder width.', 'Chest volume.', 'Arm thickness.', 'Biceps and triceps development.', 'Forearm thickness.',
+        'Wrist proportions.', 'Waist width.', 'Abdominal shape.', 'Hip proportions.', 'Thigh volume.', 'Calf development.', 'Overall body fat distribution.']),
+      MUSCLE_FAT_TEXT,
+      PROPORTIONS_TEXT,
+      RESTRICTIONS_TEXT,
+      SEP,
+      '3. CLOTHING AND ACCESSORIES',
+      'The user’s original photograph determines the character’s clothing.',
+      'Reproduce the visible outfit faithfully.',
+      bullets(['If the person is shirtless, keep them shirtless.', 'If they wear a tank top, reproduce the tank top.', 'If they wear a T-shirt, reproduce the T-shirt.',
+        'If they wear a hoodie, reproduce the hoodie.', 'If they wear shorts, reproduce the shorts.', 'If they wear joggers, reproduce the joggers.',
+        'If they wear jeans, reproduce the jeans.']),
+      'Preserve the garment type, colour, fit, silhouette and visible details.',
+      'Preserve visible accessories such as watches, bracelets, glasses, necklaces and earrings.',
+      'Do not invent accessories, tattoos, logos or clothing elements.',
+      'Clothing must naturally follow the person’s actual body shape without changing their anatomy.',
+      'Do not remove clothing or add clothing for aesthetic reasons.',
+      SEP,
+      STYLE,
+      SEP,
+      POSE_TEXT,
+      SEP,
+      OUTPUT_TEXT,
+      SEP,
+      '7. FINAL QUALITY CONTROL',
+      'Before producing the final illustration, internally verify:',
+      'IDENTITY',
+      bullets(['Is the face recognisably the same person?', 'Are the hair, facial hair and skin tone faithful?']),
+      'BODY',
+      bullets(['Are the actual body proportions preserved?', 'Is the muscle mass accurate?', 'Is the body fat distribution accurate?',
+        'Are relatively underdeveloped areas preserved?', 'Have any artificial muscles been introduced?', 'Has the waist been artificially narrowed?']),
+      'CLOTHING',
+      bullets(['Is the original outfit faithfully reproduced?', 'Have visible accessories been preserved?', 'Has anything been unnecessarily added or removed?']),
+      'ART DIRECTION',
+      bullets(['Is the rendering semi-realistic?', 'Are the outlines refined rather than excessively thick?', 'Is the shading smooth and sophisticated?',
+        'Is the lighting cinematic?', 'Does the result match the GRIND visual identity?']),
+      'OUTPUT',
+      bullets(['Is the entire character visible?', 'Is the background genuinely transparent?', 'Is the composition clean and centred?']),
+      'Correct any discrepancies before generating the final result.',
+      SEP,
+      'FINAL DIRECTIVE',
+      'Generate ONE complete personalized character illustration.',
+      'The user must recognise their actual face, their actual physique and their original clothing.',
+      'The art style must remain consistent across all users, regardless of gender, age, body type or physical condition.',
+      'Never make different users converge towards the same generic anime physique.',
+      'The illustration must transform the person’s appearance into the GRIND visual universe without transforming the person themselves.',
+      'SAME IDENTITY. SAME PHYSIQUE. SAME CLOTHING. CONSISTENT GRIND ART DIRECTION.',
+    ].join('\n\n');
   }
-  lines.push(
-    'BODY (critical, as important as the face). ' + bodyLine(bodyParams(p)),
-    'Reproduce this same amount of muscle, this same amount of body fat and the same proportions: shoulders, chest, arms, waist, belly, hips and legs. '
-      + (photo ? 'If the photo shows the body, it is the best guide; whatever it does not show, reconstruct conservatively from this description. ' : '')
-      + 'Never make the person more muscular, slimmer or leaner; no added abs, veins or muscle definition; no exaggerated shoulders, arms or chest; '
-      + 'no generic athletic template. Every body is drawn with the same quality and respect.',
-    'STYLE: ' + STYLE,
-    'OUTFIT: ' + outfitWords(p) + ', fitting naturally so the real shape of the body shows. Wholesome, non-suggestive sports look. '
-      + 'No logos, brand names or text, no tattoos or accessories ' + (photo ? 'that are not in the photo.' : 'beyond this description.'),
-    'POSE: standing upright, facing the viewer, relaxed and natural, not flexing, arms by the sides, hands visible, '
-      + 'the whole body visible from the top of the head to the shoes, centred with a small margin around.',
-    'BACKGROUND: fully transparent. No floor, ground shadow, frame, text, watermark or logo.',
-    'NEVER: a photorealistic portrait, a CGI or glossy render, soft or cute anime, chibi or cartoonish proportions, a generic muscular body, artificial abs.',
-  );
-  return lines.join('\n');
+  // sans photo : la description remplace la photo, la tenue est celle choisie
+  return [
+    'GRIND — PERSONALIZED CHARACTER GENERATION (NO PHOTOGRAPH)',
+    'ROLE',
+    'Create one full-body personalized character illustration for the GRIND fitness application.',
+    'There is no photograph: the description below determines WHO the character is.',
+    'IMAGE — GRIND ART DIRECTION REFERENCE',
+    'This image determines HOW the character is illustrated.',
+    'Use it exclusively for:',
+    STYLE_USES,
+    'Never transfer this image’s face, hairstyle, identity, skin tone, body proportions, physique or clothing to the generated character.',
+    SEP,
+    '1. CHARACTER',
+    'An adult ' + who + ', ' + lookWords(p) + '.',
+    'Give them an individual, believable face with mature, natural proportions. Do not beautify or idealise. Never generate a generic anime character.',
+    SEP,
+    '2. BODY REPRODUCTION — ABSOLUTE PRIORITY',
+    'The body is just as important as the face.',
+    bodyLine(b, '', 'drawn'),
+    MUSCLE_FAT_TEXT,
+    RESTRICTIONS_TEXT,
+    SEP,
+    '3. CLOTHING',
+    'Outfit: ' + outfitWords(p) + '.',
+    'Clothing must naturally follow the body shape without changing the anatomy.',
+    'Do not invent accessories, tattoos, logos or clothing elements.',
+    SEP,
+    STYLE,
+    SEP,
+    POSE_TEXT,
+    SEP,
+    OUTPUT_TEXT,
+    SEP,
+    '7. FINAL QUALITY CONTROL',
+    'Before producing the final illustration, internally verify:',
+    bullets(['Does the character match the description (face, hair, skin tone, facial hair)?', 'Are the described body proportions, muscle mass and body fat accurate?',
+      'Have any artificial muscles been introduced? Has the waist been artificially narrowed?', 'Is the outfit as described, with nothing added?',
+      'Is the rendering semi-realistic, with refined outlines, smooth shading and cinematic lighting?', 'Is the entire character visible, centred, on a genuinely transparent background?']),
+    'Correct any discrepancies before generating the final result.',
+    SEP,
+    'FINAL DIRECTIVE',
+    'Generate ONE complete personalized character illustration.',
+    'The art style must remain consistent across all users, regardless of gender, age, body type or physical condition.',
+    'Never make different users converge towards the same generic anime physique.',
+    'SAME DESCRIBED LOOK. SAME DESCRIBED PHYSIQUE. SAME OUTFIT. CONSISTENT GRIND ART DIRECTION.',
+  ].join('\n\n');
 }
 
 // Retouches en un geste, sur le dessin choisi : [id, libellé, consigne] (« tenue » : la tenue suivante)
@@ -253,10 +438,10 @@ export function nextOutfit(m) {
 export function buildEditPrompt(action, m, { photo = false } = {}) {
   const p = Object.assign({}, DEFAULTS, m || {});
   const e = find(EDITS, action);
-  const what = !e ? '' : e[2] || ('Change only the outfit to ' + outfitWords(p) + '. Modest, wholesome sportswear. No logos, brand marks or text.');
+  const what = !e ? '' : e[2] || ('Change only the outfit to ' + outfitWords(p) + '. Wholesome, non-suggestive sports look. No logos, brand marks or text.');
   const body = action === 'muscle' || action === 'mince';
   return [
-    'Edit the first image, a full-body manga character illustration for a fitness app.',
+    'Edit the first image, a full-body character illustration for a fitness app.',
     what,
     'Keep everything else exactly the same: the same person and face, ' + (body ? '' : 'the same body (shape, proportions, muscle and body fat), ')
       + 'art style, line work, colours, pose and framing.'

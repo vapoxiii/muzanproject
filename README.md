@@ -99,10 +99,12 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   même masse grasse (RFM avec le dernier tour de taille, sinon IMC, âge et sexe) et même masse musculaire
   (FFMI, bornée par l’ancienneté en musculation), traduites en mots. Avec une photo, la fonction lit
   d’abord la carrure sur la photo (modèle de vision, sortie JSON imposée, rien de gardé chez OpenAI) et, si
-  la photo montre le corps, remplace la ligne « Body » du profil par la sienne
-  (`supabase/functions/_shared/perso-corps.js`, partagé par l’app et la fonction). Le « prompt maître »
-  (`src/core/perso-prompt.js`) sépare QUI (la photo) et COMMENT (l’image de référence de style, toujours
-  la même), et interdit d’idéaliser. Torse nu en option pour les hommes. 3 dessins par mois en gratuit,
+  la photo montre le corps, remplace la ligne « BODY READING » du profil par la sienne
+  (`supabase/functions/_shared/perso-corps.js`, partagé par l’app et la fonction). Le prompt de Grind
+  (« one-shot », `src/core/perso-prompt.js`) : la photo dit QUI (visage, corps, tenue), l’image de
+  référence de style, toujours la même, dit COMMENT (anime sombre semi-réaliste, finition manhwa) ; sans
+  photo, la description choisie (teint, cheveux, carrure, tenue, dont torse nu pour les hommes). Il
+  interdit d’idéaliser. 3 dessins par mois en gratuit,
   10 en Pro, illimité en Pro+ ; un dessin raté ou refusé n’est pas compté.
 - **Analyse IA** : avec un compte, plus besoin de clé (3 analyses par jour en gratuit). Avec une clé
   personnelle enregistrée, c’est elle qui est utilisée, sans quota.
