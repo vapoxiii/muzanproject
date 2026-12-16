@@ -3,7 +3,7 @@
 // Le dessin passe par la fonction serveur « avatar » (clé OpenAI du serveur, quota par mois).
 // On y envoie une description en mots (jamais les mesures en chiffres, ni le prénom), l'image de
 // référence de style (perso-style.webp : un personnage inventé, de carrure ordinaire, dans le style
-// anime sombre semi-réaliste de l'app ; elle ne prête jamais son corps ni son visage), et la photo si
+// anime d'action sombre de l'app, encre marquée ; elle ne prête jamais son corps ni son visage), et la photo si
 // l'utilisateur en a ajouté une : réduite à 1024 px et
 // réencodée, ce qui retire ses métadonnées (lieu, appareil). Rien n'est gardé sur le serveur ;
 // le dessin reste sur ce téléphone.

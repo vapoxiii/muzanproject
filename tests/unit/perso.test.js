@@ -64,12 +64,14 @@ describe('personnage : ce qu’on demande au dessinateur', () => {
     expect(p).toMatch(/^GRIND — ONE-SHOT PERSONALIZED CHARACTER GENERATION\n/);
     expect(p).toMatch(/IMAGE 1 — USER PHOTOGRAPH\n\nThis image determines WHO the character is\./);
     expect(p).toMatch(/IMAGE 2 — GRIND ART DIRECTION REFERENCE\n\nThis image determines HOW the character is illustrated\./);
-    expect(p).toMatch(/MODERN DARK SEMI-REALISTIC ANIME/);
-    expect(p).toMatch(/Avoid excessively thick black outlines\./);
+    expect(p).toMatch(/STYLE — DARK ACTION SHONEN ANIME\n/);
+    expect(p).toMatch(/\* Korean webtoon or manhwa rendering\./);
+    expect(p).toMatch(/Is the cel shading clearly defined, with deep, high-contrast shadows\?/);
+    expect(p).not.toMatch(/semi-realistic\?|Is the shading smooth/);
     expect(p).toMatch(/The user’s original photograph determines the character’s clothing\./);
     expect(p).not.toMatch(/purple hoodie|Outfit:/);   // la tenue choisie ne compte pas : c'est celle de la photo
     expect(p).toMatch(/SAME IDENTITY\. SAME PHYSIQUE\. SAME CLOTHING\. CONSISTENT GRIND ART DIRECTION\.$/);
-    expect(p).not.toMatch(/Jujutsu|JJK|Toji|flatter/i);
+    expect(p).not.toMatch(/Jujutsu|Kaisen|JJK|Toji|flatter/i);
     expect(p.length).toBeLessThan(14000);
   });
 
@@ -87,7 +89,7 @@ describe('personnage : ce qu’on demande au dessinateur', () => {
     expect(sans).toContain(bodyLine(P.bodyParams(m), '', 'drawn'));
     expect(sans).toMatch(/Outfit: no top \(bare-chested\), loose black joggers and white sneakers\./);
     expect(sans).not.toMatch(/IMAGE 1|INDIVIDUAL ANATOMICAL PROPORTIONS|photograph is the primary/);
-    expect(sans).toMatch(/MODERN DARK SEMI-REALISTIC ANIME/);
+    expect(sans).toMatch(/STYLE — DARK ACTION SHONEN ANIME/);
     expect(sans.length).toBeLessThan(14000);
   });
 

@@ -102,7 +102,7 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   la photo montre le corps, remplace la ligne « BODY READING » du profil par la sienne
   (`supabase/functions/_shared/perso-corps.js`, partagé par l’app et la fonction). Le prompt de Grind
   (« one-shot », `src/core/perso-prompt.js`) : la photo dit QUI (visage, corps, tenue), l’image de
-  référence de style, toujours la même, dit COMMENT (anime sombre semi-réaliste, finition manhwa) ; sans
+  référence de style, toujours la même, dit COMMENT (anime shonen d’action sombre, encre marquée, ombres contrastées) ; sans
   photo, la description choisie (teint, cheveux, carrure, tenue, dont torse nu pour les hommes). Il
   interdit d’idéaliser. 3 dessins par mois en gratuit,
   10 en Pro, illimité en Pro+ ; un dessin raté ou refusé n’est pas compté.
