@@ -75,5 +75,3 @@ Points d’attention pour la validation d’Apple :
 - Passer à Capacitor 9 au moment de publier : `npx cap migrate`.
 - Une app Apple Watch autonome (lancer une course depuis la montre) demanderait du code watchOS :
   ce n’est pas nécessaire pour récupérer les données de la montre, qui passent par Apple Santé.
-- Strava : leur API limite une nouvelle app à quelques athlètes tant que Strava ne l’a pas
-  validée ; les sorties de la montre arrivent déjà par Apple Santé.
