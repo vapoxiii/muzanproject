@@ -1,0 +1,13 @@
+{
+  "appId": "io.github.vapoxiii.grind",
+  "appName": "Grind",
+  "webDir": "dist-app",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#17151D"
+  },
+  "android": {
+    "backgroundColor": "#17151D",
+    "useLegacyBridge": true
+  }
+}

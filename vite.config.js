@@ -36,6 +36,9 @@ function legacyApp() {
           "import * as RCP from '/src/nutrition/recettes.js';\n" +
           "import * as FRG from '/src/nutrition/frigo/index.js';\n" +
           "import * as SOC from '/src/social/cards.js';\n" +
+          "import * as RUN from '/src/run/index.js';\n" +
+          "import * as RUNUI from '/src/run/ui.js';\n" +
+          "import * as HEALTH from '/src/health/index.js';\n" +
           "import { MASTER_IMG_URLS } from '/src/assets/master/index.js';\n"
         ),
       });
@@ -59,13 +62,19 @@ function legacyApp() {
 }
 
 // Service worker : liste de tous les fichiers construits, version = empreinte du contenu.
-function serviceWorker() {
+// App native (mode « app ») : pas de service worker (l'app est déjà sur le téléphone), seulement la version.
+function serviceWorker({ withSw = true } = {}) {
   let outDir = 'dist';
   return {
     name: 'mon-suivi-sw',
     apply: 'build',
     configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
     closeBundle() {
+      if (!withSw) {
+        const html = readFileSync(join(outDir, 'index.html'), 'utf8');
+        writeFileSync(join(outDir, 'index.html'), html.replace('__MS_VERSION__', pkg.version + '-app'));
+        return;
+      }
       const list = [];
       const walk = (d) => {
         for (const f of readdirSync(d)) {
@@ -78,7 +87,9 @@ function serviceWorker() {
       const files = list
         // illustrations des exercices (exos/) et aliments du frigo (frigo/) : gardés au premier
         // affichage, pas à l'installation
-        .filter((f) => f !== 'sw.js' && f !== 'mon-suivi-app.html' && !f.endsWith('.map') && !f.endsWith('.woff') && !f.startsWith('.') && !f.startsWith('exos/') && !f.startsWith('frigo/'))
+        // carte des courses (MapLibre, plus d'un Mo) et code de l'app native : gardés au premier usage
+        .filter((f) => f !== 'sw.js' && f !== 'mon-suivi-app.html' && !f.endsWith('.map') && !f.endsWith('.woff') && !f.startsWith('.') && !f.startsWith('exos/') && !f.startsWith('frigo/')
+          && !/^assets\/(carte-|maplibre-gl-worker-|natif-)/.test(f))
         .sort();
       const h = createHash('sha256');
       for (const f of files) h.update(f).update(readFileSync(join(outDir, f)));
@@ -105,22 +116,31 @@ export default defineConfig(({ mode }) => ({
   base: './',
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version + (mode === 'production' ? '' : '-' + mode)),
+    // app native (npm run build:app → dist-app, copié dans ios/ et android/ par Capacitor)
+    'import.meta.env.VITE_APP': JSON.stringify(mode === 'app' ? '1' : ''),
   },
   build: {
+    outDir: mode === 'app' ? 'dist-app' : 'dist',
     target: ['es2022', 'safari15.4', 'chrome100', 'firefox100'],
     sourcemap: mode !== 'apercu',
     // aperçu publié dans Claude : les polices dans la feuille de style (le cadre n'accepte pas de fichier de police à part)
     assetsInlineLimit: mode === 'apercu' ? (file) => /\.woff2?$/.test(file) : 0,
-    chunkSizeWarningLimit: 900,
+    // la carte (MapLibre, ~1 Mo) n'est chargée qu'à l'ouverture d'une carte de course
+    chunkSizeWarningLimit: 1200,
     rollupOptions: {
       output: {
         // noms lisibles (et sans « _ » initial, que GitHub Pages ignore s'il passe par Jekyll)
+        // le « worker » de la carte est un module .mjs : publié en .js, que tous les serveurs (GitHub Pages,
+        // l'app native) servent comme du JavaScript
+        assetFileNames: (a) => ((a.names && a.names[0]) || a.name || '').endsWith('.mjs') ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]',
         chunkFileNames: (c) => (c.name === '_app' || c.name.includes('legacy-app') ? 'assets/app-[hash].js'
-          : (c.moduleIds || []).some((id) => id.includes('@supabase')) ? 'assets/supabase-[hash].js' : 'assets/[name]-[hash].js'),
+          : (c.moduleIds || []).some((id) => id.includes('@supabase')) ? 'assets/supabase-[hash].js'
+          : (c.moduleIds || []).some((id) => id.includes('@capacitor') || id.includes('capacitor-health')) ? 'assets/natif-[hash].js'
+          : 'assets/[name]-[hash].js'),
       },
     },
   },
-  plugins: [legacyApp(), serviceWorker()],
+  plugins: [legacyApp(), serviceWorker({ withSw: mode !== 'app' })],
   server: { host: '127.0.0.1', port: 5173 },
   preview: { host: '127.0.0.1', port: 4173 },
   test: {

@@ -21,6 +21,7 @@ import './styles/frigo.css';
 import './styles/perso.css';
 import './styles/sombre.css';
 import './styles/univers.css';
+import './styles/course.css';
 
 import { applyWaitingUpdate, reloadIfStale, registerSW } from './core/pwa.js';
 import { initStorage, storageInfo } from './core/storage.js';
@@ -33,15 +34,19 @@ import { MS } from './core/bridge.js';
 import { mountCloudUI, showUpdateBanner, showFatal } from './ui/account.js';
 import { splashOut } from './ui/brand.js';
 import { APP_VERSION } from './core/config.js';
+import { APP_BUILD, isNative } from './core/native.js';
 
 const root = document.documentElement;
 // Aperçu de test publié dans Claude (npm run apercu) : pas de service worker, données d'exemple
 const APERCU = import.meta.env.VITE_APERCU === '1';
+// App native (iPhone / Android) : l'app est installée, pas de service worker ni de mise à jour par le web
+const NATIVE = APP_BUILD || isNative();
+if (NATIVE) root.classList.add('native');
 
 async function boot() {
   // une nouvelle version déjà téléchargée : on l'applique avant d'ouvrir l'app
   // (si la bascule tarde, l'app démarre quand même et repropose la mise à jour)
-  if (!APERCU) {
+  if (!APERCU && !NATIVE) {
     if (await applyWaitingUpdate()) await new Promise((r) => setTimeout(r, 1500));
     else if (await reloadIfStale()) await new Promise((r) => setTimeout(r, 1500));
   }
@@ -72,7 +77,7 @@ async function boot() {
   mountCloudUI({ storageInfo });
   MS.debug = { sync, auth, storageInfo };     // état interne, consultable depuis la console
   if (apercu) apercu.mountApercu();
-  else registerSW(showUpdateBanner);
+  else if (!NATIVE) registerSW(showUpdateBanner);
 }
 
 boot().catch((e) => { console.error(e); root.classList.remove('boot'); splashOut(); showFatal(e); });

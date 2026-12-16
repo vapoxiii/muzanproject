@@ -293,6 +293,20 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
 - **Se déconnecter** garde les données sur le téléphone. **Supprimer le compte** efface tout ce qui est
   en ligne (données, photos, compte) ; le téléphone garde les siennes.
 
+- **Course GPS** (Sports → *Course GPS*, ou la tuile du jour quand le programme prévoit une sortie) :
+  façon Strava. Avant le départ, le signal GPS et le sport (course, footing, fractionné, trail,
+  marche…) ; pendant, la durée, la distance, l’allure du moment et la moyenne, la carte, un verrou
+  « poche » et une annonce vocale à chaque kilomètre ; à la fin, le bilan (splits au kilomètre,
+  dénivelé, calories, meilleurs efforts) puis l’historique et les records (1 km, 5 km, 10 km, semi,
+  marathon, plus longue sortie). Une course enregistrée coche la séance de la semaine et ajoute sa
+  dépense mesurée à l’objectif du jour. Fermée en route, l’app reprend la course en pause. Dans la web
+  app, l’écran reste allumé pendant la course (un iPhone coupe le GPS d’une web app écran verrouillé) ;
+  dans l’app native, elle continue écran verrouillé. Carte : OpenFreeMap (gratuit, sans clé, chargé
+  seulement à l’ouverture d’une carte), sinon le tracé seul en SVG. Moteur : `src/run/` (direct :
+  filtre de Kalman ; bilan : mesures lissées sur une fenêtre centrée, sans retard).
+- **Apple Santé / Health Connect, Apple Watch** : préparés pour l’app native, invisibles dans la web
+  app — voir `docs/APP-NATIVE.md`.
+
 ## 4. Développer
 
 ```sh
@@ -300,6 +314,7 @@ npm ci
 npm run dev        # http://127.0.0.1:5173 (sans .env : mode local)
 npm run build      # dist/
 npm run preview    # sert dist/ sur http://127.0.0.1:4173
+npm run build:app  # dist-app/ : l'app native (sans service worker) ; app:ios / app:android l'ouvrent dans Xcode / Android Studio
 ```
 
 Structure :
@@ -308,11 +323,14 @@ Structure :
 |---|---|
 | `index.html` | balisage de l’app (l’accueil du personnage, les parties et leurs catégories, la maison) |
 | `src/main.js` | démarrage : stockage, reprise, compte, puis l’app |
-| `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social, frigo, salle de Training). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes), `FRG` (frigo) et `SOC` (cartes du Social). |
+| `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social, frigo, salle de Training, Mon univers, personnage, course GPS, Apple Santé). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes), `FRG` (frigo), `SOC` (cartes du Social), `RUN` et `RUNUI` (course GPS) et `HEALTH` (Apple Santé). |
 | `src/training/` | bibliothèque d’exercices et leurs cibles (portion, fonction : `exercises.js`), programme (`program.js`), programme du coach : types, séances par cible, dosage, remplaçants de la même cible (`coach.js`), semaine enregistrée avec l’instantané de son programme (`week.js`), séries, conseil de charge et records (`log.js`), catalogue des sports et leur dépense (`sports.js`), minuteur de repos (`rest.js`) ; `ui/` : constructeur, catalogue et réglages des sports, questions du coach, curseurs, fenêtres, écran de repos (`rest.js` ; ses huit éléments — salle, Ren, boîtier, écran de la montre, décompte, commandes, avancée, carte de la suite — se règlent chacun dans `training.css`, « Écran de repos ») |
 | `src/core/` | stockage (`storage.js`), fusion (`merge.js`), photos, sauvegarde, compte (`auth.js`), synchronisation (`sync.js`, `remote.js`, `cloud.js`), IA (`ai.js`), service worker (`pwa.js`), scanner (`quagga.js`) |
 | `src/nutrition/frigo/` | le frigo : bibliothèque des produits illustrés, leurs catégories et compartiments, reconnaissance d’un aliment par son nom (`bibliotheque.js`), plan du frigo mesuré sur l’image du fond (`plan.js`), taille et position d’un produit (`placement.js`), usages des 30 derniers jours (`usage.js`), choix et rangement de l’inventaire, retouches à la main (`inventaire.js`) ; `images.json` et `calques.json` sont écrits par `scripts/frigo.py` |
 | `src/social/` | le Social : accès au serveur (`api.js`), cartes partagées (`cards.js`) |
+| `src/run/` | course GPS (`RUN`, `RUNUI` dans le code d’origine) : géométrie et encodage du tracé (`geo.js`), enregistrement point par point (`track.js`), bilan, splits, meilleurs efforts, fiche enregistrée (`stats.js`), records et semaines (`history.js`), GPS, écran allumé et voix (`gps.js`), carte MapLibre/OpenFreeMap ou SVG (`map.js`, `carte.js` chargé à la demande), écrans (`ui.js`) ; branchement dans `src/legacy/26-course.js` |
+| `src/health/` | Apple Santé / Health Connect (`HEALTH`, app native seulement) : lecture (`index.js`), traduction des entraînements de la montre en courses et en calories (`map.js`) ; branchement dans `src/legacy/27-sante.js` |
+| `ios/`, `android/` | coques natives Capacitor, prêtes mais pas publiées (`docs/APP-NATIVE.md`) |
 | `src/home/` | roue de l’accueil : les six parts, la part sous le doigt, la taille selon l’écran, les gestes (toucher, glisser, clavier) (`wheel.js`) |
 | `src/styles/` | `app.css` (système visuel : jetons de couleur, typographie, composants partagés — surtitre, en-tête de section, statut, barre, tuiles —, pages), `training.css` (séance, constructeur, curseurs), `cloud.css` (compte), `social.css` (Social), `frigo.css` (frigo) |
 | `src/ui/account.js` | bloc Compte, fenêtre de connexion, bandeaux |

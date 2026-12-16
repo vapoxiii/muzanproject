@@ -121,3 +121,16 @@ describe('stockage local', () => {
     expect(() => parseBackup('{"app":"autre","data":{}}')).toThrow();
   });
 });
+
+describe('clés synchronisées', () => {
+  it('les courses enregistrées voyagent, la course en cours et Apple Santé restent sur le téléphone', () => {
+    expect(S.isSyncable('course:20261216-183000-ab12')).toBe(true);
+    expect(S.isSyncable('course:hk-A1B2')).toBe(true);
+    expect(S.isSyncable('course-live')).toBe(false);
+    expect(S.isSyncable('course-pref')).toBe(false);
+    expect(S.isSyncable('sante')).toBe(false);
+    expect(S.isSyncable('sante:jours')).toBe(false);
+    expect(S.isSyncable('sante:importes')).toBe(false);
+    expect(S.isSyncable('dayact')).toBe(true);
+  });
+});

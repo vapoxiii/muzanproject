@@ -69,7 +69,7 @@ setTimeout(function(){document.documentElement.classList.remove("boot");var s=do
         <p class="hd-hint" id="hdHint">Touche Ren pour choisir où aller</p>
       </div>
       <div class="hd-low">
-        <div class="hd-low-top"><p class="hd-date" id="hzDate"></p><span class="brand hd-brand" role="img" aria-label="GRIND"><img class="brand-h" src="/src/assets/brand/grind-coeur.webp" alt=""><img class="brand-w" src="/src/assets/brand/grind-texte.svg" alt=""></span></div>
+        <div class="hd-low-top" id="hdLowTop"><p class="hd-date" id="hzDate"></p><button type="button" class="hd-pas" id="hdPas" hidden><svg class="hd-pas-r" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" class="bg"/><circle cx="10" cy="10" r="8" class="fg" id="hdPasR"/></svg><b class="num" id="hdPasN">—</b><span>pas</span></button><span class="brand hd-brand" role="img" aria-label="GRIND"><img class="brand-h" src="/src/assets/brand/grind-coeur.webp" alt=""><img class="brand-w" src="/src/assets/brand/grind-texte.svg" alt=""></span></div>
         <div class="td" role="group" aria-label="Aujourd’hui">
           <button type="button" class="td-b" id="goalB">
             <i class="td-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7.5v9M17 7.5v9M4.5 10v4M19.5 10v4M7 12h10"/></svg></i>
@@ -329,11 +329,18 @@ setTimeout(function(){document.documentElement.classList.remove("boot");var s=do
 
   <section class="view" id="v-sports" data-view="sports" aria-label="Sports" hidden>
     <header class="vh"><h1 class="vh-t" tabindex="-1">Sports</h1><p class="vh-s" id="spSub"></p><button type="button" class="vh-act" id="spAdd" aria-label="Ajouter un sport"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Ajouter</span></button></header>
+    <div class="sp-course" id="spCourse"></div>
     <p class="pastnote" id="spPast" hidden><span>Tu consultes une semaine passée.</span><button type="button" id="spBack">Revenir à cette semaine</button></p>
     <h2 class="grp-t first" id="spWeekT">Cette semaine</h2>
     <div class="grp sportrows" id="sportrows"></div>
     <div class="sp-empty" id="spEmpty" hidden></div>
     <p class="pf-hint" id="spHint">Touche un sport pour ses jours, sa durée et son intensité. Ses calories s’ajoutent à ton objectif du jour quand tu le coches dans Activité du jour, en Nutrition.</p>
+  </section>
+
+  <!-- Course à pied au GPS (src/run, 26-course.js) : démarrer, la semaine, les records, l'historique -->
+  <section class="view" id="v-course" data-view="course" aria-label="Course" hidden>
+    <header class="vh vh-sub cr-hd"><button type="button" class="vh-back" id="crBack" aria-label="Retour"><svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="vh-tx"><h1 class="vh-t" tabindex="-1">Course</h1><p class="vh-s" id="crSub"></p></div></header>
+    <div id="crBody"></div>
   </section>
 
   <section class="view" id="v-social" data-view="social" aria-label="Social" hidden>
@@ -385,6 +392,12 @@ setTimeout(function(){document.documentElement.classList.remove("boot");var s=do
       <div class="pf-row"><span class="pf-k">Coach</span><span class="pf-s" id="pfCoachS">Aucun</span><button type="button" class="pf-b" id="pfCoachB" aria-label="Choisir le coach">Choisir</button></div>
       <!-- choix du personnage de l'accueil : caché tant que la création de personnage est mise de côté (AVATAR_ON) -->
       <div class="pf-row" id="pfHeroRow" hidden><span class="pf-k">Accueil</span><div class="seg2" id="pfHero" aria-label="Personnage de l’accueil"><button type="button" data-hero="illus">Illustré</button><button type="button" data-hero="avatar">Mon avatar</button></div></div>
+    </div>
+    <!-- Apple Santé / Health Connect : seulement dans l'app native (27-sante.js) -->
+    <h2 class="grp-t" id="pfSanteT" hidden>Santé et montre</h2>
+    <div class="grp" id="pfSante" hidden>
+      <div class="pf-row"><span class="pf-k" id="pfSanteK">Apple Santé</span><span class="pf-s" id="pfSanteS" data-on="0">Non connectée</span><button type="button" class="pf-b" id="pfSanteB">Connecter</button></div>
+      <div class="pf-row"><span class="pf-k">Objectif de pas</span><span class="pf-v num" id="pfPas">8 000 par jour</span><button type="button" class="pf-b" id="pfPasB" aria-label="Modifier l’objectif de pas">Modifier</button></div>
     </div>
     <h2 class="grp-t">Assistant IA</h2>
     <div class="grp">

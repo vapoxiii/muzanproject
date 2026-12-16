@@ -27,17 +27,32 @@
   <p class="draft">Projet de notice à compléter avant toute ouverture au public : responsable du traitement, contact, et points marqués « à vérifier ».</p>
 
   <h2>Sans compte</h2>
-  <p>Tout reste sur ton téléphone : séances, repas, poids, mensurations, photos. Rien n’est envoyé, sauf deux cas que tu déclenches toi-même : le <strong>scanner de codes-barres</strong> (le code du produit est envoyé à Open Food Facts) et l’<strong>analyse IA d’un repas avec ta propre clé</strong> (ta description est envoyée directement à Anthropic).</p>
+  <p>Tout reste sur ton téléphone : séances, courses, repas, poids, mensurations, photos. Rien n’est envoyé, sauf trois cas que tu déclenches toi-même : la <strong>carte d’une course</strong> (voir plus bas), le <strong>scanner de codes-barres</strong> (le code du produit est envoyé à Open Food Facts) et l’<strong>analyse IA d’un repas avec ta propre clé</strong> (ta description est envoyée directement à Anthropic).</p>
 
   <h2>Avec un compte</h2>
   <p>Ton compte sert à sauvegarder tes données et à les retrouver sur tes autres appareils, et à utiliser l’analyse IA des repas sans clé personnelle.</p>
   <ul>
-    <li><strong>Données concernées</strong> : ton adresse e-mail, tes données de suivi (entraînements, repas, calories, poids, mensurations, profil et objectifs), et tes photos de progression si tu actives leur sauvegarde. Le poids, les mensurations et les photos sont des données de santé.</li>
+    <li><strong>Données concernées</strong> : ton adresse e-mail, tes données de suivi (entraînements, courses avec leur parcours GPS, repas, calories, poids, mensurations, profil et objectifs), et tes photos de progression si tu actives leur sauvegarde. Le poids, les mensurations et les photos sont des données de santé.</li>
     <li><strong>Base légale</strong> : ton consentement explicite, donné en cochant la case à la création du compte (et séparément pour les photos). Tu peux le retirer à tout moment en supprimant ton compte.</li>
     <li><strong>Hébergement</strong> : Supabase, région de l’Union européenne (à vérifier : région choisie à la création du projet). Les données sont chiffrées pendant le transfert (HTTPS) et sur les disques du fournisseur.</li>
     <li><strong>Analyse IA</strong> : la description du repas que tu écris est transmise à Anthropic (États-Unis) pour estimer les calories. Elle n’est pas conservée par l’app. À vérifier : accord de traitement des données et clauses contractuelles types avec Anthropic.</li>
     <li><strong>Qui y a accès</strong> : toi seul, depuis l’app. Chaque compte est cloisonné dans la base de données.</li>
     <li><strong>Durée</strong> : tant que le compte existe. La suppression du compte efface tout ce qui est en ligne ; les données sur ton téléphone restent, et tu peux les effacer en supprimant l’app.</li>
+  </ul>
+
+  <h2>Courses et position (GPS)</h2>
+  <ul>
+    <li><strong>Quand</strong> : ta position n’est lue que pendant une course que tu lances, et la première fois le téléphone te demande ton accord. Dans la web app, seulement tant que Grind est à l’écran ; dans l’app iPhone ou Android (à venir), aussi écran verrouillé, jusqu’à ce que tu termines la course.</li>
+    <li><strong>Ce qui est gardé</strong> : le parcours de la course (positions et heures), sa distance, son allure, ses temps et calories. Sur ton téléphone, et dans ton compte si tu en as un (même hébergement que le reste). Supprimer une course efface son parcours.</li>
+    <li><strong>La carte</strong> : pour afficher le fond de carte, l’app demande les morceaux de carte de la zone affichée à OpenFreeMap (données © contributeurs OpenStreetMap). Ce service reçoit donc ton adresse IP et la zone regardée, jamais ton parcours ni ton compte. Sans réseau, l’app dessine le parcours seul, sans fond de carte. À vérifier : pays d’hébergement d’OpenFreeMap.</li>
+  </ul>
+
+  <h2>Apple Santé et Health Connect (app iPhone et Android, à venir)</h2>
+  <ul>
+    <li><strong>Seulement si tu l’autorises</strong>, dans l’écran d’autorisation d’Apple Santé (ou de Health Connect sur Android) : lecture des pas, de l’énergie active, des entraînements (de ta montre, par exemple une Apple Watch) avec leur parcours et ta fréquence cardiaque. L’app n’écrit rien dans Apple Santé.</li>
+    <li><strong>Pour quoi faire</strong> : afficher tes pas, ajouter les calories de tes entraînements à ton objectif du jour, et ranger tes sorties de course avec les autres. Jamais de publicité, jamais de revente, jamais d’envoi à un tiers.</li>
+    <li><strong>Ce qui est gardé</strong> : les pas du jour restent sur ton téléphone. Un entraînement importé devient une séance de ton suivi (une course, ou des calories du jour) : elle est sauvegardée dans ton compte comme le reste. Ce sont des données de santé.</li>
+    <li><strong>Retirer l’accès</strong> : Réglages de l’iPhone › Santé › Accès aux données et appareils › Grind (ou l’app Health Connect sur Android), ou « Déconnecter » dans le Profil de Grind.</li>
   </ul>
 
   <h2>Le social (facultatif)</h2>
@@ -54,7 +69,7 @@
   <p>Accès et portabilité : bouton « Exporter mes données » dans le Profil (fichier complet, photos comprises). Effacement : « Supprimer mon compte et mes données en ligne », dans Profil → Compte → Gérer. Pour toute autre demande : <strong>[adresse de contact à indiquer]</strong>. Tu peux aussi saisir la CNIL (cnil.fr).</p>
 
   <h2>Mises à jour</h2>
-  <p>Version du 19 novembre 2026 (ajout du Social). Si cette notice change de façon importante, l’app te redemandera ton accord.</p>
+  <p>Version du 16 décembre 2026 (courses GPS, Apple Santé et Health Connect ; précédente : 19 novembre 2026, ajout du Social). Si cette notice change de façon importante, l’app te redemandera ton accord.</p>
 </main>
 </body>
 </html>

@@ -8,7 +8,8 @@ function dayActFor(){ return dayact[selDateStr()]||{}; }
 // Activité d'un jour : { m: muscu, b: Bras Express, n: natation (ancien format, +200),
 // sp: { idSport: kcal ajoutées }, spn: { idSport: nom } (sport créé, absent du programme) }
 function dayBonus(a){
-  a=a||{}; let t=0; if(a.m)t+=CAL_BONUS.m; if(a.n)t+=CAL_BONUS.n; if(a.b)t+=CAL_BONUS.b;
+  // muscu : la dépense mesurée par la montre (a.mk, Apple Santé) si elle existe, sinon le forfait
+  a=a||{}; let t=0; if(a.m)t+=(a.mk>0&&a.mk<5000)?Math.round(a.mk):CAL_BONUS.m; if(a.n)t+=CAL_BONUS.n; if(a.b)t+=CAL_BONUS.b;
   if(a.sp&&typeof a.sp==='object')for(const k in a.sp){ const v=+a.sp[k]; if(v>0&&v<5000)t+=Math.round(v); }
   return t;
 }
@@ -19,7 +20,7 @@ function weightNow(){ for(let i=bodylog.length-1;i>=0;i--){ const w=+(bodylog[i]
 function sportName(id,a){ const e=TR.sportEntry(PROGRAM,id); if(e||TR.sportById(id))return TR.sportOf(e||{id:id}).n; return (a&&a.spn&&a.spn[id])||'Autre sport'; }
 // Puces du jour : muscu, les sports du programme, Bras, les sports ajoutés ce jour-là
 function actChips(){
-  const a=dayActFor(), sp=a.sp||{}, out=[['m','Muscu',CAL_BONUS.m,!!a.m]], seen=new Set();
+  const a=dayActFor(), sp=a.sp||{}, out=[['m','Muscu',a.m&&a.mk>0?a.mk:CAL_BONUS.m,!!a.m]], seen=new Set();
   TR.sportsList(PROGRAM).forEach(e=>{
     const s=TR.sportOf(e); seen.add(s.id);
     const on=!!(sp[s.id]||(s.id==='natation'&&a.n));
@@ -30,7 +31,7 @@ function actChips(){
   for(const k in sp)if(!seen.has(k)&&+sp[k]>0)out.push(['sp:'+k,sportName(k,a),+sp[k],true]);
   return out;
 }
-function setDayAct(k,a){ ['m','n','b'].forEach(x=>{ if(!a[x])delete a[x]; }); if(a.sp&&!Object.keys(a.sp).length)delete a.sp; if(a.spn&&!Object.keys(a.spn).length)delete a.spn;
+function setDayAct(k,a){ ['m','n','b'].forEach(x=>{ if(!a[x])delete a[x]; }); if(!a.m)delete a.mk; if(a.sp&&!Object.keys(a.sp).length)delete a.sp; if(a.spn&&!Object.keys(a.spn).length)delete a.spn;
   if(!Object.keys(a).length)delete dayact[k]; else dayact[k]=a; saveDayact(); renderMeals(); }
 function toggleAct(key){
   if(key==='more'){ addDaySport(); return; }

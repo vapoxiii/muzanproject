@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Grind</string>
+    <string name="title_activity_main">Grind</string>
+    <string name="package_name">io.github.vapoxiii.grind</string>
+    <string name="custom_url_scheme">io.github.vapoxiii.grind</string>
+    <!-- notification pendant une course enregistrée écran verrouillé -->
+    <string name="capacitor_background_geolocation_notification_channel_name">Course en cours</string>
+</resources>

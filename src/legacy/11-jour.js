@@ -170,8 +170,9 @@ function tdRestHTML(pr){
   const meta=nx?'Prochaine séance : '+nx.name+', '+tdWhen(nx):n+' séance'+(n>1?'s':'')+' sur '+n+' cette semaine';
   const chip='<span class="tc-st rest">'+(fin?'Semaine bouclée':'Aujourd’hui')+'</span>';
   if(sp){
-    const s=sp.sp, sub=sp.done?'C’est fait':'≈ '+TR.fmtMin(s.min)+' · dans Sports';
-    return '<button type="button" class="tc tc-r" data-sp="'+esc(s.id)+'" aria-label="'+esc('Aujourd’hui, '+s.n+', '+(sp.done?'c’est fait':'environ '+TR.fmtMin(s.min))+'. Voir dans Sports')+'">'+pat
+    // une sortie de course (GPS) mène à la partie Course (26-course.js), les autres sports à Sports
+    const s=sp.sp, gps=isGpsSport(s.id), sub=sp.done?'C’est fait':'≈ '+TR.fmtMin(s.min)+(gps?' · course GPS':' · dans Sports');
+    return '<button type="button" class="tc tc-r" data-sp="'+esc(s.id)+'" aria-label="'+esc('Aujourd’hui, '+s.n+', '+(sp.done?'c’est fait':'environ '+TR.fmtMin(s.min))+(gps?'. Ouvrir la course GPS':'. Voir dans Sports'))+'">'+pat
       +'<span class="tc-ic">'+TR.sportIcon(s,58)+'</span><span class="tc-tx">'+chip+'<b class="tc-n">'+esc(s.n)+'</b><span class="tc-sub">'+esc(sub)+'</span><span class="tc-meta">'+esc(tdNb(meta))+'</span></span></button>';
   }
   return '<div class="tc tc-r">'+pat+'<span class="tc-ic">'+TD_IC.moon+'</span><span class="tc-tx">'+chip+'<b class="tc-n">Repos</b><span class="tc-sub">'+(fin?'Profite du repos':'Pas de muscu prévue')+'</span><span class="tc-meta">'+esc(tdNb(meta))+'</span></span></div>';
