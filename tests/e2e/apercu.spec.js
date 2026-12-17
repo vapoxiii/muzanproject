@@ -6,7 +6,7 @@ import http from 'node:http';
 import { execSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, extname } from 'node:path';
-import { ROOT, collectErrors, openSession } from './helpers.js';
+import { ROOT, collectErrors, openSession, skipIntro } from './helpers.js';
 
 const OUT = join(ROOT, '.tmp/apercu');
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
@@ -46,6 +46,7 @@ const tab = (page, v) => page.evaluate((v) => (v === 'profile' ? document.getEle
 
 test('l’aperçu s’ouvre avec l’exemple, sans erreur, polices et images comprises', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await skipIntro(context);
   const { page, errors, failed } = await open(context);
   expect(await page.evaluate(() => document.fonts.check('800 16px Inter') && document.fonts.check('800 16px "Plus Jakarta Sans"'))).toBe(true);
   const broken = await page.evaluate(() => [...document.images].filter((i) => i.getAttribute('src') && i.complete && i.naturalWidth === 0).map((i) => i.src));
@@ -75,6 +76,7 @@ test('l’aperçu s’ouvre avec l’exemple, sans erreur, polices et images com
 
 test('repartir de zéro puis recharger l’exemple', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await skipIntro(context);
   const { page, errors } = await open(context);
   await tab(page, 'profile');
   await page.click('#apxBlank');

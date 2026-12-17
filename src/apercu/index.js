@@ -8,7 +8,8 @@ import { ask, toast } from '../training/ui/dom.js';
 
 const MODE = 'apercu:mode';
 
-function hasAppData() { return skeys().some((k) => k !== MODE); }
+// (les réglages de ce téléphone gardés dans localStorage, « grind:… » — thème, introduction vue — ne sont pas des données)
+function hasAppData() { return skeys().some((k) => k !== MODE && !k.startsWith('grind:')); }
 
 // Premier lancement (ou après « Recharger l'exemple ») : on remplit avec l'exemple
 export function seedIfEmpty() {

@@ -25,7 +25,15 @@ export function localFontsCss(baseUrl, dist = join(ROOT, process.env.DIST || 'di
   return css;
 }
 
-export async function offlineThirdParties(context, baseUrl) {
+// La cinématique de la première ouverture (src/lancement/) : déjà vue dans les tests, sauf dans ceux qui la
+// testent (tests/e2e/lancement.spec.js : { intro: true }). Une version très haute : elle le reste.
+export const INTRO_SEEN = JSON.stringify({ etat: 'vue', v: 999, t: 0 });
+export async function skipIntro(context) {
+  await context.addInitScript((v) => { try { if (!localStorage.getItem('grind:intro')) localStorage.setItem('grind:intro', v); } catch (e) { /* rien */ } }, INTRO_SEEN);
+}
+
+export async function offlineThirdParties(context, baseUrl, { intro = false } = {}) {
+  if (!intro) await skipIntro(context);
   const css = localFontsCss(baseUrl);
   await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: css }));
   await context.route('https://fonts.gstatic.com/**', (r) => r.abort());
@@ -35,7 +43,8 @@ export async function offlineThirdParties(context, baseUrl) {
 }
 
 // Données écrites dans localStorage avant le premier chargement de l'onglet (une seule fois).
-export async function seedLocalStorage(context, data) {
+export async function seedLocalStorage(context, data, { intro = false } = {}) {
+  if (!intro) await skipIntro(context);
   await context.addInitScript((d) => {
     try {
       if (sessionStorage.getItem('__seeded')) return;

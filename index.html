@@ -25,7 +25,10 @@
 .splash.out{opacity:0;visibility:hidden}.splash.out .splash-in{transform:scale(1.05)}
 @keyframes spBeat{0%,48%,100%{transform:scale(1)}12%{transform:scale(1.07)}24%{transform:scale(.99)}34%{transform:scale(1.04)}}
 @keyframes spIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.splash-h,.splash-w{animation:none;opacity:1}.splash,.splash-in{transition:none}}</style>
+@media (prefers-reduced-motion:reduce){.splash-h,.splash-w{animation:none;opacity:1}.splash,.splash-in{transition:none}}
+/* Thème sombre : l'écran de lancement aussi, pas d'éclair blanc à l'ouverture */
+html[data-theme=dark] .splash{background:radial-gradient(70% 42% at 50% 44%,rgba(155,107,255,.22),rgba(155,107,255,0) 70%),linear-gradient(180deg,#1C1925,#121017)}
+html[data-theme=dark] .splash-h{filter:drop-shadow(0 12px 26px rgba(139,92,246,.4))}</style>
 <script>
 // Thème : sombre par défaut, clair aux cerisiers ou automatique au choix (Profil). Posé avant le premier
 // affichage pour éviter un éclair de la mauvaise couleur ; tenu à jour par src/legacy/25-univers.js.
@@ -390,6 +393,7 @@ setTimeout(function(){document.documentElement.classList.remove("boot");var s=do
       <div class="pf-row" id="pfPersoRow" hidden><span class="pf-k">Mon personnage</span><span class="pf-s" id="pfPersoS">Aucun</span><button type="button" class="pf-b" id="pfPersoB">Créer</button></div>
       <div class="pf-row"><span class="pf-k">Mon profil</span><button type="button" class="pf-b" id="pfAvB">Créer</button></div>
       <div class="pf-row"><span class="pf-k">Coach</span><span class="pf-s" id="pfCoachS">Aucun</span><button type="button" class="pf-b" id="pfCoachB" aria-label="Choisir le coach">Choisir</button></div>
+      <div class="pf-row"><span class="pf-k">Introduction</span><span class="pf-s">La ville, la salle, Ren</span><button type="button" class="pf-b" id="pfIntroB" aria-label="Revoir l’introduction">Revoir</button></div>
       <!-- choix du personnage de l'accueil : caché tant que la création de personnage est mise de côté (AVATAR_ON) -->
       <div class="pf-row" id="pfHeroRow" hidden><span class="pf-k">Accueil</span><div class="seg2" id="pfHero" aria-label="Personnage de l’accueil"><button type="button" data-hero="illus">Illustré</button><button type="button" data-hero="avatar">Mon avatar</button></div></div>
     </div>
@@ -488,7 +492,7 @@ setTimeout(function(){document.documentElement.classList.remove("boot");var s=do
     <div class="mo-cw" aria-hidden="true"><img id="moChar" alt=""></div>
     <div class="mo-flash" aria-hidden="true"></div>
     <div class="mo-band"><div class="mo-band-in"><p class="mo-k" id="moK"></p><p class="mo-t1">Séance</p><p class="mo-t2">validée</p></div></div>
-    <div class="mo-xp"><div class="mo-xpr"><p class="mo-gain" id="moGain">+0 XP</p><p class="mo-lvl" id="moLvl" hidden>Niveau 1</p><p class="mo-rk" id="moRk" hidden><span class="rk-em" id="moRkEm" data-tier="c"><span class="rk-em-in"><span class="rk-em-k">Rang</span><span class="rk-em-l" id="moRkL">C</span></span></span><span class="mo-rk-t"><small>Nouveau rang</small><b id="moRkT">Confirmé</b></span></p></div><div class="mo-bar"><i id="moBar"></i></div></div>
+    <div class="mo-xp"><div class="mo-xpr"><p class="mo-gain" id="moGain">+0 XP</p><p class="mo-lvl" id="moLvl" hidden>Niveau 1</p><p class="mo-rk" id="moRk" hidden><span class="rk-em" id="moRkEm" data-tier="c"><span class="rk-em-in"><span class="rk-em-k">Rang</span><span class="rk-em-l" id="moRkL">C</span></span></span><span class="mo-rk-t"><small>Nouveau rang</small><b id="moRkT">Confirmé</b></span></p></div><div class="mo-bar"><i id="moBar"></i></div><div class="mo-ev" id="moEv" hidden></div></div>
     <button type="button" class="mo-btn" id="moBtn">Continuer</button>
     <button type="button" class="mo-btn mo-share" id="moShare" hidden>Partager</button>
   </div>

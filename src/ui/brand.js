@@ -17,8 +17,9 @@ export function brandMark({ size = 'm', text = true, cls = '' } = {}) {
     + '</span>';
 }
 
-// Écran de lancement : reste au moins le temps d'un battement, puis s'efface vers l'accueil.
-const SPLASH_MIN = 700;
+// Écran de lancement : reste au moins le temps d'un battement (0,45 s depuis l'ouverture), puis s'efface vers
+// l'accueil. Au moment où il s'efface, l'évènement « grind:splash-out » lance l'arrivée (src/legacy/28-lancement.js).
+const SPLASH_MIN = 450;
 export function splashOut() {
   const s = document.getElementById('splash');
   if (!s || s.dataset.out) return;
@@ -27,6 +28,7 @@ export function splashOut() {
   const wait = reduced ? 0 : Math.max(0, SPLASH_MIN - performance.now());
   setTimeout(() => {
     s.classList.add('out');
+    document.dispatchEvent(new CustomEvent('grind:splash-out'));
     setTimeout(() => s.remove(), reduced ? 0 : 480);
   }, wait);
 }

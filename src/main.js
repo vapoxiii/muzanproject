@@ -22,6 +22,7 @@ import './styles/perso.css';
 import './styles/sombre.css';
 import './styles/univers.css';
 import './styles/course.css';
+import './styles/lancement.css';
 
 import { applyWaitingUpdate, reloadIfStale, registerSW } from './core/pwa.js';
 import { initStorage, storageInfo } from './core/storage.js';

@@ -5,7 +5,7 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildData, FIXED_NOW } from '../fixtures/data-v1.js';
-import { ROOT, seedLocalStorage, showView, showSub, viewText, settle } from './helpers.js';
+import { ROOT, seedLocalStorage, showView, showSub, viewText, settle, skipIntro } from './helpers.js';
 import { serve } from '../../scripts/serve.mjs';
 
 test.use({ serviceWorkers: 'allow' });
@@ -58,6 +58,7 @@ test('une nouvelle version publiée s’applique au démarrage suivant', async (
   cpSync(join(ROOT, 'dist'), dir, { recursive: true });
   const srv = await serve({ root: dir });
   const context = await browser.newContext();
+  await skipIntro(context);
   const page = await context.newPage();
   await page.goto(srv.url + '/');
   await waitForSW(page);

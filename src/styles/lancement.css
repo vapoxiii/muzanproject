@@ -1,0 +1,99 @@
+/* ===== Lancement : la cinématique de la première ouverture (src/lancement/cinematique.js) =====
+   Toujours dans la nuit de Grind, quel que soit le thème : anthracite, violet en touches. Les mouvements sont
+   joués par l'API Web Animations (transformations et opacités seulement) ; ici, la mise en place et l'état de
+   départ de chaque calque. Sous l'écran de lancement (9999) et au-dessus de toute l'app. */
+.lc{position:fixed; inset:0; z-index:9990; overflow:hidden; background:#0E0C13; color:#F2EFF8;
+  -webkit-user-select:none; user-select:none; touch-action:none; -webkit-touch-callout:none}
+.lc-stage{position:absolute; inset:0; overflow:hidden}
+.lc-sh{position:absolute; inset:0; opacity:0}
+.lc-sh img{position:absolute; inset:0; width:100%; height:100%; max-width:none; object-fit:cover; will-change:transform}
+/* la route : le point de fuite au centre, la caméra avance vers lui */
+.lc-s1 img{object-position:49% 50%; transform-origin:49% 62%}
+.lc-s2 img{object-position:50% 50%; transform-origin:50% 44%}
+.lc-dark{position:absolute; inset:0; background:#08070C; opacity:.94}
+.lc-glow{position:absolute; inset:0; opacity:0; pointer-events:none;
+  background:radial-gradient(46% 34% at 60% 40%, rgba(155,107,255,.46), rgba(155,107,255,.12) 55%, rgba(155,107,255,0) 78%)}
+.lc-renw{position:absolute; left:0; right:0; bottom:-2%; height:84%; display:flex; justify-content:center; pointer-events:none}
+.lc-ren{display:block; height:100%; width:auto; max-width:none; flex:0 0 auto; opacity:0; transform-origin:62% 30%; will-change:transform,opacity}
+/* lisibilité des phrases : bords assombris, bas de l'écran plus sombre */
+.lc-vig{position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(130% 85% at 50% 42%, rgba(8,7,12,0) 52%, rgba(8,7,12,.55) 100%),
+    linear-gradient(180deg, rgba(8,7,12,.5) 0, rgba(8,7,12,0) 20%, rgba(8,7,12,0) 52%, rgba(8,7,12,.88) 100%)}
+/* la coupe : une bande sombre en diagonale, bordée d'un trait violet, comme l'espace entre deux cases */
+/* (150 % × 140 % de l'écran : assez pour le couvrir penchée, en portrait comme en paysage, sans calque démesuré) */
+.lc-cut{position:absolute; left:-25%; top:-20%; width:150%; height:140%; background:#0B0A0F;
+  box-shadow:inset 2px 0 0 rgba(155,107,255,.85), inset -2px 0 0 rgba(155,107,255,.85);
+  transform:translate3d(-110%,0,0) rotate(-14deg); will-change:transform; pointer-events:none}
+.lc-reduit .lc-cut{display:none}
+.lc-flash{position:absolute; inset:0; background:#EDE4FF; opacity:0; pointer-events:none}
+.lc-clock{position:absolute; left:0; top:0; width:1px; height:1px; opacity:0; pointer-events:none}
+
+/* les phrases : la voix de Ren, comme sa phrase de l'accueil (italique grasse, trait violet à gauche) */
+.lc-lines{position:absolute; left:max(26px, env(safe-area-inset-left, 0px)); right:max(26px, env(safe-area-inset-right, 0px));
+  bottom:calc(env(safe-area-inset-bottom, 0px) + 12vh); height:0}
+.lc-line{position:absolute; left:0; bottom:0; margin:0; padding:2px 0 18px 16px; max-width:13em;
+  font-family:var(--display); font-weight:800; font-style:italic; font-size:clamp(26px, 7.6vw, 36px); line-height:1.14;
+  letter-spacing:-.015em; color:#F7F4FF; text-wrap:balance; opacity:0; text-shadow:0 2px 22px rgba(0,0,0,.6); will-change:transform,opacity}
+.lc-line::before{content:''; position:absolute; left:0; top:7px; bottom:20px; width:3px; border-radius:2px; background:linear-gradient(180deg,#8B5CF6,#C3A6FF)}
+.lc-line::after{content:''; position:absolute; left:16px; bottom:4px; width:34px; height:3px; border-radius:2px; background:#9B6BFF; opacity:.75}
+.lc-line em{font-style:italic; color:#B994FF}
+
+.lc-skip{position:absolute; z-index:3; top:calc(env(safe-area-inset-top, 0px) + 12px); right:max(14px, env(safe-area-inset-right, 0px));
+  display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 16px 0 18px; border:1px solid rgba(255,255,255,.18);
+  border-radius:999px; background:rgba(14,12,19,.5); color:#F2EFF8; font:600 14.5px/1 'Inter', -apple-system, sans-serif;
+  letter-spacing:.01em; cursor:pointer; opacity:0}
+.lc-skip:focus-visible{outline:2px solid #B994FF; outline-offset:3px}
+.lc-skip svg{opacity:.8}
+
+/* ===== Moments : l'écran « Séance validée » (records de la séance, semaine validée) ===== */
+/* avec ces lignes, la bande « Séance validée » et Ren remontent juste assez pour que rien ne se chevauche (mesuré : --ev-h) */
+.moment.has-ev .mo-band{top:calc(min(51%, 100% - 420px) - var(--ev-h, 0px))}
+.moment.has-ev .mo-cw{height:calc(min(51%, 100% - 420px) - var(--ev-h, 0px) + 104px - env(safe-area-inset-top))}
+.mo-ev{display:flex; flex-direction:column; gap:8px; margin-top:14px}
+.mo-evi{position:relative; overflow:hidden; display:flex; align-items:center; gap:10px; margin:0; padding:9px 13px; border-radius:12px;
+  background:var(--tint); color:var(--txt); font-size:13.5px; line-height:1.3; animation:mPop .3s calc(1.22s + var(--i, 0) * .2s) ease-out both}
+.mo-evi > svg{flex:0 0 auto; color:var(--hot2)}
+.mo-evi b{font-weight:800; color:var(--hot2)}
+.mo-evi span{min-width:0}
+/* un reflet passe une fois sur la ligne */
+.mo-evi::after{content:''; position:absolute; inset:0; pointer-events:none; transform:translateX(-110%);
+  background:linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(196,168,255,.28) 50%, rgba(255,255,255,0) 70%);
+  animation:lcSweep .9s calc(1.42s + var(--i, 0) * .2s) ease-out both}
+
+/* ===== Moments hors séance : le bandeau du haut (src/lancement/banniere.js) ===== */
+.lmb{position:fixed; z-index:97; top:calc(env(safe-area-inset-top, 0px) + 10px); left:max(12px, env(safe-area-inset-left, 0px));
+  right:max(12px, env(safe-area-inset-right, 0px)); display:flex; justify-content:center; pointer-events:none}
+.lmb-b{pointer-events:auto; position:relative; overflow:hidden; display:flex; align-items:center; gap:12px; width:100%; max-width:400px;
+  min-height:58px; padding:9px 16px 9px 10px; border:1px solid rgba(155,107,255,.34); border-radius:18px; background:var(--elev);
+  color:var(--txt); box-shadow:var(--sh-float); text-align:left; font:inherit; cursor:pointer; animation:lmbIn .34s var(--ease) both}
+.lmb.out .lmb-b{animation:lmbOut .26s ease-in both}
+.lmb-tx{display:flex; flex-direction:column; gap:2px; min-width:0}
+.lmb-tx b{font-family:var(--display); font-weight:800; font-size:16px; line-height:1.15; color:var(--head)}
+.lmb-tx small{font-size:12.5px; font-weight:600; color:var(--muted)}
+.lmb-ic{flex:0 0 auto; display:grid; place-items:center}
+.lmb-ic-wk,.lmb-ic-lv{width:40px; height:40px; border-radius:50%; background:var(--grad); color:#fff; box-shadow:0 6px 16px rgba(139,92,246,.35)}
+.lmb-ic-lv{display:flex; flex-direction:column; justify-content:center; align-items:center; gap:0}
+.lmb-ic-lv small{font-size:8.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; opacity:.85; line-height:1}
+.lmb-ic-lv b{font-family:var(--display); font-weight:800; font-size:16px; line-height:1}
+.lmb-sw{position:absolute; inset:0; pointer-events:none; transform:translateX(-110%);
+  background:linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(155,107,255,.24) 50%, rgba(255,255,255,0) 70%);
+  animation:lcSweep .9s .3s ease-out both}
+
+/* ===== Course : « Nouveau record » dans le bilan, juste après la sortie ===== */
+.rs-prs{position:relative; overflow:hidden; animation:mPop .34s .25s ease-out both}
+.rs-prs::after{content:''; position:absolute; inset:0; pointer-events:none; transform:translateX(-110%);
+  background:linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(196,168,255,.3) 50%, rgba(255,255,255,0) 70%);
+  animation:lcSweep 1s .55s ease-out both}
+
+@keyframes lcSweep{from{transform:translateX(-110%)} to{transform:translateX(110%)}}
+@keyframes lmbIn{from{opacity:0; transform:translateY(-14px)} to{opacity:1; transform:none}}
+@keyframes lmbOut{to{opacity:0; transform:translateY(-8px)}}
+@keyframes lcFade{from{opacity:0} to{opacity:1}}
+@keyframes lcFadeOut{to{opacity:0}}
+
+@media (prefers-reduced-motion:reduce){
+  .lmb-b{animation:lcFade .2s ease-out both}
+  .lmb.out .lmb-b{animation:lcFadeOut .2s ease-in both}
+  .lmb-sw,.mo-evi::after,.rs-prs::after{display:none}
+  .rs-prs{animation:none}
+}

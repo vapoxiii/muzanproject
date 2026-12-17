@@ -39,6 +39,7 @@ function legacyApp() {
           "import * as RUN from '/src/run/index.js';\n" +
           "import * as RUNUI from '/src/run/ui.js';\n" +
           "import * as HEALTH from '/src/health/index.js';\n" +
+          "import * as LCH from '/src/lancement/index.js';\n" +
           "import { MASTER_IMG_URLS } from '/src/assets/master/index.js';\n"
         ),
       });

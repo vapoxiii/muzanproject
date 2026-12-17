@@ -3,7 +3,7 @@
 // modifications propagées, IA avec quota, photos, hors ligne, déconnexion, suppression.
 import { test, expect } from '@playwright/test';
 import { buildData, FIXED_NOW, dayStr, weekKey } from '../fixtures/data-v1.js';
-import { seedLocalStorage, showView, showSub, viewText, collectErrors, settle, VIEWS, openSession } from '../e2e/helpers.js';
+import { seedLocalStorage, showView, showSub, viewText, collectErrors, settle, VIEWS, openSession, skipIntro } from '../e2e/helpers.js';
 
 const APP = () => process.env.MS_CLOUD_APP;
 const STACK = () => process.env.MS_STACK;
@@ -13,6 +13,7 @@ const api = async (path, init) => (await fetch(STACK() + path, init)).json();
 async function phone(browser, { seed } = {}) {
   const context = await browser.newContext({ acceptDownloads: true });
   await context.route('https://**', (r) => r.abort());          // rien d'extérieur pendant les tests
+  await skipIntro(context);
   if (seed) await seedLocalStorage(context, seed);
   const page = await context.newPage();
   await page.clock.setFixedTime(FIXED_NOW);

@@ -306,6 +306,25 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   filtre de Kalman ; bilan : mesures lissées sur une fenêtre centrée, sans retard).
 - **Apple Santé / Health Connect, Apple Watch** : préparés pour l’app native, invisibles dans la web
   app — voir `docs/APP-NATIVE.md`.
+- **Lancement** : à la première ouverture sur un téléphone, une cinématique d’environ 8,7 s — la route de
+  nuit vers la ville (« Chaque jour, la même route. »), une coupe en diagonale comme entre deux cases de
+  manga, la salle dont les néons s’allument (« La même salle. »), Ren de dos qui se retourne (« Mais toi,
+  tu changes. ») — puis l’app telle qu’elle est : l’onboarding, où Ren se présente, ou l’accueil. *Passer*
+  (ou Échap) mène tout de suite à l’app. Elle ne revient plus ensuite (état « vue » ou « passée » gardé sur
+  le téléphone, clé `grind:intro`, jamais synchronisée), sauf *Profil → Introduction → Revoir*. Images de
+  l’app seulement (décors du thème sombre, Ren « dans la zone »), transformations et opacités seulement ;
+  images indisponibles : l’app s’ouvre normalement et la cinématique attendra le lancement suivant. Aux
+  ouvertures suivantes : l’écran de lancement (sombre en thème sombre, 0,45 s au moins) s’efface pendant que
+  l’accueil fait son entrée habituelle, en moins de 1,5 s, sans rien bloquer. Réglage iOS *Réduire les
+  animations* : la cinématique en fondus (6 s), sans zoom ni coupe. Code dans `src/lancement/`, branchements
+  dans `src/legacy/28-lancement.js`, styles dans `src/styles/lancement.css`.
+- **Moments de progression** (une fois chacun, liés à de vraies actions, jamais au démarrage ni au retour sur
+  un écran) : une séance validée garde son écran *Séance validée* (XP, niveau, nouveau rang) et y ajoute les
+  records de la séance et *Semaine validée* quand la semaine passe 60 % (la règle de la série) ; hors séance
+  (sport, natation, protéines, créatine), un bandeau discret en haut annonce un nouveau rang, une semaine
+  validée ou un niveau, avec les XP gagnées, puis s’efface (le toucher ouvre la Progression) ; pour une
+  course, la ligne *Nouveau record* du bilan s’anime. Les moments déjà montrés sont retenus sur le téléphone
+  (`grind:moments`) : décocher puis recocher ne les rejoue pas.
 
 ## 4. Développer
 
@@ -323,13 +342,14 @@ Structure :
 |---|---|
 | `index.html` | balisage de l’app (l’accueil du personnage, les parties et leurs catégories, la maison) |
 | `src/main.js` | démarrage : stockage, reprise, compte, puis l’app |
-| `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social, frigo, salle de Training, Mon univers, personnage, course GPS, Apple Santé). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes), `FRG` (frigo), `SOC` (cartes du Social), `RUN` et `RUNUI` (course GPS) et `HEALTH` (Apple Santé). |
+| `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social, frigo, salle de Training, Mon univers, personnage, course GPS, Apple Santé, lancement et moments). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes), `FRG` (frigo), `SOC` (cartes du Social), `RUN` et `RUNUI` (course GPS), `HEALTH` (Apple Santé) et `LCH` (lancement et moments). |
 | `src/training/` | bibliothèque d’exercices et leurs cibles (portion, fonction : `exercises.js`), programme (`program.js`), programme du coach : types, séances par cible, dosage, remplaçants de la même cible (`coach.js`), semaine enregistrée avec l’instantané de son programme (`week.js`), séries, conseil de charge et records (`log.js`), catalogue des sports et leur dépense (`sports.js`), minuteur de repos (`rest.js`) ; `ui/` : constructeur, catalogue et réglages des sports, questions du coach, curseurs, fenêtres, écran de repos (`rest.js` ; ses huit éléments — salle, Ren, boîtier, écran de la montre, décompte, commandes, avancée, carte de la suite — se règlent chacun dans `training.css`, « Écran de repos ») |
 | `src/core/` | stockage (`storage.js`), fusion (`merge.js`), photos, sauvegarde, compte (`auth.js`), synchronisation (`sync.js`, `remote.js`, `cloud.js`), IA (`ai.js`), service worker (`pwa.js`), scanner (`quagga.js`) |
 | `src/nutrition/frigo/` | le frigo : bibliothèque des produits illustrés, leurs catégories et compartiments, reconnaissance d’un aliment par son nom (`bibliotheque.js`), plan du frigo mesuré sur l’image du fond (`plan.js`), taille et position d’un produit (`placement.js`), usages des 30 derniers jours (`usage.js`), choix et rangement de l’inventaire, retouches à la main (`inventaire.js`) ; `images.json` et `calques.json` sont écrits par `scripts/frigo.py` |
 | `src/social/` | le Social : accès au serveur (`api.js`), cartes partagées (`cards.js`) |
 | `src/run/` | course GPS (`RUN`, `RUNUI` dans le code d’origine) : géométrie et encodage du tracé (`geo.js`), enregistrement point par point (`track.js`), bilan, splits, meilleurs efforts, fiche enregistrée (`stats.js`), records et semaines (`history.js`), GPS, écran allumé et voix (`gps.js`), carte MapLibre/OpenFreeMap ou SVG (`map.js`, `carte.js` chargé à la demande), écrans (`ui.js`) ; branchement dans `src/legacy/26-course.js` |
 | `src/health/` | Apple Santé / Health Connect (`HEALTH`, app native seulement) : lecture (`index.js`), traduction des entraînements de la montre en courses et en calories (`map.js`) ; branchement dans `src/legacy/27-sante.js` |
+| `src/lancement/` | lancement de l’app et moments de progression (`LCH` dans le code d’origine) : état de la cinématique et mode du lancement (`etat.js`), la cinématique, son minutage et « Passer » (`cinematique.js`), événements de progression, bandeau et déjà-vus (`moments.js`, `banniere.js`) ; branchement dans `src/legacy/28-lancement.js` |
 | `ios/`, `android/` | coques natives Capacitor, prêtes mais pas publiées (`docs/APP-NATIVE.md`) |
 | `src/home/` | roue de l’accueil : les six parts, la part sous le doigt, la taille selon l’écran, les gestes (toucher, glisser, clavier) (`wheel.js`) |
 | `src/styles/` | `app.css` (système visuel : jetons de couleur, typographie, composants partagés — surtitre, en-tête de section, statut, barre, tuiles —, pages), `training.css` (séance, constructeur, curseurs), `cloud.css` (compte), `social.css` (Social), `frigo.css` (frigo) |
@@ -367,7 +387,8 @@ npm run build && npm run test:e2e
                        # avec Ren (séances proposées ou vides), séries et minuteur, écran de repos
                        # (horloge simulée), Training au jour le jour (proposition de Ren selon le
                        # jour, cartes, séance ouverte), la salle (ambiance, horloge, tableau, objets),
-                       # glucides et lipides, scanner (caméra
+                       # lancement (cinématique, Passer, mouvement réduit, hors ligne, arrivée rapide)
+                       # et moments de progression, glucides et lipides, scanner (caméra
                        # simulée qui montre un code-barres), illustrations
 CAPTURES=1 npx playwright test tests/e2e/zz-salle-shots.spec.js
                        # captures de la salle de Training : jour, coucher, nuit, séances, objectifs
