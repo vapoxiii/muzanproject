@@ -100,10 +100,17 @@ function renderCourseCard(){
   const box=document.getElementById('spCourse'); if(!box)return;
   const runs=courseRuns(), w=RUN.weekTotals(runs,Date.now());
   const sub=runs.length?(w.n?RUN.fmtKm(w.dist,1)+' km cette semaine':RUNUI.lastRunLine(runs)):'Parcours, allure et records';
-  box.innerHTML='<button type="button" class="sp-run" data-act="course"><span class="sp-run-ic" aria-hidden="true">'+TR.sportIcon(TR.sportById('course'),22)+'</span>'
-    +'<span class="sp-run-t"><b>Course GPS</b><small>'+esc(sub)+'</small></span><span class="sp-run-go">Démarrer</span></button>';
+  // la carte ouvre la présentation (Course) ; « Démarrer », à part, lance tout de suite la préparation du départ
+  box.innerHTML='<div class="sp-run-w"><button type="button" class="sp-run" data-act="course"><span class="sp-run-ic" aria-hidden="true">'+TR.sportIcon(TR.sportById('course'),22)+'</span>'
+    +'<span class="sp-run-t"><b>Course GPS</b><small>'+esc(sub)+'</small></span></button>'
+    +'<button type="button" class="sp-run-go" data-act="start" aria-label="Démarrer une course">Démarrer</button></div>';
 }
-document.getElementById('spCourse').addEventListener('click',e=>{ if(e.target.closest('[data-act="course"]'))openCourse('sports'); });
+// « Démarrer » : la préparation du départ (GPS, type de sortie, compte à rebours), comme dans Course ;
+// l'enregistreur ne s'ouvre qu'une fois (src/run/ui.js), un double toucher ne lance rien de plus
+document.getElementById('spCourse').addEventListener('click',e=>{
+  if(e.target.closest('[data-act="start"]')){ RUNUI.openRecorder(courseCtx()); return; }
+  if(e.target.closest('[data-act="course"]'))openCourse('sports');
+});
 
 // Accès : la tuile du jour (accueil) et la carte du jour (Training) d'une sortie de course mènent à Course
 const _gsC=goSession; goSession=function(target){

@@ -28,8 +28,11 @@
     /* bas de l'écran : la barre d'accueil d'iOS ; à zéro quand le système la réserve déjà (html.pwa-short) */
     --sab:env(safe-area-inset-bottom, 0px);
     --display:'Plus Jakarta Sans','Inter',-apple-system,sans-serif;
+    /* halo derrière les petits textes posés sur le décor (sous-titres, onglets) : il les détache des fleurs */
+    --halo:0 0 1px rgba(246,243,252,.95), 0 0 3px rgba(246,243,252,.95), 0 0 9px rgba(246,243,252,.9);
+    --vh-sub:#5B5476;        /* sous-titre des en-têtes : un peu plus foncé que --muted, lisible sur le décor */
     /* fond (essai) : ciel lavande, branche de cerisier en haut à droite (fondue sous les titres), collines en bas */
-    --sky:linear-gradient(100deg, rgba(246,243,252,.94) 0%, rgba(246,243,252,.6) 32%, rgba(246,243,252,0) 56%) 0 0 / 100% 230px no-repeat,
+    --sky:linear-gradient(100deg, rgba(246,243,252,.94) 0%, rgba(246,243,252,.72) 40%, rgba(246,243,252,0) 74%) 0 0 / 100% 250px no-repeat,
       url('../assets/img/fond-sakura.webp') 50% -34px / 100% auto no-repeat,
       linear-gradient(180deg, #E4D4FA 0, #F3EDFD 45%, #FCF9FE 80%);
   }
@@ -88,16 +91,16 @@
   .view:not(#v-home){padding-bottom:28px}
   .vh{position:relative; padding:2px 0 20px}
   .vh-t{margin:0; font-family:var(--display); font-weight:800; font-size:31.1px; line-height:1.09; letter-spacing:-.02em}
-  .vh-s{margin:7px 0 0; font-size:14px; font-weight:500; line-height:1.4; color:var(--muted); font-variant-numeric:tabular-nums}
+  .vh-s{margin:7px 0 0; font-size:14px; font-weight:500; line-height:1.4; color:var(--vh-sub, var(--muted)); font-variant-numeric:tabular-nums; text-shadow:var(--halo, none)}
   .vh-act{position:absolute; right:0; top:0; display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:0 15px; border:0; border-radius:999px; background:var(--surf2); color:var(--txt); font-size:13.5px; font-weight:650; cursor:pointer}
   .vh-act svg{color:var(--hot2)}
   .vh-act:active{transform:scale(.96)}
 
   .sub{display:flex; gap:26px; margin:0 0 24px; border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:none}
   .sub::-webkit-scrollbar{display:none}
-  .sub [role="tab"]{position:relative; flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0; border:0; background:none; color:var(--muted); font-size:15px; font-weight:600; cursor:pointer; transition:color .15s ease}
-  .sub [role="tab"][aria-selected="true"]{color:var(--txt)}
-  .sub [role="tab"][aria-selected="true"]::after{content:''; position:absolute; left:0; right:0; bottom:-1px; height:2px; border-radius:2px; background:var(--grad)}
+  .sub [role="tab"]{position:relative; flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0; border:0; background:none; color:var(--muted); font-size:15px; font-weight:600; cursor:pointer; transition:color .15s ease; text-shadow:var(--halo, none)}
+  .sub [role="tab"][aria-selected="true"]{color:var(--head)}   /* même graisse : les onglets ne bougent pas quand on change */
+  .sub [role="tab"][aria-selected="true"]::after{content:''; position:absolute; left:0; right:0; bottom:-1px; height:3px; border-radius:2px; background:var(--grad)}
   .sub [role="tab"]:focus-visible{outline-offset:-2px}
   .sub-dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--hot2)}
   .panel{animation:panelIn .2s ease both}
@@ -171,7 +174,7 @@
   .rk-em{position:relative; display:inline-grid; height:34px; --c1:#B28CF6; --c2:#7B4DE6; --fill1:#5B33B8; --fill2:#3E2385}
   .rk-em::before{content:''; position:absolute; inset:0; background:linear-gradient(135deg,var(--c1),var(--c2)); clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%)}
   .rk-em-in{position:relative; display:flex; align-items:center; gap:6px; height:30px; margin:2px; padding:0 13px 0 14px; background:linear-gradient(180deg,var(--fill1),var(--fill2)); clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%)}
-  .rk-em-k{font-family:var(--display); font-weight:700; font-size:9.5px; line-height:1; letter-spacing:.04em; text-transform:uppercase; color:rgba(255,255,255,.78)}
+  .rk-em-k{font-family:var(--display); font-weight:700; font-size:12px; line-height:1; letter-spacing:.03em; text-transform:uppercase; color:rgba(255,255,255,.82)}
   .rk-em-l{font-family:var(--display); font-weight:800; font-size:17px; line-height:1; color:#fff}
   .rk-em[data-tier="e"]{--c1:#C9C4D8; --c2:#9C95B2; --fill1:#8A83A3; --fill2:#6B6485}
   .rk-em[data-tier="a"]{--fill1:#6A3FD9; --fill2:#4A26A8}
@@ -506,7 +509,7 @@
   .tc-cov.pat b{position:absolute; right:12px; top:50%; font-family:var(--display); font-weight:800; font-size:47.4px; line-height:1; letter-spacing:-.02em; white-space:nowrap; color:transparent; -webkit-text-stroke:1.2px rgba(197,163,255,.5); transform:translate(50%,-50%) rotate(-90deg) translateY(-50%); transform-origin:50% 50%}
   .tc-cov.pat b.long{font-size:46px}
   .tc-tx{position:absolute; left:0; top:0; bottom:0; width:70%; display:flex; flex-direction:column; justify-content:flex-end; gap:2px; padding:14px 0 14px 16px}
-  .tc-st{align-self:flex-start; display:inline-flex; align-items:center; gap:5px; margin-bottom:auto; padding:5px 9px; border-radius:999px; font-size:10.5px; font-weight:800; line-height:1.1; letter-spacing:.07em; text-transform:uppercase}
+  .tc-st{align-self:flex-start; display:inline-flex; align-items:center; gap:5px; margin-bottom:auto; padding:5px 9px; border-radius:999px; font-size:12px; font-weight:800; line-height:1.1; letter-spacing:.05em; text-transform:uppercase}
   .tc-st.today{background:var(--hot1); color:#fff}
   .tc-st.done{background:rgba(38,24,82,0.12); color:var(--txt)}
   .tc-st.later,.tc-st.bonus,.tc-st.rest{background:rgba(246,244,251,.55); box-shadow:inset 0 0 0 1px var(--line2); color:var(--muted)}
@@ -627,7 +630,7 @@
   #trHub.sl-on .tc-n{font-size:24px; color:#fff}
   #trHub.sl-on .tc-sub{font-size:13px; color:rgba(255,255,255,.92)}
   #trHub.sl-on .tc-meta{font-size:12px; color:rgba(255,255,255,.68)}
-  #trHub.sl-on .tc-st{padding:4px 8px; font-size:10px}
+  #trHub.sl-on .tc-st{padding:4px 8px; font-size:12px; letter-spacing:.03em}   /* 12 px au moins : une info qu'on lit */
   #trHub.sl-on .tc-st.done{background:rgba(255,255,255,.16); color:#fff}
   #trHub.sl-on .tc-st.later,#trHub.sl-on .tc-st.bonus,#trHub.sl-on .tc-st.rest{background:rgba(255,255,255,.1); box-shadow:inset 0 0 0 1px rgba(255,255,255,.16); color:rgba(255,255,255,.84)}
   #trHub.sl-on .tc-st.late{background:rgba(197,163,255,.2); color:#E2D3FF}
@@ -784,7 +787,7 @@
   .qty button{width:32px; height:36px; padding:0; border:0; border-radius:999px; background:none; color:var(--muted); font-size:17px; font-weight:500; cursor:pointer}
   .qty button:active{color:var(--txt); background:rgba(38,24,82,0.06)}
   .qty span{min-width:22px; text-align:center; font-size:14px; font-weight:650; font-variant-numeric:tabular-nums}
-  .mx{flex:0 0 auto; width:36px; height:36px; margin-right:-6px; padding:0; border:0; border-radius:50%; background:none; color:var(--muted2); font-size:12px; cursor:pointer}
+  .mx{flex:0 0 auto; width:44px; height:44px; margin:0 -10px 0 6px; padding:0; border:0; border-radius:50%; background:none; color:var(--muted2); font-size:12px; cursor:pointer}   /* 44 px, écarté du + */
   .mx:active{background:rgba(38,24,82,0.06)}
   .quickrow{display:flex; gap:8px; overflow-x:auto; margin:14px -16px 0; padding:2px 16px 4px; scrollbar-width:none; -webkit-overflow-scrolling:touch}
   .quickrow::-webkit-scrollbar{display:none}
@@ -903,7 +906,7 @@
   .hist .h-d{width:58px; flex:0 0 auto; color:var(--muted); font-weight:500; font-variant-numeric:tabular-nums}
   .hist .hv{flex:1; min-width:0; font-weight:600; font-variant-numeric:tabular-nums}
   .hist .hv-t{color:var(--muted); font-weight:500}
-  .hist .hx{flex:0 0 auto; width:34px; height:34px; padding:0; border:0; border-radius:50%; background:none; color:var(--muted2); font-size:13px; cursor:pointer}
+  .hist .hx{flex:0 0 auto; width:44px; height:44px; margin-right:-10px; padding:0; border:0; border-radius:50%; background:none; color:var(--muted2); font-size:13px; cursor:pointer}
 
   .wkb-sub{margin:0 0 16px; font-size:13.5px; font-weight:500; color:var(--muted)}
   .wkb-body{display:flex; align-items:flex-end; gap:20px}

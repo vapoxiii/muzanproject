@@ -41,8 +41,18 @@ function foodById(id){ return foodlib.find(f=>f.id===id); }
 function dayEntries(){ return foodlog[selDateStr()]||[]; }
 function setDayEntries(arr){ const k=selDateStr(); if(arr.length)foodlog[k]=arr; else delete foodlog[k]; saveFoodlog(); }
 function logFood(id){ const arr=dayEntries().slice(); const e=arr.find(x=>x.fid===id); if(e)e.q++; else arr.push({fid:id,q:1}); setDayEntries(arr); renderMeals(); }
-function chgQty(id,dq){ let arr=dayEntries().slice(); const e=arr.find(x=>x.fid===id); if(!e)return; e.q+=dq; if(e.q<=0)arr=arr.filter(x=>x.fid!==id); setDayEntries(arr); renderMeals(); }
-function rmFood(id){ setDayEntries(dayEntries().filter(x=>x.fid!==id)); renderMeals(); }
+function chgQty(id,dq){ let arr=dayEntries().slice(); const i=arr.findIndex(x=>x.fid===id), e=arr[i]; if(!e)return; const before={...e}; e.q+=dq; if(e.q<=0)arr=arr.filter(x=>x.fid!==id); setDayEntries(arr); renderMeals(); if(e.q<=0)undoMeal(selDateStr(),before,i); }
+function rmFood(id){ const arr=dayEntries(), i=arr.findIndex(x=>x.fid===id); if(i<0)return; const e={...arr[i]}; setDayEntries(arr.filter(x=>x.fid!==id)); renderMeals(); undoMeal(selDateStr(),e,i); }
+// Un aliment retiré du jour (✕, ou − jusqu'à zéro) : 5 s pour l'annuler. Il revient dans son jour, à sa place,
+// avec sa quantité ; s'il a été remis entre-temps, rien n'est ajouté (pas de doublon).
+function undoMeal(k,e,i){
+  const snap=JSON.parse(JSON.stringify(e));
+  TRUI.undoToast({ kind:'aliment', one:'Aliment retiré', many:n=>n+' aliments retirés', undo:()=>{
+    const cur=(foodlog[k]||[]).slice();
+    if(cur.some(x=>x.fid===snap.fid))return;
+    cur.splice(Math.min(i,cur.length),0,snap); foodlog[k]=cur; saveFoodlog(); renderMeals();
+  }});
+}
 function hasMac(f){ return f.g!=null&&f.l!=null; }
 function dayTotals(){ let k=0,p=0,g=0,l=0,miss=0; dayEntries().forEach(e=>{ const f=foodById(e.fid); if(f){ k+=f.k*e.q; p+=f.p*e.q; if(hasMac(f)){ g+=f.g*e.q; l+=f.l*e.q; } else miss++; } }); return {k:Math.round(k),p:Math.round(p),g:Math.round(g),l:Math.round(l),miss:miss}; }
 // « P 15 · G 6 · L 0,3 » : protéines, glucides, lipides d'une quantité (grammes) ; arrondis au gramme

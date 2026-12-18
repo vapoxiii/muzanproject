@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { INTRO_KEY, INTRO_VERSION, readIntro, introDue, saveIntro, launchMode } from '../../src/lancement/etat.js';
 import { fullTracks, reducedTracks, toKeyframes, TIMING, INTRO_TEXT } from '../../src/lancement/cinematique.js';
-import { progressEvents, bannerFor, recordsLine, weekLine, seenStore, WEEK_OK } from '../../src/lancement/moments.js';
+import { progressEvents, bannerFor, recordsLine, weekLine, seenStore, WEEK_OK, momentHold, MOMENT_MS } from '../../src/lancement/moments.js';
 
 function fakeLS(init = {}) {
   const m = new Map(Object.entries(init));
@@ -114,5 +114,33 @@ describe('moments de progression', () => {
     expect(recordsLine([{ n: 'Squat', txt: '100 kg × 8' }])).toEqual({ title: 'Record', text: 'Squat · 100 kg × 8' });
     expect(recordsLine([{ n: 'Squat', txt: 'a' }, { n: 'RDL', txt: 'b' }, { n: 'Leg curl', txt: 'c' }])).toEqual({ title: '3 records', text: 'Squat, RDL…' });
     expect(weekLine(4)).toEqual({ title: 'Semaine validée', text: 'Série de 4 semaines' });
+  });
+});
+
+// Chantier 2, lot 1 (R4) : « Séance validée » reste affiché le temps le plus long de ce qu'il montre
+describe('durée de « Séance validée »', () => {
+  it('séance classique : 3,8 s ; une ligne de plus (record ou semaine) : 4,7 s ; les deux : 5,6 s', () => {
+    expect(momentHold()).toBe(3800);
+    expect(momentHold({ lines: 0 })).toBe(3800);
+    expect(momentHold({ lines: 1 })).toBe(4700);
+    expect(momentHold({ lines: 2 })).toBe(5600);
+  });
+  it('avec Partager : jamais moins de 6,5 s, même avec des lignes (la régression du chantier 1)', () => {
+    expect(momentHold({ share: true })).toBe(MOMENT_MS.share);
+    expect(momentHold({ lines: 1, share: true })).toBe(6500);
+    expect(momentHold({ lines: 2, share: true })).toBe(6500);
+  });
+  it('le plus long l’emporte, quel que soit l’élément', () => {
+    for (let lines = 0; lines <= 6; lines++) for (const share of [false, true]) {
+      const t = momentHold({ lines, share });
+      expect(t).toBeGreaterThanOrEqual(MOMENT_MS.base + MOMENT_MS.line * lines);
+      if (share) expect(t).toBeGreaterThanOrEqual(MOMENT_MS.share);
+      expect(t).toBe(Math.max(MOMENT_MS.base + MOMENT_MS.line * lines, share ? MOMENT_MS.share : 0));
+    }
+    expect(momentHold({ lines: 5, share: true })).toBe(8300);          // beaucoup à lire : plus que Partager
+  });
+  it('une valeur absurde ne raccourcit rien', () => {
+    expect(momentHold({ lines: -3 })).toBe(3800);
+    expect(momentHold({ lines: -3, share: true })).toBe(6500);
   });
 });

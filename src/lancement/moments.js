@@ -66,6 +66,14 @@ export function recordsLine(recs) {
   return { title: plural(recs.length, 'record', 'records'), text: names + (recs.length > 2 ? '…' : '') };
 }
 
+// Combien de temps l'écran « Séance validée » reste affiché : le plus long de ce qu'il montre.
+// 3,8 s de base ; 6,5 s quand Partager est proposé (src/legacy/21-social.js) ; 0,9 s de plus par ligne
+// ajoutée (record, semaine validée). Il se ferme toujours d'un toucher avant.
+export const MOMENT_MS = { base: 3800, share: 6500, line: 900 };
+export function momentHold({ lines = 0, share = false } = {}) {
+  return Math.max(MOMENT_MS.base + MOMENT_MS.line * Math.max(0, lines), share ? MOMENT_MS.share : MOMENT_MS.base);
+}
+
 export function weekLine(streak) {
   return { title: 'Semaine validée', text: streak > 1 ? 'Série de ' + plural(streak, 'semaine', 'semaines') : 'Ta série commence' };
 }

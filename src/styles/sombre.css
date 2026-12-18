@@ -7,6 +7,7 @@
     --bg:#17151D; --surf:#211E29; --surf2:#2B2735; --surf3:#3A3546; --elev:#221F2B; --card:#211E29;
     --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.13);
     --txt:#F2EFF8; --head:#F7F4FF; --muted:#A49DB5; --muted2:#7F7893;
+    --vh-sub:#B8B2C9;
     --hot1:#9B6BFF; --hot2:#9B6BFF; --ink:#FFFFFF;
     --tint:rgba(155,107,255,.18); --tint2:rgba(155,107,255,.14);
     --grad:linear-gradient(90deg,#8B5CF6,#C3A6FF);
@@ -22,6 +23,14 @@
   html[data-theme="dark"][data-view="body"]{--scene:url('../assets/img/theme/chambre.webp')}
   html[data-theme="dark"][data-view="progress"], html[data-theme="dark"][data-view="social"]{--scene:url('../assets/img/theme/rooftop.webp')}
   html[data-theme="dark"][data-view="profile"]{--scene:url('../assets/img/theme/vestiaire.webp')}
+  /* Titres et onglets lisibles sur les décors (Progression et Social : les fleurs du rooftop) : comme dans le thème
+     clair, un voile léger à gauche, sous l'en-tête, qui laisse le décor intact à droite et plus bas. Pas sur l'accueil. */
+  html[data-theme="dark"]:not([data-view="home"]){
+    --sky:linear-gradient(100deg, rgba(23,21,29,.8) 0%, rgba(23,21,29,.55) 36%, rgba(23,21,29,0) 66%) 0 0 / 100% 250px no-repeat,
+      linear-gradient(180deg, rgba(23,21,29,.18) 0, rgba(23,21,29,.5) 24%, rgba(23,21,29,.9) 44%, #17151D 58%) 0 0 / 100% 100% no-repeat,
+      var(--scene) 50% 0 / 100% auto no-repeat, #17151D;
+    --halo:0 1px 2px rgba(0,0,0,.55), 0 0 12px rgba(23,21,29,.9);
+  }
   html[data-theme="dark"]{background:#17151D}
   html[data-theme="dark"] body{background:transparent; color:var(--txt)}
 

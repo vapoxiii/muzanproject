@@ -110,8 +110,9 @@ function lchMomentBeats(id, ev) {
   const mo = document.getElementById('moment'), band = mo && mo.querySelector('.mo-band'), xpb = mo && mo.querySelector('.mo-xp');
   if (mo) { mo.style.setProperty('--ev-h', '0px'); mo.classList.toggle('has-ev', !!items.length); }
   if (items.length && band && xpb) { const need = band.offsetTop + band.offsetHeight + 36 - xpb.offsetTop; if (need > 0) mo.style.setProperty('--ev-h', Math.ceil(need) + 'px'); }
-  // plus à lire : l'écran reste un peu plus longtemps (il se ferme toujours d'un toucher)
-  if (items.length) { clearTimeout(moTimer); moTimer = setTimeout(hideMoment, 3800 + 900 * items.length); }
+  // plus à lire : l'écran reste plus longtemps, mais jamais moins que ce que prévoit Partager (21-social.js) ;
+  // il se ferme toujours d'un toucher
+  if (items.length) { clearTimeout(moTimer); moTimer = setTimeout(hideMoment, LCH.momentHold({ lines: items.length, share: !!(mo && mo.classList.contains('can-share')) })); }
 }
 
 try { lchPrev = lchSnap(); } catch (e) { console.error(e); }

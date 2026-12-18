@@ -97,6 +97,34 @@ export function ask({ title, text = '', ok = 'Confirmer', cancel = 'Annuler', da
   });
 }
 
+// « Supprimé · Annuler » : 5 s pour revenir en arrière, sans question avant de supprimer.
+// La suppression est déjà enregistrée ; « Annuler » appelle undo(), qui la défait. Les suppressions du même
+// genre faites pendant ces 5 s s'ajoutent (« 2 aliments retirés ») et « Annuler » les défait toutes, de la
+// dernière à la première ; une suppression d'un autre genre rend les précédentes définitives. Sans geste,
+// la bulle s'efface et la suppression reste.
+let undoS = null, undoT = null;
+function undoHide() {
+  clearTimeout(undoT); undoS = null;
+  const t = document.getElementById('trUndo'); if (t) t.classList.remove('on');
+}
+export function undoToast({ kind = '', one = 'Élément supprimé', many = null, undo = () => {}, ms = 5000 } = {}) {
+  let t = document.getElementById('trUndo');
+  if (!t) {
+    t = el('<div id="trUndo" class="tr-toast tr-undo" role="status" aria-live="polite"><span class="tr-undo-t"></span><button type="button" class="tr-undo-b">Annuler</button></div>');
+    document.body.appendChild(t);
+    t.querySelector('.tr-undo-b').addEventListener('click', () => {
+      const s = undoS; undoHide();
+      if (s) for (const f of s.fns.slice().reverse()) { try { f(); } catch (e) { console.error(e); } }
+    });
+  }
+  if (!undoS || undoS.kind !== kind) undoS = { kind, fns: [] };
+  undoS.fns.push(undo);
+  const n = undoS.fns.length;
+  t.querySelector('.tr-undo-t').textContent = n > 1 && many ? many(n) : one;
+  t.classList.remove('on'); void t.offsetWidth; t.classList.add('on');
+  clearTimeout(undoT); undoT = setTimeout(undoHide, ms);
+}
+
 // Petit message en bas de l'écran
 let toastT = null;
 export function toast(msg) {
