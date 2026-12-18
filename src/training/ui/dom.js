@@ -98,16 +98,25 @@ export function ask({ title, text = '', ok = 'Confirmer', cancel = 'Annuler', da
 }
 
 // « Supprimé · Annuler » : 5 s pour revenir en arrière, sans question avant de supprimer.
-// La suppression est déjà enregistrée ; « Annuler » appelle undo(), qui la défait. Les suppressions du même
-// genre faites pendant ces 5 s s'ajoutent (« 2 aliments retirés ») et « Annuler » les défait toutes, de la
-// dernière à la première ; une suppression d'un autre genre rend les précédentes définitives. Sans geste,
-// la bulle s'efface et la suppression reste.
+// La suppression est déjà enregistrée ; « Annuler » appelle undo(), qui la défait. Règle simple : une seule
+// bulle, un seul « Annuler », celui de la dernière suppression.
+//  - Les suppressions du même genre, au même endroit, faites pendant que la bulle est là s'ajoutent
+//    (« 2 aliments retirés ») ; « Annuler » les défait toutes, de la dernière à la première.
+//  - Tout le reste rend les suppressions en cours définitives : une suppression d'un autre genre ou faite
+//    ailleurs (elle prend la bulle pour elle seule), un changement d'endroit (undoCheck : partie, rubrique,
+//    jour), les 5 s écoulées. La bulle s'efface alors, et son « Annuler » ne fait plus rien.
+// where() dit où l'on est (« body/corps », « nutrition/repas|2026-10-21 »…) : noté à la suppression,
+// comparé à chaque navigation.
 let undoS = null, undoT = null;
 function undoHide() {
   clearTimeout(undoT); undoS = null;
   const t = document.getElementById('trUndo'); if (t) t.classList.remove('on');
 }
-export function undoToast({ kind = '', one = 'Élément supprimé', many = null, undo = () => {}, ms = 5000 } = {}) {
+// À appeler après chaque navigation : on a quitté l'endroit de la suppression, la bulle s'efface.
+export function undoCheck() {
+  if (undoS && undoS.where && undoS.where() !== undoS.at) undoHide();
+}
+export function undoToast({ kind = '', one = 'Élément supprimé', many = null, undo = () => {}, ms = 5000, where = null } = {}) {
   let t = document.getElementById('trUndo');
   if (!t) {
     t = el('<div id="trUndo" class="tr-toast tr-undo" role="status" aria-live="polite"><span class="tr-undo-t"></span><button type="button" class="tr-undo-b">Annuler</button></div>');
@@ -117,7 +126,8 @@ export function undoToast({ kind = '', one = 'Élément supprimé', many = null,
       if (s) for (const f of s.fns.slice().reverse()) { try { f(); } catch (e) { console.error(e); } }
     });
   }
-  if (!undoS || undoS.kind !== kind) undoS = { kind, fns: [] };
+  const at = where ? where() : '';
+  if (!undoS || undoS.kind !== kind || undoS.at !== at) undoS = { kind, at, where, fns: [] };
   undoS.fns.push(undo);
   const n = undoS.fns.length;
   t.querySelector('.tr-undo-t').textContent = n > 1 && many ? many(n) : one;

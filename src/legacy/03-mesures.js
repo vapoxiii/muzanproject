@@ -23,7 +23,7 @@ function addMeasure(){
 function delMeasure(d){
   const gone=bodylog.filter(x=>x.d===d).map(x=>({...x})); if(!gone.length)return;
   bodylog=bodylog.filter(x=>x.d!==d); saveBody(); renderBody();
-  TRUI.undoToast({ kind:'mesure', one:'Mesure supprimée', many:n=>n+' mesures supprimées', undo:()=>{
+  TRUI.undoToast({ kind:'mesure', one:'Mesure supprimée', many:n=>n+' mesures supprimées', where:placeNow, undo:()=>{
     const back=gone.filter(g=>!bodylog.some(x=>x.d===g.d));   // une mesure revenue entre-temps ne se double pas
     if(!back.length)return;
     bodylog=bodylog.concat(back.map(x=>({...x}))); bodylog.sort((a,b)=>a.d<b.d?-1:1); saveBody(); renderBody();

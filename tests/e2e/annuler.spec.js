@@ -2,6 +2,9 @@
 // « Aliment retiré · Annuler »). Corps → Mesures et Nutrition → Mes repas : la restauration exacte (valeurs, place,
 // enregistrement), les suppressions successives, pas de doublon, la suppression qui reste sans geste (après un
 // rechargement aussi), et des boutons ✕ de 44 px écartés des boutons de quantité.
+// Puis la règle « une seule bulle, un seul Annuler » : la bulle s'efface dès qu'on quitte l'endroit de la
+// suppression (onglet, partie, entrée de Nutrition, jour), et une suppression d'un autre genre prend la bulle
+// pour elle seule ; dans les deux cas, ce qui était en cours devient définitif.
 import { test, expect } from '@playwright/test';
 import { buildData, FIXED_NOW, dayStr } from '../fixtures/data-v1.js';
 import { startServer, offlineThirdParties, seedLocalStorage, showView, showSub, collectErrors, readIDB } from './helpers.js';
@@ -185,6 +188,148 @@ test('Mes repas : retirer un aliment (✕ ou − jusqu’à zéro), l’annuler 
   await showSub(page, 'nutrition', 'repas');
   await expect(rows).toHaveCount(2);
   expect(await names()).toEqual(start.slice(1));
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('la bulle s’efface dès qu’on quitte Corps → Mesures (onglet, autre partie) : la suppression devient définitive', async ({ browser }) => {
+  const { context, page, errors } = await open(browser);
+  await showView(page, 'body');
+  const rows = page.locator('#hist .h');
+  await expect(rows).toHaveCount(6);
+  const body0 = await stored(page, 'bodylog');
+  await freeze(page);                                     // l'horloge arrêtée : ce n'est jamais la fin des 5 s
+  const undo = page.locator('#trUndo'), txt = undo.locator('.tr-undo-t');
+  const tab = (p) => page.locator(`.sub[data-sub="body"] [data-p="${p}"]`);
+
+  // l'onglet Photos : la bulle s'efface tout de suite ; de retour sur Mesures, pas de bulle, la pesée reste supprimée
+  await rows.nth(0).locator('.hx').click();
+  await expect(undo).toBeVisible();
+  await tab('photos').click();
+  await expect(undo).toBeHidden();
+  await tab('corps').click();
+  await expect(undo).toBeHidden();
+  await expect(rows).toHaveCount(5);
+  expect(await stored(page, 'bodylog')).toEqual(body0.slice(0, 5));
+
+  // toucher l'onglet déjà affiché ne change pas d'endroit : la bulle reste, et « Annuler » marche
+  await rows.nth(0).locator('.hx').click();
+  await tab('corps').click();
+  await expect(undo).toBeVisible();
+  await expect(txt).toHaveText('Mesure supprimée');      // un nouveau lot : la précédente est déjà définitive
+  await undoBtn(page).click();
+  await expect(rows).toHaveCount(5);
+  expect(await stored(page, 'bodylog')).toEqual(body0.slice(0, 5));
+
+  // une autre partie (Progression) : même chose
+  await rows.nth(0).locator('.hx').click();
+  await showView(page, 'progress');
+  await expect(undo).toBeHidden();
+  await showView(page, 'body');
+  await expect(undo).toBeHidden();
+  await expect(rows).toHaveCount(4);
+  expect(await stored(page, 'bodylog')).toEqual(body0.slice(0, 4));
+  // plus tard, rien ne revient (le minuteur de la bulle effacée ne fait rien)
+  await page.clock.runFor(6000);
+  await expect(undo).toBeHidden();
+  await expect(rows).toHaveCount(4);
+  expect(await stored(page, 'bodylog')).toEqual(body0.slice(0, 4));
+  // et l'annulation fonctionne toujours pour la suppression suivante (plusieurs à la suite comprises)
+  await rows.nth(0).locator('.hx').click();
+  await rows.nth(0).locator('.hx').click();
+  await expect(txt).toHaveText('2 mesures supprimées');
+  await undoBtn(page).click();
+  await expect(rows).toHaveCount(4);
+  expect(await stored(page, 'bodylog')).toEqual(body0.slice(0, 4));
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('la bulle s’efface dès qu’on quitte Mes repas (autre jour, entrée de Nutrition) : le retrait devient définitif', async ({ browser }) => {
+  const { context, page, errors } = await open(browser);
+  await showView(page, 'nutrition');
+  await showSub(page, 'nutrition', 'repas');
+  const rows = page.locator('#meallog .ml');
+  await expect(rows).toHaveCount(3);
+  const log0 = await stored(page, 'foodlog');
+  const yest0 = log0[dayStr(-1)];
+  await freeze(page);
+  const undo = page.locator('#trUndo'), txt = undo.locator('.tr-undo-t'), pill = (i) => page.locator('#daypills .pill').nth(i);
+  const today = async () => ((await stored(page, 'foodlog'))[dayStr(0)] || []).map((e) => e.fid);
+
+  // un autre jour (mardi) : la bulle s'efface ; de retour sur mercredi, l'aliment reste retiré
+  await rows.nth(0).locator('.mx').click();               // f8
+  await expect(undo).toBeVisible();
+  await pill(1).click();
+  await expect(undo).toBeHidden();
+  await pill(2).click();
+  await expect(undo).toBeHidden();
+  await expect(rows).toHaveCount(2);
+  expect(await today()).toEqual(['f12', 'c1760000000001']);
+  expect((await stored(page, 'foodlog'))[dayStr(-1)]).toEqual(yest0);   // l'autre jour n'a pas bougé
+
+  // l'entrée de Nutrition (le retour en haut de la rubrique) : même chose
+  await rows.nth(0).locator('.mx').click();               // f12
+  await expect(undo).toBeVisible();
+  await page.locator('#v-nutrition > .ps [data-back]').click();
+  await expect(undo).toBeHidden();
+  await showSub(page, 'nutrition', 'repas');
+  await expect(undo).toBeHidden();
+  await expect(rows).toHaveCount(1);
+  expect(await today()).toEqual(['c1760000000001']);
+
+  // ensuite, « Annuler » fonctionne toujours, à sa place
+  await rows.nth(0).locator('[data-a="m"]').click();      // − jusqu'à zéro
+  await expect(txt).toHaveText('Aliment retiré');
+  await undoBtn(page).click();
+  await expect(rows).toHaveCount(1);
+  expect(await today()).toEqual(['c1760000000001']);
+  await page.clock.runFor(6000);
+  await expect(undo).toBeHidden();
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('une suppression d’un autre genre prend la bulle : la précédente devient définitive, « Annuler » ne défait que la nouvelle', async ({ browser }) => {
+  const { context, page, errors } = await open(browser);
+  const body0 = await stored(page, 'bodylog');
+  await showView(page, 'nutrition');
+  await showSub(page, 'nutrition', 'repas');
+  const meals = page.locator('#meallog .ml'), undo = page.locator('#trUndo'), txt = undo.locator('.tr-undo-t');
+  await freeze(page);
+
+  // dans l'app : deux aliments retirés, puis Corps (la bulle s'efface), une mesure supprimée, « Annuler »
+  await meals.nth(0).locator('.mx').click();
+  await meals.nth(0).locator('.mx').click();
+  await expect(txt).toHaveText('2 aliments retirés');
+  await showView(page, 'body');
+  await expect(undo).toBeHidden();
+  await page.locator('#hist .h').nth(0).locator('.hx').click();
+  await expect(txt).toHaveText('Mesure supprimée');
+  await undoBtn(page).click();
+  await expect(undo).toBeHidden();
+  expect(await stored(page, 'bodylog')).toEqual(body0);
+  expect((await stored(page, 'foodlog'))[dayStr(0)].map((e) => e.fid)).toEqual(['c1760000000001']);   // définitif
+
+  // même sans changer d'endroit (déclenché ici par programme : les deux listes ne sont jamais à l'écran
+  // ensemble) : une mesure supprimée pendant la bulle d'un aliment la remplace ; « Annuler » ne remet que la mesure
+  await showView(page, 'nutrition');
+  await showSub(page, 'nutrition', 'repas');
+  await meals.nth(0).locator('.mx').click();              // le dernier aliment du jour
+  await expect(txt).toHaveText('Aliment retiré');
+  await page.evaluate(() => document.querySelector('#hist .h .hx').click());
+  await expect(undo).toBeVisible();
+  await expect(txt).toHaveText('Mesure supprimée');
+  await undoBtn(page).click();
+  await expect(undo).toBeHidden();
+  expect(await stored(page, 'bodylog')).toEqual(body0);
+  expect((await stored(page, 'foodlog'))[dayStr(0)]).toBeUndefined();   // l'aliment reste retiré
+  await expect(meals).toHaveCount(0);
+  // et rien ne bouge ensuite
+  await page.clock.runFor(6000);
+  await expect(undo).toBeHidden();
+  await expect(meals).toHaveCount(0);
+  expect(await stored(page, 'bodylog')).toEqual(body0);
   expect(errors).toEqual([]);
   await context.close();
 });

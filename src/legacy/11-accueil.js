@@ -368,6 +368,18 @@ document.querySelectorAll('.view.part').forEach(view=>{
 function hubAct(v,act){
   if(v==='nutrition'){ goToday(); if(act==='photo')aiPhotoPick(); else if(act==='add')openPicker(); else if(act==='scan')scanOpen('meal'); }
 }
+// Où l'on est : la partie, et sa rubrique affichée (ou son entrée en tuiles). La bulle « … · Annuler »
+// appartient à l'endroit de la suppression : après chaque navigation (partie, entrée, rubrique, jour),
+// TRUI.undoCheck() l'efface si on l'a quitté, et la suppression devient définitive.
+function placeNow(){
+  const v=curView, hub=hubOf(v); if(hub&&!hub.hidden)return v+'/entrée';
+  const view=document.getElementById('v-'+v), p=view&&view.querySelector('[data-panel]:not([hidden])');
+  return v+'/'+(p?p.dataset.panel:'');
+}
+const _svUn=showView; showView=function(){ const r=_svUn.apply(this,arguments); TRUI.undoCheck(); return r; };
+const _shUn=setHub; setHub=function(){ const r=_shUn.apply(this,arguments); TRUI.undoCheck(); return r; };
+const _ssUn=showSub; showSub=function(){ const r=_ssUn.apply(this,arguments); TRUI.undoCheck(); return r; };
+const _rUn=render; render=function(){ const r=_rUn.apply(this,arguments); TRUI.undoCheck(); return r; };   // le jour affiché
 document.getElementById('goalB').onclick=()=>{ const tgt=document.getElementById('goalB').getAttribute('data-target'); if(tgt==='program'){ goToday(); showView('training'); } else goSession(tgt); };
 document.getElementById('tdKcal').onclick=()=>{ goToday(); showView('nutrition','repas'); };
 document.getElementById('hzRankBtn').onclick=()=>showView('progress','rang');

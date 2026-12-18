@@ -47,7 +47,7 @@ function rmFood(id){ const arr=dayEntries(), i=arr.findIndex(x=>x.fid===id); if(
 // avec sa quantité ; s'il a été remis entre-temps, rien n'est ajouté (pas de doublon).
 function undoMeal(k,e,i){
   const snap=JSON.parse(JSON.stringify(e));
-  TRUI.undoToast({ kind:'aliment', one:'Aliment retiré', many:n=>n+' aliments retirés', undo:()=>{
+  TRUI.undoToast({ kind:'aliment', one:'Aliment retiré', many:n=>n+' aliments retirés', where:()=>placeNow()+'|'+selDateStr(), undo:()=>{
     const cur=(foodlog[k]||[]).slice();
     if(cur.some(x=>x.fid===snap.fid))return;
     cur.splice(Math.min(i,cur.length),0,snap); foodlog[k]=cur; saveFoodlog(); renderMeals();
