@@ -8,13 +8,19 @@ function parseNum(x){ if(x==null)return null; x=(''+x).replace(',','.').trim(); 
 // Nombres à la française : 77,6 kg, 85,5 cm (le poids toujours avec une décimale)
 function fmtV(m,v){ return m==='w'? v.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1}) : (Math.round(v*10)/10).toLocaleString('fr-FR',{maximumFractionDigits:1}); }
 function seriesFor(m){ return bodylog.filter(x=>x[m]!=null).map(x=>({d:x.d,v:x[m]})); }
-function addMeasure(){
-  const w=parseNum(document.getElementById('in_w').value);
-  const t=parseNum(document.getElementById('in_t').value);
-  if(w==null&&t==null)return;
+// La mesure du jour (une par jour) : complète celle d'aujourd'hui, sinon l'ajoute. Aussi utilisée par la
+// fiche « Mon profil » pour le poids (29-mon-profil.js).
+function logMeasure(w,t){
+  if(w==null&&t==null)return false;
   const d=todayStr(); let e=bodylog.find(x=>x.d===d);
   if(e){ if(w!=null)e.w=w; if(t!=null)e.t=t; } else { bodylog.push({d:d,w:w,t:t}); }
   bodylog.sort((a,b)=>a.d<b.d?-1:1); saveBody();
+  return true;
+}
+function addMeasure(){
+  const w=parseNum(document.getElementById('in_w').value);
+  const t=parseNum(document.getElementById('in_t').value);
+  if(!logMeasure(w,t))return;
   document.getElementById('in_w').value=''; document.getElementById('in_t').value='';
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   renderBody();

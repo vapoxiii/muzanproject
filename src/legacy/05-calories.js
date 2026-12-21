@@ -72,7 +72,9 @@ function renderCalObj(){
   const bb=document.getElementById('basebtn'); if(bb)bb.textContent=n(calbase)+' kcal';
 }
 document.getElementById('actchips').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b)toggleAct(b.getAttribute('data-a')); });
-document.getElementById('basebtn').onclick=()=>{ TRUI.askNumber({title:'Calories de base, jour de repos',text:'Plus 250 kcal les jours de muscu, 100 pour Bras Express ; pour la natation et les autres sports, selon la durée.',value:calbase,min:1200,max:4500,step:50,unit:'kcal'}).then(n=>{ if(n!=null&&n>0){ calbase=Math.round(n); saveCalbase(); renderMeals(); } }); };
+// La base au repos, à la main (aussi depuis le Profil et la fiche « Mon profil » : la promesse rend la valeur)
+function askCalbase(){ return TRUI.askNumber({title:'Calories de base, jour de repos',text:'Plus 250 kcal les jours de muscu, 100 pour Bras Express ; pour la natation et les autres sports, selon la durée.',value:calbase,min:1200,max:4500,step:50,unit:'kcal'}).then(n=>{ if(n!=null&&n>0){ calbase=Math.round(n); saveCalbase(); renderMeals(); } return n; }); }
+document.getElementById('basebtn').onclick=()=>{ askCalbase(); };
 
 loadFood(); loadCal(); renderMeals();
 const _render=render; render=function(){ _render(); try{ renderMeals(); }catch(e){} };

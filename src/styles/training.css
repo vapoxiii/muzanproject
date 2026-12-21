@@ -99,6 +99,22 @@ html.tr-lock, html.tr-lock body{overflow:hidden}
 .tr-undo-b{flex:0 0 auto; min-height:44px; padding:0 16px; border:0; border-radius:999px; background:var(--tint); color:var(--hot2); font:inherit; font-weight:750; cursor:pointer}
 .tr-undo-b:active{transform:scale(.97)}
 
+/* Un choix parmi plusieurs (dialogs.js : askChoice) et un texte court (askText) : même famille que le curseur */
+.tr-choice .ch-list{display:flex; flex-direction:column; gap:8px; margin-top:16px; max-height:52vh; max-height:52dvh; overflow-y:auto; overscroll-behavior:contain}
+.ch-o{display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:10px 14px; border:1.5px solid var(--line); border-radius:14px; background:var(--surf2); color:var(--txt); font:inherit; text-align:left; cursor:pointer}
+.ch-o[aria-checked="true"]{border-color:var(--hot1); background:var(--tint)}
+.ch-o:disabled{opacity:.5; cursor:default}
+.ch-o:focus-visible{outline:2px solid var(--hot2); outline-offset:2px}
+.ch-t{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px}
+.ch-t b{font-size:15px; font-weight:650}
+.ch-t span{font-size:13px; font-weight:500; color:var(--muted)}
+.ch-img{flex:0 0 auto; width:44px; height:44px; border-radius:50%; object-fit:cover; object-position:top; background:var(--surf)}
+.ch-mk{flex:0 0 auto; width:20px; height:20px; border:2px solid var(--muted2); border-radius:50%}
+.ch-o[role="checkbox"] .ch-mk{border-radius:6px}
+.ch-o[aria-checked="true"] .ch-mk{border-color:var(--hot1); background:var(--hot1); box-shadow:inset 0 0 0 3px var(--tint)}
+.tr-text .tx-in{display:block; width:100%; min-height:48px; margin-top:16px; padding:0 14px; border:1.5px solid var(--line); border-radius:14px; background:var(--surf2); color:var(--txt); font:inherit; font-size:16px}   /* 16 px : iOS ne zoome pas */
+.tr-text .tx-in:focus{outline:none; border-color:var(--hot1)}
+
 /* ---- Constructeur de programme ---- */
 .pe{width:100%; max-width:520px; height:100%; display:flex; flex-direction:column}
 .pe-top{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:calc(8px + env(safe-area-inset-top)) 10px 8px; border-bottom:1px solid var(--line)}
