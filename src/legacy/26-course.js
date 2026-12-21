@@ -19,7 +19,7 @@ function coursePref(){ try{ const p=JSON.parse(sget(RUN_PREF)||'{}'); return p&&
 // Sports proposés au départ : celui du jour, ceux du programme, puis les classiques
 function courseSports(){
   const out=[], seen=new Set();
-  const pd=planOfSnap(PROG_SNAP)[todayIdx()], today=pd&&pd.t==='s'&&isGpsSport(pd.sp)?pd.sp:null;
+  const sp=todayState().sport, today=sp&&isGpsSport(sp.id)?sp.id:null;      // le sport prévu aujourd'hui (src/training/day.js)
   const add=(id,o)=>{ if(seen.has(id)||!isGpsSport(id))return; seen.add(id); out.push(Object.assign({id:id,n:TR.sportById(id).n,today:false,prog:false},o||{})); };
   if(today)add(today,{today:true,prog:true});
   TR.sportsList(PROGRAM).forEach(e=>{ if(!e.gone)add(e.id,{prog:true}); });
@@ -51,8 +51,8 @@ function courseMarkWeek(run,strict){
   let i=days.indexOf(d); if(i<0||i>=fl.length||fl[i])i=strict?-1:fl.indexOf(false);
   if(i<0)return false;
   fl[i]=true;
-  if(weekOffset===0){ save(); render(); }
-  else try{ sset(keyFor(0).k,JSON.stringify(TR.toStored(st))); }catch(e){}
+  if(st===state){ save(); render(); }
+  else try{ sset(keyFor(0).k,JSON.stringify(TR.toStored(st))); }catch(e){}   // la semaine en mémoire n'est pas celle de la course
   return true;
 }
 function courseCtx(){

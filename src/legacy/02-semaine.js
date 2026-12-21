@@ -4,6 +4,7 @@ function keyFor(off){const base=mondayOf(new Date());base.setDate(base.getDate()
 function fmt(d){return d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'});}
 
 let weekOffset=0, state=null, selDay=-1, openCard=null;
+let STATE_K='';   // la clé de la semaine en mémoire (state) : elle y est toujours enregistrée
 // Semaine vierge : programme actuel. Semaine stockée : son propre programme (instantané) ;
 // la semaine en cours suit le programme actuel (coches reportées exercice par exercice).
 function blankState(){return TR.blankWeek(PROG_SNAP);}
@@ -11,8 +12,17 @@ function migrate(s,cur){if(cur)return TR.migrateWeek(s&&typeof s==='object'?s:nu
 // Lecture seule d'une semaine enregistrée (XP, score, série, compteurs), gardée en mémoire tant qu'elle ne change pas
 const WEEK_CACHE=new Map();
 function readWeek(k){const v=sget(k);if(!v)return null;const c=WEEK_CACHE.get(k);if(c&&c.raw===v)return c.st;let st=null;try{st=TR.migrateWeek(JSON.parse(v));}catch(e){st=null;}WEEK_CACHE.set(k,{raw:v,st:st});return st;}
-function load(){const k=keyFor(weekOffset).k;let v=sget(k),s=null;if(v){try{s=JSON.parse(v);}catch(e){s=null;}}state=migrate(s,weekOffset===0);}
-function save(){const k=keyFor(weekOffset).k;try{sset(k,JSON.stringify(TR.toStored(state)));}catch(e){}}
+function load(){const k=keyFor(weekOffset).k;STATE_K=k;let v=sget(k),s=null;if(v){try{s=JSON.parse(v);}catch(e){s=null;}}state=migrate(s,weekOffset===0);}
+function save(){const k=STATE_K||keyFor(weekOffset).k;try{sset(k,JSON.stringify(TR.toStored(state)));}catch(e){}}
+// Une nouvelle semaine a commencé, l'app ouverte (dimanche minuit, ou rouverte le lundi) : on charge la
+// nouvelle ; l'ancienne est déjà enregistrée dans sa clé. Une séance ouverte garde sa semaine jusqu'à ce
+// qu'on la quitte. Renvoie true (chargée), false (c'est déjà la bonne), null (séance ouverte : plus tard).
+function weekRoll(){
+  if(STATE_K===keyFor(0).k)return false;
+  const hub=document.querySelector('#v-training > .ph');
+  if(openCard&&curView==='training'&&hub&&hub.hidden)return null;
+  openCard=null; load(); return true;
+}
 function weekMain(st){return (st||state).prog.s.filter(s=>!s.opt);}
 function weekOpt(st){return (st||state).prog.s.filter(s=>s.opt);}
 

@@ -3,6 +3,7 @@
 export * from './exercises.js';
 export * from './program.js';
 export * from './week.js';
+export * from './day.js';
 export * from './log.js';
 export * from './coach.js';
 export * from './illus.js';
