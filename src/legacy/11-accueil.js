@@ -32,7 +32,12 @@ function totalXP(){
   const mo=new Set(); photos.forEach(ph=>{ if(ph&&ph.d)mo.add(String(ph.d).slice(0,7)); }); xp+=mo.size*XP.photo;
   return xp;
 }
-function curWeekState(){ if(weekOffset===0)return state; const v=sget(keyFor(0).k); if(!v)return blankState(); try{ return migrate(JSON.parse(v),true); }catch(e){ return blankState(); } }
+// La semaine en cours : celle en mémoire si c'est bien elle, sinon celle enregistrée (après minuit, le
+// dimanche, une séance encore ouverte garde la semaine où elle a commencé : weekRoll, 02-semaine.js)
+function curWeekState(){ const k=keyFor(0).k; if(weekOffset===0&&STATE_K===k)return state; const v=sget(k); if(!v)return blankState(); try{ return migrate(JSON.parse(v),true); }catch(e){ return blankState(); } }
+// L'état du jour (src/training/day.js) : une seule lecture pour la phrase du coach et la carte du jour
+// (accueil), la salle (11-jour.js) et la course (26-course.js)
+function todayState(){ return TR.dayState(curWeekState(),todayStr()); }
 function sessionsDone(st){ return TR.sessionsDone(st); }
 function etatFor(){
   const st=curWeekState(), sc=weekScore(st), ti=todayIdx();
@@ -69,24 +74,31 @@ function renderToday(){
 }
 const RANK_T={E:['e','Recrue'],D:['e','Initié'],C:['c','Confirmé'],B:['c','Aguerri'],A:['a','Élite'],S:['s','Maître'],SS:['s','Légende']};
 let lastLevel=null;
-// Infos du jour, tuile de gauche : la séance du jour (ou le sport, ou le repos) et où elle en est.
-// goalT garde le nom puis le détail (<span>), comme l'ancienne carte.
+// Infos du jour, tuile de gauche : la situation du jour (todayState), la même que la phrase du coach et la
+// salle : la séance faite aujourd'hui, la séance à faire (prévue, ou proposée si la prévue est déjà faite),
+// le sport du jour, le repos, la semaine bouclée, ou le programme vide. goalT garde le nom puis le détail
+// (<span>), comme l'ancienne carte.
 function renderGoal(){
-  const ti=todayIdx(), st=curWeekState(), pd=planOfSnap(st.prog)[ti];
+  const st=curWeekState(), D=todayState();
   let t, sub='', meta, target, prog=-1, ov='Séance du jour', st2='todo';
-  if(pd.t==='m'){
-    const s=sesInfo(pd.id,st), arr=st.training[pd.id], done=arr.filter(Boolean).length, tot=s.ex.length, ok=TR.isValidated(st,s);
-    t=s.name; sub=subLabel(s); target=pd.id;
-    if(ok){ st2='done'; meta='Validée, bravo'; }
-    else if(done){ st2='prog'; meta='En cours · '+done+'/'+tot; prog=tot?done/tot*100:0; }
-    else meta=sessionMinutes(s)+' min · '+tot+' exercice'+(tot>1?'s':'');
-  } else if(pd.t==='s'){
+  if(D.kind==='fait'||D.kind==='muscu'){
+    const s=sesInfo(D.id,st), done=TR.doneCount(st,s.id), tot=s.ex.length;
+    t=s.name; sub=subLabel(s); target=D.id;
+    if(D.kind==='fait'){ st2='done'; meta='Validée, bravo'; }
+    else{
+      if(D.proposal.st==='deja')ov='Séance proposée';
+      if(done){ st2='prog'; meta='En cours · '+done+'/'+tot; prog=tot?done/tot*100:0; }
+      else meta=sessionMinutes(s)+' min · '+tot+' exercice'+(tot>1?'s':'');
+    }
+  } else if(D.kind==='sport'){
     // un sport (natation, course…) : sa durée, coché ou pas
-    const sp=TR.sportOf(TR.snapSports(st.prog).find(e=>e.id===pd.sp)||{id:pd.sp}), fl=st.sport[pd.sp]||[], did=!!fl[pd.i];
+    const sp=TR.sportOf(TR.snapSports(st.prog).find(e=>e.id===D.sport.id)||{id:D.sport.id});
     t=sp.n; sub=sp.sub; target='sp:'+sp.id; ov='Aujourd’hui';
-    if(did){ st2='done'; meta=sp.a==='la'?'Faite':sp.a==='le'?'Fait':'C’est fait'; } else meta='≈ '+TR.fmtMin(sp.min)+' · bonus';
+    if(D.sport.done){ st2='done'; meta=sp.a==='la'?'Faite':sp.a==='le'?'Fait':'C’est fait'; } else meta='≈ '+TR.fmtMin(sp.min)+' · bonus';
+  } else if(D.kind==='vide'){
+    t='Aucune séance'; target='program'; ov='Aujourd’hui'; st2='rest'; meta='Ton programme est vide';
   } else {
-    t='Repos'; sub='Jour off'; target='program'; ov='Aujourd’hui'; st2='rest';
+    t='Repos'; sub='Jour off'; target='program'; ov=D.kind==='boucle'?'Semaine bouclée':'Aujourd’hui'; st2='rest';
     const op=weekOpt(st).filter(x=>!x.gone)[0]; meta=op?op.name+' si tu veux':'Récupère bien';
   }
   document.getElementById('goalOv').textContent=ov;

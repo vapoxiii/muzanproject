@@ -29,7 +29,9 @@ test('accueil : Ren, sa phrase et les infos du jour ; la roue au toucher, en gli
   await expect(page.locator('#hzLvl')).toHaveText('9');
   await expect(page.locator('#hzNext')).toHaveText(/XP avant le niveau 10/);
   await expect(page.locator('#hdSayW')).toHaveText('Ren');
-  await expect(page.locator('#hdSayT')).toHaveText('Prêt pour Haut B\u00a0?');
+  // la phrase dit la même chose que la carte du jour : la natation de mercredi, faite (un ancien événement
+  // du coach sans type, « Prêt pour Haut B ? », ne la remplace plus : chantier 2, lot 3)
+  await expect(page.locator('#hdSayT')).toHaveText('Natation\u00a0: c’est fait, bravo\u00a0!');
   await expect(page.locator('#goalOv')).toHaveText('Aujourd’hui');
   await expect(page.locator('#goalT')).toHaveText('NatationTechnique');
   await expect(page.locator('#goalM')).toHaveText('Faite');

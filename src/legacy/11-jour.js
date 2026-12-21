@@ -5,6 +5,8 @@
 // Rien de nouveau n'est enregistré. Une séance est faite quand elle est validée (80 % de ses exercices
 // cochés, comme avant) ; son jour vient de la date de ses séries notées, et une séance cochée sans
 // séries est « faite cette semaine ». La semaine entière reste dans Progression, Semaines.
+// Ce qui est prévu, proposé et fait aujourd'hui vient de l'état du jour (todayState, src/training/day.js),
+// le même que la phrase du coach et la carte du jour de l'accueil.
 const TD={chosen:null,train:false,center:null,sig:'',raf:0};
 const TD_DAY=DAYFULL.map(d=>d.toLowerCase());
 const TD_IC={
@@ -23,29 +25,20 @@ function tdMain(){ return state.prog.s.filter(s=>!s.opt&&!s.gone); }
 function tdOpts(){ return state.prog.s.filter(s=>s.opt&&!s.gone); }
 function tdDone(s){ return TR.isValidated(state,s); }
 // le jour d'une séance : la date de ses séries notées cette semaine (la dernière) ; '' sans séries
-function tdDate(s){ let d=''; s.ex.forEach(ex=>{ const e=state.log&&state.log[ex.id]; if(e&&typeof e.d==='string'&&e.d>d)d=e.d; }); return d; }
-function tdDayOf(ds){ const p=ds.split('-'), dt=new Date(+p[0],+p[1]-1,+p[2]); return (dt.getDay()+6)%7; }
-function tdDoneToday(s){ return tdDone(s)&&tdDate(s)===todayStr(); }
+function tdDate(s){ return TR.sessionDate(state,s); }
+function tdDayOf(ds){ return TR.weekdayOf(ds); }
 // ce que la séance travaille, dans une phrase : « poussée et bras », « à la maison »
 function tdFocus(s){ const t=String(s.sub||'').trim(); if(!t)return ''; if(/maison/i.test(t))return 'à la maison'; return t.replace(/\s*\+\s*/g,' et ').replace(/\s*—\s*/g,', ').toLowerCase(); }
 // le sport prévu aujourd'hui (natation, football…) et s'il est coché
 function tdSport(){
-  const pd=planOfSnap(state.prog)[todayIdx()]; if(!pd||pd.t!=='s')return null;
-  const sp=TR.sportOf(TR.snapSports(state.prog).find(e=>e.id===pd.sp)||{id:pd.sp});
-  return {sp:sp,done:!!(state.sport[pd.sp]||[])[pd.i]};
+  const D=todayState(); if(!D.sport)return null;
+  const sp=TR.sportOf(TR.snapSports(state.prog).find(e=>e.id===D.sport.id)||{id:D.sport.id});
+  return {sp:sp,done:D.sport.done};
 }
 
 // ---- ce que Ren propose ----
-function tdRemaining(){ return tdMain().filter(s=>!tdDone(s)); }
 // la prochaine séance à faire : la plus proche à partir d'aujourd'hui, sinon la dernière ratée, sinon une sans jour
-function tdNext(){
-  const d=todayIdx(), rem=tdRemaining(); if(!rem.length)return null;
-  const days=s=>s.days||[], from=s=>Math.min(...days(s).filter(x=>x>=d));
-  const up=rem.filter(s=>days(s).some(x=>x>=d)).sort((a,b)=>from(a)-from(b));
-  if(up.length)return up[0];
-  const late=rem.filter(s=>days(s).length).sort((a,b)=>Math.max(...days(b))-Math.max(...days(a)));
-  return late[0]||rem[0];
-}
+function tdNext(){ return tdById(todayState().next); }
 function tdWhen(s){
   const d=todayIdx(), days=s.days||[];
   if(days.includes(d))return 'aujourd’hui';
@@ -56,17 +49,8 @@ function tdWhen(s){
 // st : jour (la séance prévue aujourd'hui), deja (celle d'aujourd'hui est déjà faite : la suivante),
 // repos (rien de prévu : la suivante, si on s'entraîne quand même), fait (une séance faite aujourd'hui),
 // boucle (toutes les séances de la semaine faites : le bonus), bonus (que des séances en bonus), vide
-function tdProposal(){
-  const cards=tdCards(), main=tdMain(), opts=tdOpts();
-  if(!main.length&&!opts.length)return {st:'vide',id:null};
-  const today=cards.find(tdDoneToday); if(today)return {st:'fait',id:today.id};
-  if(!main.length)return {st:'bonus',id:opts[0].id};
-  if(!tdRemaining().length)return {st:'boucle',id:(opts[0]||main[0]).id};
-  const d=todayIdx(), planned=main.find(s=>(s.days||[]).includes(d));
-  if(planned&&!tdDone(planned))return {st:'jour',id:planned.id};
-  const nx=tdNext();
-  return planned?{st:'deja',id:nx.id,planned:planned.id}:{st:'repos',id:nx.id};
-}
+// (aucune séance au programme). Calcul : dayState, src/training/day.js.
+function tdProposal(){ return todayState().proposal; }
 // un jour sans muscu, une semaine finie sans bonus (ou avec un sport aujourd'hui) : la carte du repos
 function tdRestLike(pr){ return pr.st==='vide'||pr.st==='repos'||(pr.st==='boucle'&&(!tdOpts().length||!!tdSport())); }
 function tdResting(pr){ return pr.st==='vide'||(tdRestLike(pr)&&!TD.train); }
@@ -103,7 +87,12 @@ function tdLast(s){
 // ---- la phrase de Ren, pour la séance au centre ----
 function tdSay(id,pr){
   const tough=(coachSaved()||{}).tone==='exigeant', n=tdMain().length;
-  if(pr.st==='vide')return 'Ton programme est vide. On le construit ensemble ?';
+  if(pr.st==='vide'){
+    if(todayState().empty)return 'Ton programme est vide. On le construit ensemble ?';
+    // des sports au programme, aucune séance de muscu : le jour (sport ou repos), comme l'accueil
+    const sp=tdSport();
+    return (sp?'Aujourd’hui, '+TR.sportLower(sp.sp)+(sp.done?' : c’est fait.':'.'):'Aujourd’hui, repos.')+' Pas de séance de muscu dans ton programme.';
+  }
   if(tdResting(pr)){
     const sp=tdSport(), spT=sp?'Aujourd’hui, '+TR.sportLower(sp.sp)+(sp.done?' : c’est fait.':'.'):'';
     if(pr.st==='boucle')return n+' sur '+n+' cette semaine ! '+(spT||'Profite du repos.');
@@ -165,9 +154,9 @@ function tdCardHTML(s){
 // la carte du jour sans muscu : le sport prévu (elle mène à Sports), ou le repos ; ou le programme vide
 function tdRestHTML(pr){
   const pat='<span class="tc-cov pat" aria-hidden="true"></span>';
-  if(pr.st==='vide')return '<div class="tc tc-r">'+pat+'<span class="tc-ic">'+TD_IC.plan+'</span><span class="tc-tx"><span class="tc-st rest">Programme</span><b class="tc-n">Aucune séance</b><span class="tc-sub">Ton programme est vide</span><span class="tc-meta">Construis-le avec '+(tdCoach()==='aya'?'Aya':'Ren')+', ou toi-même</span></span></div>';
+  if(pr.st==='vide'&&todayState().empty)return '<div class="tc tc-r">'+pat+'<span class="tc-ic">'+TD_IC.plan+'</span><span class="tc-tx"><span class="tc-st rest">Programme</span><b class="tc-n">Aucune séance</b><span class="tc-sub">Ton programme est vide</span><span class="tc-meta">Construis-le avec '+(tdCoach()==='aya'?'Aya':'Ren')+', ou toi-même</span></span></div>';
   const sp=tdSport(), nx=tdNext(), n=tdMain().length, fin=pr.st==='boucle';
-  const meta=nx?'Prochaine séance : '+nx.name+', '+tdWhen(nx):n+' séance'+(n>1?'s':'')+' sur '+n+' cette semaine';
+  const meta=pr.st==='vide'?'Pas de séance de muscu dans ton programme':nx?'Prochaine séance : '+nx.name+', '+tdWhen(nx):n+' séance'+(n>1?'s':'')+' sur '+n+' cette semaine';
   const chip='<span class="tc-st rest">'+(fin?'Semaine bouclée':'Aujourd’hui')+'</span>';
   if(sp){
     // une sortie de course (GPS) mène à la partie Course (26-course.js), les autres sports à Sports
@@ -175,7 +164,7 @@ function tdRestHTML(pr){
     return '<button type="button" class="tc tc-r" data-sp="'+esc(s.id)+'" aria-label="'+esc('Aujourd’hui, '+s.n+', '+(sp.done?'c’est fait':'environ '+TR.fmtMin(s.min))+(gps?'. Ouvrir la course GPS':'. Voir dans Sports'))+'">'+pat
       +'<span class="tc-ic">'+TR.sportIcon(s,58)+'</span><span class="tc-tx">'+chip+'<b class="tc-n">'+esc(s.n)+'</b><span class="tc-sub">'+esc(sub)+'</span><span class="tc-meta">'+esc(tdNb(meta))+'</span></span></button>';
   }
-  return '<div class="tc tc-r">'+pat+'<span class="tc-ic">'+TD_IC.moon+'</span><span class="tc-tx">'+chip+'<b class="tc-n">Repos</b><span class="tc-sub">'+(fin?'Profite du repos':'Pas de muscu prévue')+'</span><span class="tc-meta">'+esc(tdNb(meta))+'</span></span></div>';
+  return '<div class="tc tc-r">'+pat+'<span class="tc-ic">'+TD_IC.moon+'</span><span class="tc-tx">'+chip+'<b class="tc-n">Repos</b><span class="tc-sub">'+(fin?'Profite du repos':pr.st==='vide'?'Jour off':'Pas de muscu prévue')+'</span><span class="tc-meta">'+esc(tdNb(meta))+'</span></span></div>';
 }
 
 // ---- rendu de l'entrée ----
@@ -295,4 +284,23 @@ function tdSesHead(){
 const _rJ=render; render=function(){ _rJ(); try{ tdRender(); tdSesHead(); }catch(e){ console.error(e); } };
 const _svJ=showView; showView=function(v,sub,focus){ if(v==='training'&&curView!=='training'){ TD.chosen=null; TD.train=false; } return _svJ(v,sub,focus); };
 const _shJ=setHub; setHub=function(v,on){ _shJ(v,on); if(v==='training'&&on){ try{ tdRender(); }catch(e){ console.error(e); } } };
+
+// Un autre jour, l'app ouverte (minuit) ou rouverte le lendemain : la phrase du coach, la carte du jour et
+// la salle sont relues pour ce jour-là ; une nouvelle semaine est chargée (weekRoll, 02-semaine.js), sauf
+// pendant une séance ouverte : ce sera quand on la quittera.
+let TD_SEEN=todayStr(), TD_SEEN_T=0;
+function tdDayCheck(){
+  clearTimeout(TD_SEEN_T);
+  const now=new Date(), next=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,1);
+  TD_SEEN_T=setTimeout(tdDayCheck,Math.max(1000,Math.min(next-now,6*3600e3)));
+  const d=todayStr();
+  if(d===TD_SEEN&&STATE_K===keyFor(0).k)return;
+  if(weekRoll()===null)return;
+  TD_SEEN=d; TD.chosen=null; TD.train=false;
+  try{ render(); refreshV3(false); }catch(e){ console.error(e); }
+}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden)tdDayCheck(); });
+const _svDay=showView; showView=function(){ tdDayCheck(); return _svDay.apply(this,arguments); };
+const _shDay=setHub; setHub=function(v,on){ const r=_shDay.apply(this,arguments); if(on)tdDayCheck(); return r; };
+tdDayCheck();
 tdRender();

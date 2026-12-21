@@ -62,11 +62,13 @@ const COACH_LINES = {
   bienveillant: { todo: ['{seance} aujourd’hui, on y va ?', 'Prêt pour {seance} ?', '{seance} t’attend, à ton rythme.'], prog: ['Plus que {reste}, tu y es presque.', 'Belle avancée, finis en douceur.'],
     done: ['Séance validée, bravo !', 'Bien joué, récupère bien.'], swim: ['Natation tranquille aujourd’hui.', 'Un peu d’eau, ça fait du bien.'],
     sport: ['{sport} aujourd’hui, fais-toi plaisir.', 'Jour de {sportmin}, profites-en.'], sportDone: ['{sport} : c’est fait, bravo !'], rest: ['Repos, ton corps se construit.', 'Journée off, savoure-la.'],
-    unlock: ['Nouvel objet : {objet} !'], unlockMany: ['{n} objets débloqués, va voir !'], levelup: ['Niveau {niveau}, bravo !'], hello: ['Ravi de t’accompagner{prenom} !'] },
+    unlock: ['Nouvel objet : {objet} !'], unlockMany: ['{n} objets débloqués, va voir !'], levelup: ['Niveau {niveau}, bravo !'], hello: ['Ravi de t’accompagner{prenom} !'],
+    vide: ['Ton programme est vide. On le construit ensemble ?'] },
   exigeant: { todo: ['{seance}. Pas d’excuse.', '{seance} t’attend. Go.', 'On ne négocie pas : {seance}.'], prog: ['Encore {reste}. Termine.', 'Pas de demi-séance.'],
     done: ['Validée. Demain, pareil.', 'Propre. On continue.'], swim: ['Natation. Technique propre.', 'Dans l’eau, concentré.'],
     sport: ['{sport}. À fond, mais propre.', '{sport} aujourd’hui. Concentré.'], sportDone: ['{sport} : fait. On continue.'], rest: ['Repos. Récupère vraiment.', 'Off aujourd’hui. Dors bien.'],
-    unlock: ['{objet}. Mérité.'], unlockMany: ['{n} objets gagnés. Mérité.'], levelup: ['Niveau {niveau}. Suivant.'], hello: ['On commence{prenom}. Pas de pause.'] },
+    unlock: ['{objet}. Mérité.'], unlockMany: ['{n} objets gagnés. Mérité.'], levelup: ['Niveau {niveau}. Suivant.'], hello: ['On commence{prenom}. Pas de pause.'],
+    vide: ['Pas de programme. On le construit.'] },
 };
 function coachSay(type, vars, tone) {
   const set = COACH_LINES[tone || (COACH && COACH.tone) || 'bienveillant'][type] || [''];
@@ -74,7 +76,10 @@ function coachSay(type, vars, tone) {
   const v = Object.assign({ prenom: PROFILE && PROFILE.firstName ? ', ' + PROFILE.firstName : '' }, vars || {});
   return set[h % set.length].replace(/\{(\w+)\}/g, (_, k) => (v[k] ?? ''));
 }
-function coachEvent(type, vars) { if (COACH) jset('coach:event', { date: todayStr(), text: coachSay(type, vars) }); }
+// Les moments qui remplacent la phrase du jour, ce jour-là : un niveau, un objet, le premier bonjour.
+// L'événement garde son type ; un ancien événement sans type ne remplace plus la situation du jour.
+const COACH_MOMENTS = ['levelup', 'unlock', 'unlockMany', 'hello'];
+function coachEvent(type, vars) { if (COACH) jset('coach:event', { date: todayStr(), type, text: coachSay(type, vars) }); }
 function coachPortrait(id) {
   if (id === 'aya') return ayaPortrait || '';
   const im = document.querySelector('.hd-p-concentre'); return im ? im.src : '';
@@ -94,20 +99,23 @@ async function makeAyaPortrait() {
   ayaPortrait = r.canvas.toDataURL('image/png');
   return ayaPortrait;
 }
+// La phrase du jour : un moment de la journée (ci-dessus), sinon la situation du jour, la même que la
+// carte du jour et la salle (todayState, src/training/day.js)
 function coachLineToday() {
   const ev = jget('coach:event', null);
-  if (ev && ev.date === todayStr()) return ev.text;
-  const ti = todayIdx(), st = curWeekState(), pd = planOfSnap(st.prog)[ti];
-  if (pd.t === 'm') {
-    const s = sesInfo(pd.id, st), done = st.training[pd.id].filter(Boolean).length;
-    if (TR.isValidated(st, s)) return coachSay('done');
+  if (ev && ev.date === todayStr() && COACH_MOMENTS.includes(ev.type)) return ev.text;
+  const st = curWeekState(), D = todayState();
+  if (D.kind === 'vide') return coachSay('vide');
+  if (D.kind === 'fait') return coachSay('done');
+  if (D.kind === 'muscu') {
+    const s = sesInfo(D.id, st), done = TR.doneCount(st, s.id);
     if (done) { const r = s.ex.length - done; return coachSay('prog', { reste: r + (r > 1 ? ' exercices' : ' exercice') }); }
     return coachSay('todo', { seance: s.name });
   }
-  if (pd.t === 's') {
-    if (pd.sp === 'natation') return coachSay('swim');
-    const sp = TR.sportOf(TR.snapSports(st.prog).find((e) => e.id === pd.sp) || { id: pd.sp });
-    return coachSay((st.sport[pd.sp] || [])[pd.i] ? 'sportDone' : 'sport', { sport: sp.n, sportmin: TR.sportLower(sp) });
+  if (D.kind === 'sport') {
+    const sp = TR.sportOf(TR.snapSports(st.prog).find((e) => e.id === D.sport.id) || { id: D.sport.id });
+    if (D.sport.done) return coachSay('sportDone', { sport: sp.n });
+    return D.sport.id === 'natation' ? coachSay('swim') : coachSay('sport', { sport: sp.n, sportmin: TR.sportLower(sp) });
   }
   return coachSay('rest');
 }
@@ -287,7 +295,7 @@ function onbFinish() {
   calbase = t.base; sset('calbase', String(calbase));
   if (AVATAR_ON) { AVCFG = AV.normalizeConfig(ONB.av, AV_CAT, AVINV).config; jset('avatar:config', AVCFG); }
   COACH = Object.assign({}, ONB.coach); jset('coach', COACH);
-  jset('coach:event', { date: todayStr(), text: coachSay('hello') });
+  jset('coach:event', { date: todayStr(), type: 'hello', text: coachSay('hello') });
   sset('ui:hero', AVATAR_ON && ONB.heroAvatar ? 'avatar' : 'illus');
   sset('onb:done', '1'); sdel('onb:draft');
   onbClose(); applyProfile(); heroAvHash = '';
