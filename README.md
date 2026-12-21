@@ -144,7 +144,7 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   dans *Training*.
 - **Création de personnage mise de côté** : pour l’instant, l’accueil et l’onboarding montrent les
   illustrations du coach, et le profil l’initiale du prénom. L’onboarding ne pose plus les questions d’avatar (morphologie,
-  style) et se termine sur le rang ; *Profil → Mon profil* rouvre les questions. Les avatars déjà créés
+  style) et se termine sur le rang ; *Profil → Mon profil* ouvre la fiche du profil. Les avatars déjà créés
   restent enregistrés : il suffit de repasser `AVATAR_ON` à `true` (`src/legacy/14-profil-coach.js`) et
   de réafficher la ligne *Accueil* du profil pour les retrouver. Le toucher ouvre une roue de six parts autour
   de lui : *Progression* en haut, *Training* et *Sports* à droite, *Corps* en bas, *Social* et
@@ -274,6 +274,15 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
 - **Poids** (Corps → Mesures) : la courbe suit la tendance lissée (les pesées sont des points) ;
   au-dessus, la tendance du jour et la vitesse sur 3 semaines. Plus on se pèse (3 à 4 fois par semaine),
   plus elle est fiable.
+- **Mon profil** (*Profil → Mon profil*) : une fiche avec toutes les réponses du premier lancement,
+  groupées (toi, corps, au quotidien, objectif, entraînement, coach). Chaque ligne ouvre une petite
+  fenêtre pour cette seule donnée (choix, curseur, texte) ; *Annuler*, Échap et le retour n’écrivent rien.
+  Le poids devient la pesée du jour, comme dans *Corps → Mesures* (le tour de taille du jour est gardé).
+  Les objectifs (protéines, base au repos) ne changent que sur accord : la fenêtre « Tes objectifs
+  changent » montre l’avant et l’après, seulement pour ce que la modification fait bouger. Mêmes règles
+  d’âge qu’au premier lancement (« Perte de gras » pas avant 18 ans, accord d’un parent avant 15 ans).
+  *Profil → Coach* ouvre le choix du coach seul. Sans profil, *Créer* lance le questionnaire. Les mêmes clés
+  qu’avant (`profile`, `bodylog`, `coach`), donc la même synchronisation.
 - **Calories adaptatives** : une fois par semaine, Nutrition → Objectif propose une nouvelle base au
   repos (un point sur « Objectif » et une ligne dans Repas le signalent).
   Avec au moins 14 jours de repas notés sur 3 semaines, l’app mesure ta dépense réelle (ce que tu manges,
@@ -342,13 +351,14 @@ Structure :
 |---|---|
 | `index.html` | balisage de l’app (l’accueil du personnage, les parties et leurs catégories, la maison) |
 | `src/main.js` | démarrage : stockage, reprise, compte, puis l’app |
-| `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social, frigo, salle de Training, Mon univers, personnage, course GPS, Apple Santé, lancement et moments). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes), `FRG` (frigo), `SOC` (cartes du Social), `RUN` et `RUNUI` (course GPS), `HEALTH` (Apple Santé) et `LCH` (lancement et moments). |
+| `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social, frigo, salle de Training, Mon univers, personnage, course GPS, Apple Santé, lancement et moments). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes), `FRG` (frigo), `SOC` (cartes du Social), `RUN` et `RUNUI` (course GPS), `HEALTH` (Apple Santé), `LCH` (lancement et moments) et `PRF` (fiche « Mon profil »). |
 | `src/training/` | bibliothèque d’exercices et leurs cibles (portion, fonction : `exercises.js`), programme (`program.js`), programme du coach : types, séances par cible, dosage, remplaçants de la même cible (`coach.js`), semaine enregistrée avec l’instantané de son programme (`week.js`), séries, conseil de charge et records (`log.js`), catalogue des sports et leur dépense (`sports.js`), minuteur de repos (`rest.js`) ; `ui/` : constructeur, catalogue et réglages des sports, questions du coach, curseurs, fenêtres, écran de repos (`rest.js` ; ses huit éléments — salle, Ren, boîtier, écran de la montre, décompte, commandes, avancée, carte de la suite — se règlent chacun dans `training.css`, « Écran de repos ») |
 | `src/core/` | stockage (`storage.js`), fusion (`merge.js`), photos, sauvegarde, compte (`auth.js`), synchronisation (`sync.js`, `remote.js`, `cloud.js`), IA (`ai.js`), service worker (`pwa.js`), scanner (`quagga.js`) |
 | `src/nutrition/frigo/` | le frigo : bibliothèque des produits illustrés, leurs catégories et compartiments, reconnaissance d’un aliment par son nom (`bibliotheque.js`), plan du frigo mesuré sur l’image du fond (`plan.js`), taille et position d’un produit (`placement.js`), usages des 30 derniers jours (`usage.js`), choix et rangement de l’inventaire, retouches à la main (`inventaire.js`) ; `images.json` et `calques.json` sont écrits par `scripts/frigo.py` |
 | `src/social/` | le Social : accès au serveur (`api.js`), cartes partagées (`cards.js`) |
 | `src/run/` | course GPS (`RUN`, `RUNUI` dans le code d’origine) : géométrie et encodage du tracé (`geo.js`), enregistrement point par point (`track.js`), bilan, splits, meilleurs efforts, fiche enregistrée (`stats.js`), records et semaines (`history.js`), GPS, écran allumé et voix (`gps.js`), carte MapLibre/OpenFreeMap ou SVG (`map.js`, `carte.js` chargé à la demande), écrans (`ui.js`) ; branchement dans `src/legacy/26-course.js` |
 | `src/health/` | Apple Santé / Health Connect (`HEALTH`, app native seulement) : lecture (`index.js`), traduction des entraînements de la montre en courses et en calories (`map.js`) ; branchement dans `src/legacy/27-sante.js` |
+| `src/profil/` | fiche « Mon profil » : groupes, lignes, textes des valeurs, plages, règles d’âge, objectifs proposés (`fiche.js`, sans navigateur), la fiche et ses fenêtres (`ui.js`) ; branchement dans `src/legacy/29-mon-profil.js` (`PRF` dans le code d’origine) |
 | `src/lancement/` | lancement de l’app et moments de progression (`LCH` dans le code d’origine) : état de la cinématique et mode du lancement (`etat.js`), la cinématique, son minutage et « Passer » (`cinematique.js`), événements de progression, bandeau et déjà-vus (`moments.js`, `banniere.js`) ; branchement dans `src/legacy/28-lancement.js` |
 | `ios/`, `android/` | coques natives Capacitor, prêtes mais pas publiées (`docs/APP-NATIVE.md`) |
 | `src/home/` | roue de l’accueil : les six parts, la part sous le doigt, la taille selon l’écran, les gestes (toucher, glisser, clavier) (`wheel.js`) |
