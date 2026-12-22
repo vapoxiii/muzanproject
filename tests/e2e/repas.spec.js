@@ -26,11 +26,11 @@ async function open(browser, { data = buildData(), now = FIXED_NOW } = {}) {
 const stored = async (page, k) => { const r = (await readIDB(page)).kv.find((x) => x.k === k); return r && r.v != null ? JSON.parse(r.v) : null; };
 const row = (page, name) => page.locator('#meallog .ml', { hasText: name });
 
-test('la quantité en clair, et la quantité précise en grammes ou en portions', async ({ browser }) => {
+test('les grammes en clair, et la quantité précise en grammes ou en portions', async ({ browser }) => {
   const { context, page, errors } = await open(browser);
   await expect(row(page, 'Flocons').locator('.mq')).toHaveText('40\u00a0g');
   await expect(row(page, 'Whey').locator('.mq')).toHaveText('30\u00a0g');
-  await expect(row(page, 'Bowl poulet riz').locator('.mq')).toHaveText('1 portion');
+  await expect(row(page, 'Bowl poulet riz').locator('.mq')).toHaveCount(0);   // compté en portions : le nombre suffit
 
   // les flocons (portion de 40 g) : quantités toutes faites, puis 55 g tapés
   await row(page, 'Flocons').locator('.qv').click();
@@ -63,11 +63,11 @@ test('la quantité en clair, et la quantité précise en grammes ou en portions'
   await expect(sh.locator('.sr-qi span')).toHaveText('portion(s)');
   await sh.locator('#qtIn').fill('0,5');
   await sh.locator('#qtIn').press('Enter');
-  await expect(row(page, 'Bowl poulet riz').locator('.mq')).toHaveText('0,5 × 1 portion');
+  await expect(row(page, 'Bowl poulet riz').locator('.qv span')).toHaveText('0,5');
   await expect(row(page, 'Bowl poulet riz').locator('.mk')).toHaveText('310 kcal');
-  // − et + font au moins 40 × 44 px
+  // − et + font au moins 36 × 44 px (32 × 36 avant)
   const b = await row(page, 'Whey').locator('[data-a="p"]').boundingBox();
-  expect(b.width).toBeGreaterThanOrEqual(40); expect(b.height).toBeGreaterThanOrEqual(44);
+  expect(b.width).toBeGreaterThanOrEqual(36); expect(b.height).toBeGreaterThanOrEqual(44);
   expect(errors).toEqual([]);
   await context.close();
 });
@@ -150,6 +150,26 @@ test('minuit, l’app ouverte : Mes repas passe au nouveau jour ; un autre jour 
   await page.clock.setFixedTime(new Date('2026-10-23T00:01:00+02:00'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.locator('#mealday')).toHaveText('Repas du lundi 19 octobre');
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('petit écran (360 px) : kcal et macros de chaque repas lisibles en entier', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+  await offlineThirdParties(context, srv.url);
+  await seedLocalStorage(context, buildData());
+  const page = await context.newPage();
+  await page.clock.setFixedTime(FIXED_NOW);
+  const errors = collectErrors(page);
+  await page.goto(srv.url + '/index.html');
+  await settle(page, 1200);
+  await showView(page, 'nutrition');
+  await showSub(page, 'nutrition', 'repas');
+  for (const d of [2, 1]) {
+    await page.locator('#daypills .pill').nth(d).click();
+    const cut = await page.evaluate(() => [...document.querySelectorAll('#meallog .ml')].filter((r) => { const m = r.querySelector('.mm'); return m.scrollWidth > m.clientWidth + 1; }).map((r) => r.querySelector('.mn').textContent));
+    expect(cut).toEqual([]);
+  }
   expect(errors).toEqual([]);
   await context.close();
 });

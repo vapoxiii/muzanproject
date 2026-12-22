@@ -798,12 +798,14 @@
   .qty span{min-width:22px; text-align:center; font-size:14px; font-weight:650; font-variant-numeric:tabular-nums}
   .mx{flex:0 0 auto; width:44px; height:44px; margin:0 -10px 0 6px; padding:0; border:0; border-radius:50%; background:none; color:var(--muted2); font-size:12px; cursor:pointer}   /* 44 px, écarté du + */
   /* la quantité en clair dans la ligne (« 180 g ») ; le nombre de portions ouvre la quantité précise (lot 5).
-     − et + font 40 × 44 px dans Mes repas */
-  .meallog .mq{font-weight:650; color:var(--muted)}
-  .meallog .mq + .mk::before{content:'·'; margin:0 6px; font-weight:500}
+     − et + font 36 × 44 px dans Mes repas */
+  .meallog .mn-t{display:flex; align-items:baseline; gap:8px; min-width:0}
+  .meallog .mn-t .mn{min-width:0}
+  .meallog .mq{flex:none; font-size:13px; font-weight:650; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap}
+  @media (max-width:370px){ .meallog .mmc{display:block} .meallog .mmc::before{content:none} }   /* petit écran : les macros sur leur ligne, jamais coupées */
   .meallog .qty{height:44px}
-  .meallog .qty button{width:40px; height:44px}
-  .qty .qv{width:auto; min-width:34px; padding:0 4px; color:var(--txt); font-size:14px; font-weight:650; font-variant-numeric:tabular-nums}
+  .meallog .qty button{width:36px; height:44px}
+  .qty .qv{width:auto; min-width:26px; padding:0 2px; color:var(--txt); font-size:14px; font-weight:650; font-variant-numeric:tabular-nums}
   .meallog .qty .qv{width:auto}
   .qty .qv span{display:inline-block; min-width:0; border-bottom:1.5px dotted currentColor; line-height:1.25}
   .qt-sheet .qt-per{margin:2px 0 0; font-size:13px; font-weight:500; color:var(--muted)}

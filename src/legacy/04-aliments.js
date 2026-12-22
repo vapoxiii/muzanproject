@@ -70,9 +70,10 @@ function renderMeals(){
   arr.forEach(e=>{ const f=foodById(e.fid); if(!f)return;
     const row=document.createElement('div'); row.className='ml';
     // nom, puis kcal et macros sur une ligne discrète : le nom garde la place
-    // la quantité en clair (« 180 g », « 2 × 1 œuf ») ; − et + d'une portion ; le nombre ouvre la quantité précise
-    const ql=NUT.qtyLabel(f.u,e.q);
-    row.innerHTML=`<div class="mn-w"><div class="mn">${esc(f.n)}</div><div class="mm"><span class="mq">${esc(ql)}</span><span class="mk">${Math.round(f.k*e.q)} kcal</span><span class="mmc">${macLine(f,e.q,true)}</span></div></div><div class="qty"><button type="button" data-a="m" aria-label="Une portion de moins">−</button><button type="button" class="qv" data-a="q" aria-label="${esc(f.n+' : '+ql+'. Changer la quantité')}"><span>${frNum(e.q)}</span></button><button type="button" data-a="p" aria-label="Une portion de plus">+</button></div><button type="button" class="mx" aria-label="Retirer ${esc(f.n)}">✕</button>`;
+    // les grammes (ou ml) en clair à côté du nom quand la portion se mesure (« 180 g ») ; − et + d'une portion ;
+    // le nombre de portions ouvre la quantité précise
+    const ql=NUT.qtyLabel(f.u,e.q), am=NUT.amountOf(f.u,e.q);
+    row.innerHTML=`<div class="mn-w"><div class="mn-t"><div class="mn">${esc(f.n)}</div>${am?`<span class="mq">${esc(ql)}</span>`:''}</div><div class="mm"><span class="mk">${Math.round(f.k*e.q)} kcal</span><span class="mmc">${macLine(f,e.q,true)}</span></div></div><div class="qty"><button type="button" data-a="m" aria-label="Une portion de moins">−</button><button type="button" class="qv" data-a="q" aria-label="${esc(f.n+' : '+ql+'. Changer la quantité')}"><span>${frNum(e.q)}</span></button><button type="button" data-a="p" aria-label="Une portion de plus">+</button></div><button type="button" class="mx" aria-label="Retirer ${esc(f.n)}">✕</button>`;
     row.querySelector('[data-a="m"]').onclick=()=>chgQty(e.fid,-1);
     row.querySelector('[data-a="q"]').onclick=()=>openQtySheet(e.fid);
     row.querySelector('[data-a="p"]').onclick=()=>chgQty(e.fid,1);
