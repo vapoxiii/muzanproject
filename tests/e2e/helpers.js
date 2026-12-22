@@ -1,5 +1,6 @@
 // Outils communs aux tests de bout en bout.
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { serve } from '../../scripts/serve.mjs';
@@ -206,4 +207,22 @@ export async function contrast(page, loc) {
   }
   out.sort((p, q) => p - q);
   return { p10: out[Math.floor(out.length * 0.1)], min: out[0], size: info.size, weight: info.weight };
+}
+
+// ---- Caméra simulée du scanner (tests/e2e/scanner*.spec.js) ----
+// Vidéo Y4M (format lu par la caméra simulée) : le code-barres en noir sur fond clair
+export function barcodeVideo(code) {
+  const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
+  const G = ['0100111', '0110011', '0011011', '0100001', '0011101', '0111001', '0000101', '0010001', '0001001', '0010111'];
+  const R = ['1110010', '1100110', '1101100', '1000010', '1011100', '1001110', '1010000', '1000100', '1001000', '1110100'];
+  const PAR = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+  const d = [...code].map(Number);
+  const bits = '101' + d.slice(1, 7).map((x, i) => (PAR[d[0]][i] === 'L' ? L : G)[x]).join('') + '01010' + d.slice(7).map((x) => R[x]).join('') + '101';
+  const W = 480, H = 360, mod = 3, bh = 200, x0 = (W - bits.length * mod) >> 1, y0 = (H - bh) >> 1;
+  const y = Buffer.alloc(W * H, 235);
+  for (let i = 0; i < bits.length; i++) if (bits[i] === '1') for (let r = y0; r < y0 + bh; r++) y.fill(16, r * W + x0 + i * mod, r * W + x0 + (i + 1) * mod);
+  const uv = Buffer.alloc((W / 2) * (H / 2), 128);
+  const file = join(tmpdir(), `ms-ean-${code}.y4m`);
+  writeFileSync(file, Buffer.concat([Buffer.from(`YUV4MPEG2 W${W} H${H} F10:1 Ip A1:1 C420jpeg\n`), Buffer.from('FRAME\n'), y, uv, uv]));
+  return file;
 }

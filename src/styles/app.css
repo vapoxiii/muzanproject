@@ -1199,6 +1199,14 @@
   .sr-add,.sr-again{display:block; width:100%; margin-top:12px; min-height:50px; border:0; border-radius:var(--radius); font-size:15px; font-weight:650; cursor:pointer}
   .sr-add{background:var(--hot1); color:#fff}
   .sr-again{background:var(--surf2); color:var(--txt)}
+  /* produit inconnu, sans calories ou sans réseau : saisie des valeurs de l'emballage (lot 5). 16 px : pas de zoom sur iPhone */
+  .sr-man{margin-top:10px}
+  .sr-f{display:block}
+  .sr-f span,.sr-man-k{display:block; font-size:13px; font-weight:600; color:var(--muted)}
+  .sr-man-k{margin:14px 0 0}
+  .sr-f input,.sr-man4 input{width:100%; height:46px; margin-top:6px; padding:0 12px; border:1.5px solid transparent; border-radius:12px; background:var(--surf2); color:var(--txt); font-size:16px; font-weight:500}
+  .sr-man4 input{padding:0 6px; text-align:center}
+  .sr-f input:focus,.sr-man4 input:focus{outline:none; border-color:var(--hot1)}
   @media (prefers-reduced-motion:reduce){ .scan-frame b{animation:none} }
   .phcompare{display:flex; gap:8px; margin-bottom:10px}
   .cmpcol{flex:1; overflow:hidden; border-radius:16px; background:var(--surf)}

@@ -2,30 +2,12 @@
 // simulée. On vérifie la lecture du code, les valeurs pour 100 g (dont glucides et lipides), le
 // calcul pour la quantité choisie et l'aliment ajouté à la journée.
 import { test, expect } from '@playwright/test';
-import { writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { buildData, FIXED_NOW } from '../fixtures/data-v1.js';
-import { startServer, offlineThirdParties, seedLocalStorage, showView, showSub, collectErrors, settle, readIDB } from './helpers.js';
+import { startServer, offlineThirdParties, seedLocalStorage, showView, showSub, collectErrors, settle, readIDB, barcodeVideo } from './helpers.js';
 
-const CODE = '3017620422003';
-
-// Vidéo Y4M (format lu par la caméra simulée) : le code-barres en noir sur fond clair
-function barcodeVideo(code) {
-  const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
-  const G = ['0100111', '0110011', '0011011', '0100001', '0011101', '0111001', '0000101', '0010001', '0001001', '0010111'];
-  const R = ['1110010', '1100110', '1101100', '1000010', '1011100', '1001110', '1010000', '1000100', '1001000', '1110100'];
-  const PAR = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
-  const d = [...code].map(Number);
-  const bits = '101' + d.slice(1, 7).map((x, i) => (PAR[d[0]][i] === 'L' ? L : G)[x]).join('') + '01010' + d.slice(7).map((x) => R[x]).join('') + '101';
-  const W = 480, H = 360, mod = 3, bh = 200, x0 = (W - bits.length * mod) >> 1, y0 = (H - bh) >> 1;
-  const y = Buffer.alloc(W * H, 235);
-  for (let i = 0; i < bits.length; i++) if (bits[i] === '1') for (let r = y0; r < y0 + bh; r++) y.fill(16, r * W + x0 + i * mod, r * W + x0 + (i + 1) * mod);
-  const uv = Buffer.alloc((W / 2) * (H / 2), 128);
-  const file = join(tmpdir(), `ms-ean-${code}.y4m`);
-  writeFileSync(file, Buffer.concat([Buffer.from(`YUV4MPEG2 W${W} H${H} F10:1 Ip A1:1 C420jpeg\n`), Buffer.from('FRAME\n'), y, uv, uv]));
-  return file;
-}
+// (un autre code que celui du « Skyr myrtilles » des données de test : un produit déjà dans Mes aliments est
+// repris sans réseau, voir scanner-connu.spec.js)
+const CODE = '3017620425035';
 
 test.use({ launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + barcodeVideo(CODE)] } });
 
@@ -72,11 +54,19 @@ test('scanner : code lu, valeurs pour 100 g avec glucides et lipides, ajout pour
   await expect(page.locator('#scanner')).toBeHidden();
   await expect(rows).toHaveCount(before + 1);
   const row = rows.filter({ hasText: 'Pâte à tartiner' });
-  await expect(row.locator('.mn')).toHaveText('Pâte à tartiner · 40 g');
+  // un seul aliment par produit, pour 100 g, comme dans les recettes (lot 5) : la quantité mangée est dans la journée
+  await expect(row.locator('.mn')).toHaveText('Pâte à tartiner');
+  await expect(row.locator('.mq')).toHaveText('40\u00a0g');
+  await expect(row.locator('.mk')).toHaveText('216 kcal');
   await expect(row.locator('.mmc')).toHaveText('P 3 · G 23 · L 12');
 
-  const lib = JSON.parse((await readIDB(page)).kv.find((r) => r.k === 'foodlib').v);
-  expect(lib.find((f) => f.bc === CODE && f.u === '40 g')).toMatchObject({ k: 216, p: 2.5, g: 23, l: 12.4 });
+  const kv = (await readIDB(page)).kv;
+  const lib = JSON.parse(kv.find((r) => r.k === 'foodlib').v);
+  const prod = lib.filter((f) => f.bc === CODE);
+  expect(prod).toHaveLength(1);
+  expect(prod[0]).toMatchObject({ n: 'Pâte à tartiner', u: '100 g', k: 539, p: 6.3, g: 57.5, l: 30.9, fav: 1 });
+  const day = JSON.parse(kv.find((r) => r.k === 'foodlog').v)['2026-10-21'];
+  expect(day).toContainEqual({ fid: prod[0].id, q: 0.4 });
   expect(errors).toEqual([]);
   await context.close();
 });
