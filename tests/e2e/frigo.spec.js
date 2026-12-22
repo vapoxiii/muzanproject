@@ -289,3 +289,22 @@ test('cadrage : une tablette voit tout le frigo ; un petit téléphone voit l’
   expect(small.errors).toEqual([]);
   await small.context.close();
 });
+
+test('la fiche d’un produit : choisir la quantité avant de la noter (lot 5)', async ({ browser }) => {
+  const { context, page, errors } = await open(browser);
+  await fridge(page);
+  await item(page, 'f4').click();
+  const card = page.locator('.fz-card');
+  // une portion d'abord (100 g de poulet), puis d'une demi-portion à l'autre, comme les parts d'une recette
+  await expect(card.locator('.fz-eat .qty span')).toHaveText('100\u00a0g');
+  await expect(card.locator('[data-k="log"]')).toContainText('165\u00a0kcal');
+  await card.locator('.fz-eat [data-d="1"]').click();
+  await card.locator('.fz-eat [data-d="1"]').click();
+  await expect(card.locator('.fz-eat .qty span')).toHaveText('200\u00a0g');
+  await expect(card.locator('[data-k="log"]')).toContainText('330\u00a0kcal');
+  await card.locator('[data-k="log"]').click();
+  await expect(page.locator('#trToast')).toContainText('Blanc de poulet : 200\u00a0g ajoutés à ta journée');
+  expect((await store(page, 'foodlog'))[today()]).toContainEqual({ fid: 'f4', q: 2 });
+  expect(errors).toEqual([]);
+  await context.close();
+});

@@ -40,7 +40,9 @@ function frNum(x){ return (Math.round(x*100)/100).toLocaleString('fr-FR',{maximu
 function foodById(id){ return foodlib.find(f=>f.id===id); }
 function dayEntries(){ return foodlog[selDateStr()]||[]; }
 function setDayEntries(arr){ const k=selDateStr(); if(arr.length)foodlog[k]=arr; else delete foodlog[k]; saveFoodlog(); }
-function logFood(id){ const arr=dayEntries().slice(); const e=arr.find(x=>x.fid===id); if(e)e.q++; else arr.push({fid:id,q:1}); setDayEntries(arr); renderMeals(); }
+function logFood(id){ logFoodQ(id,1); }
+// q portions de plus dans le jour affiché (le frigo, le scanner : une quantité choisie)
+function logFoodQ(id,q){ const arr=dayEntries().slice(); const i=arr.findIndex(x=>x.fid===id); if(i>=0)arr[i]={...arr[i],q:Math.round((arr[i].q+q)*10000)/10000}; else arr.push({fid:id,q:Math.round(q*10000)/10000}); setDayEntries(arr); renderMeals(); }
 function chgQty(id,dq){ let arr=dayEntries().slice(); const i=arr.findIndex(x=>x.fid===id), e=arr[i]; if(!e)return; const before={...e}; e.q+=dq; if(e.q<=0)arr=arr.filter(x=>x.fid!==id); setDayEntries(arr); renderMeals(); if(e.q<=0)undoMeal(selDateStr(),before,i); }
 function rmFood(id){ const arr=dayEntries(), i=arr.findIndex(x=>x.fid===id); if(i<0)return; const e={...arr[i]}; setDayEntries(arr.filter(x=>x.fid!==id)); renderMeals(); undoMeal(selDateStr(),e,i); }
 // Un aliment retiré du jour (✕, ou − jusqu'à zéro) : 5 s pour l'annuler. Il revient dans son jour, à sa place,
@@ -53,8 +55,9 @@ function undoMeal(k,e,i){
     cur.splice(Math.min(i,cur.length),0,snap); foodlog[k]=cur; saveFoodlog(); renderMeals();
   }});
 }
-function hasMac(f){ return f.g!=null&&f.l!=null; }
-function dayTotals(){ let k=0,p=0,g=0,l=0,miss=0; dayEntries().forEach(e=>{ const f=foodById(e.fid); if(f){ k+=f.k*e.q; p+=f.p*e.q; if(hasMac(f)){ g+=f.g*e.q; l+=f.l*e.q; } else miss++; } }); return {k:Math.round(k),p:Math.round(p),g:Math.round(g),l:Math.round(l),miss:miss}; }
+function hasMac(f){ return NUT.hasMacros(f); }
+// Le total du jour affiché : le calcul commun de la Nutrition (src/nutrition/journee.js), somme puis arrondi
+function dayTotals(){ return NUT.totals(dayEntries(),foodById); }
 // « P 15 · G 6 · L 0,3 » : protéines, glucides, lipides d'une quantité (grammes) ; arrondis au gramme
 // dans les lignes de repas (int), au dixième dans la liste des aliments (valeurs d'une portion)
 function macLine(f,q,int){ const r=x=>int?String(Math.round(x*q)):frNum(Math.round(x*q*10)/10); return 'P '+r(f.p)+' · G '+(f.g!=null?r(f.g):'–')+' · L '+(f.l!=null?r(f.l):'–'); }
@@ -67,8 +70,11 @@ function renderMeals(){
   arr.forEach(e=>{ const f=foodById(e.fid); if(!f)return;
     const row=document.createElement('div'); row.className='ml';
     // nom, puis kcal et macros sur une ligne discrète : le nom garde la place
-    row.innerHTML=`<div class="mn-w"><div class="mn">${esc(f.n)}</div><div class="mm"><span class="mk">${Math.round(f.k*e.q)} kcal</span><span class="mmc">${macLine(f,e.q,true)}</span></div></div><div class="qty"><button type="button" data-a="m" aria-label="Une portion de moins">−</button><span>${frNum(e.q)}</span><button type="button" data-a="p" aria-label="Une portion de plus">+</button></div><button type="button" class="mx" aria-label="Retirer ${esc(f.n)}">✕</button>`;
+    // la quantité en clair (« 180 g », « 2 × 1 œuf ») ; − et + d'une portion ; le nombre ouvre la quantité précise
+    const ql=NUT.qtyLabel(f.u,e.q);
+    row.innerHTML=`<div class="mn-w"><div class="mn">${esc(f.n)}</div><div class="mm"><span class="mq">${esc(ql)}</span><span class="mk">${Math.round(f.k*e.q)} kcal</span><span class="mmc">${macLine(f,e.q,true)}</span></div></div><div class="qty"><button type="button" data-a="m" aria-label="Une portion de moins">−</button><button type="button" class="qv" data-a="q" aria-label="${esc(f.n+' : '+ql+'. Changer la quantité')}"><span>${frNum(e.q)}</span></button><button type="button" data-a="p" aria-label="Une portion de plus">+</button></div><button type="button" class="mx" aria-label="Retirer ${esc(f.n)}">✕</button>`;
     row.querySelector('[data-a="m"]').onclick=()=>chgQty(e.fid,-1);
+    row.querySelector('[data-a="q"]').onclick=()=>openQtySheet(e.fid);
     row.querySelector('[data-a="p"]').onclick=()=>chgQty(e.fid,1);
     row.querySelector('.mx').onclick=()=>rmFood(e.fid);
     box.appendChild(row); });
@@ -79,11 +85,11 @@ function renderMeals(){
 }
 function renderPicker(q){
   const box=document.getElementById('foodresults'); if(!box)return; box.innerHTML='';
-  const query=(q||'').toLowerCase().trim();
-  // (anciennes versions d'une recette : gardées pour l'historique, plus proposées ; les recettes d'abord)
-  let list=foodlib.filter(f=>!f.old&&(!query||f.n.toLowerCase().includes(query)));
-  if(!query)list=list.filter(f=>f.rec).concat(list.filter(f=>!f.rec));
-  list=list.slice(0,40);
+  // sans recherche : favoris et habitudes d'abord, puis les recettes, puis le reste ; recherche sans accents
+  // (« oeuf » trouve « Œuf ») et mot à mot. Les anciennes versions d'une recette et les repas de l'IA non
+  // gardés restent pour l'historique, sans être proposés (src/nutrition/journee.js)
+  let use={}; try{ use=FRG.usages(foodlog,foodlib,new Date()); }catch(e){}
+  const list=NUT.pickerList(foodlib,q||'',use,40);
   if(!list.length){ box.innerHTML='<div class="none">Aucun résultat. Crée-le ci-dessous.</div>'; return; }
   list.forEach(f=>{ const r=document.createElement('button'); r.type='button'; r.className='fr';
     r.innerHTML=`<span class="frn">${esc(f.n)}<small>${f.rec?'<b class="fr-rc">Recette</b> ':''}${esc(f.u)} · ${macLine(f,1)}</small></span><span class="frk">${f.k} kcal</span><span class="add" aria-hidden="true"></span>`;
@@ -106,11 +112,58 @@ function closePicker(){
 function renderManage(){
   const box=document.getElementById('managelist'); if(!box||box.hidden)return; box.innerHTML='';
   // (les recettes se gèrent dans Mes recettes : leur aliment « 1 part » suit leurs ingrédients)
-  foodlib.filter(f=>!f.rec).forEach(f=>{ const r=document.createElement('div'); r.className='mgr';
+  foodlib.filter(f=>!f.rec&&NUT.isListed(f)).forEach(f=>{ const r=document.createElement('div'); r.className='mgr';
     r.innerHTML=`<div class="mgn">${esc(f.n)}<small>${f.k} kcal · ${macLine(f,1)} · ${esc(f.u)}</small></div>`;
     const ed=document.createElement('button'); ed.className='mgb'; ed.textContent='✎'; ed.setAttribute('aria-label','Modifier'); ed.onclick=()=>startEdit(f.id);
-    const dl=document.createElement('button'); dl.className='mgb'; dl.textContent='✕'; dl.setAttribute('aria-label','Supprimer'); dl.onclick=()=>{ foodlib=foodlib.filter(x=>x.id!==f.id); saveFoodlib(); renderMeals(); const fs=document.getElementById('foodsearch'); renderPicker(fs?fs.value:''); };
+    const dl=document.createElement('button'); dl.className='mgb'; dl.textContent='✕'; dl.setAttribute('aria-label','Supprimer'); dl.onclick=()=>removeFood(f.id);
     r.appendChild(ed); r.appendChild(dl); box.appendChild(r); });
+}
+// Retirer un aliment de Mes aliments. Déjà noté un jour, il reste caché (old) : ces jours gardent leurs
+// calories (comme une recette supprimée) ; sinon il part. 5 s pour annuler.
+function removeFood(id){
+  const i=foodlib.findIndex(x=>x.id===id); if(i<0)return;
+  const snap=JSON.parse(JSON.stringify(foodlib[i])), plan=NUT.removalPlan(id,foodlog);
+  if(plan==='hide')foodlib[i].old=1; else foodlib.splice(i,1);
+  saveFoodlib(); renderMeals(); const fs=document.getElementById('foodsearch'); renderPicker(fs?fs.value:'');
+  TRUI.undoToast({ kind:'mesaliments', one:'Aliment retiré de ta liste', many:n=>n+' aliments retirés de ta liste', where:()=>placeNow(), undo:()=>{
+    const j=foodlib.findIndex(x=>x.id===snap.id);
+    if(j>=0)foodlib[j]=snap; else foodlib.splice(Math.min(i,foodlib.length),0,snap);
+    saveFoodlib(); renderMeals(); const fs2=document.getElementById('foodsearch'); renderPicker(fs2?fs2.value:'');
+  }});
+}
+// La quantité d'un aliment du jour : en grammes (ou ml) si sa portion se mesure, sinon en portions.
+// Quantités toutes faites, saisie libre, ce que ça apporte ; Enregistrer remplace la quantité du jour affiché.
+function openQtySheet(fid){
+  const k=selDateStr(), f=foodById(fid), e0=(foodlog[k]||[]).find(x=>x.fid===fid); if(!f||!e0)return;
+  const a=RCP.unitAmount(f.u), shown=q=>a?frNum(Math.round(q*a.per*10)/10):frNum(q);
+  const node=document.createElement('div'); node.className='sheet tr-sheet qt-sheet';
+  node.innerHTML='<div class="sheeth"><span class="st">'+esc(f.n)+'</span><button type="button" aria-label="Fermer" data-k="x">✕</button></div>'+
+    '<p class="qt-per">'+esc(nf(f.k)+' kcal pour '+f.u)+' · '+esc(macLine(f,1))+'</p>'+
+    '<div class="sr-q"><label for="qtIn">Quantité</label><div class="sr-qi"><input id="qtIn" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="'+shown(e0.q)+'"><span>'+(a?a.unit:'portion(s)')+'</span></div></div>'+
+    '<div class="sr-chips" role="group" aria-label="Quantités toutes faites">'+NUT.qtyChips(f.u).map(c=>'<button type="button" data-q="'+c.q+'">'+esc(c.label)+'</button>').join('')+'</div>'+
+    '<div class="sr-tot" aria-live="polite"><b class="num" data-v="k">0</b> kcal <span class="sr-tm num">P <i data-v="p">0</i> · G <i data-v="g">–</i> · L <i data-v="l">–</i></span></div>'+
+    '<p class="qt-err" hidden>Tape une quantité, par exemple '+(a?'150':'1,5')+'.</p>'+
+    '<button type="button" class="sr-add" data-k="ok">Enregistrer</button>';
+  const inp=node.querySelector('#qtIn'), err=node.querySelector('.qt-err');
+  const cur=()=>NUT.qtyFromInput(f.u,inp.value);
+  const upd=()=>{ const q=cur(), v=q==null?null:NUT.entryValues(f,q), g1=x=>x==null?'–':frNum(Math.round(x*10)/10);
+    node.querySelector('[data-v="k"]').textContent=v?nf(v.k):'–'; node.querySelector('[data-v="p"]').textContent=v?g1(v.p):'–';
+    node.querySelector('[data-v="g"]').textContent=v?g1(v.g):'–'; node.querySelector('[data-v="l"]').textContent=v?g1(v.l):'–';
+    node.querySelectorAll('.sr-chips button').forEach(b=>b.classList.toggle('on',q!=null&&Math.abs(+b.dataset.q-q)<1e-6)); err.hidden=true; };
+  const close=TRUI.openLayer(node,{ label:'Quantité : '+f.n });
+  inp.addEventListener('input',upd);
+  inp.addEventListener('keydown',ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); node.querySelector('[data-k="ok"]').click(); } });
+  node.addEventListener('click',ev=>{
+    const c=ev.target.closest('[data-q]'); if(c){ inp.value=shown(+c.dataset.q); upd(); return; }
+    const b=ev.target.closest('[data-k]'); if(!b)return;
+    if(b.dataset.k==='x'){ close(); return; }
+    const q=cur(); if(q==null){ err.hidden=false; inp.focus(); return; }
+    const arr=(foodlog[k]||[]).slice(), j=arr.findIndex(x=>x.fid===fid);
+    if(j>=0){ arr[j]={...arr[j],q:Math.round(q*10000)/10000}; foodlog[k]=arr; saveFoodlog(); }
+    close(); renderMeals();
+  });
+  upd();
+  setTimeout(()=>{ try{ inp.focus({preventScroll:true}); inp.select(); }catch(x){} },80);
 }
 function startEdit(id){ const f=foodById(id); if(!f)return; editFid=id;
   document.getElementById('picker').hidden=false; document.getElementById('newfoodform').hidden=false;

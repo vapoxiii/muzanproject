@@ -49,8 +49,9 @@ function setsOf(ex){ return (ex.sets||3)*(ex.each?2:1); }
 // durée estimée avec les séries et le temps de repos de chaque exercice (même calcul que le constructeur)
 function sessionMinutes(s){ return Math.max(15,TRUI.sessionMinutes(s)); }
 // Repères de macros pour le jour choisi : protéines du profil, lipides = 30 % des calories, glucides = le reste
-function macroTargets(){ const kc=dayTarget(), p=PROT_GOAL, l=Math.round(kc*0.30/9), g=Math.max(0,Math.round((kc-p*4-l*9)/4)); return {p:p,g:g,l:l}; }
-function todayTotals(){ let k=0,p=0; (foodlog[todayStr()]||[]).forEach(e=>{ const f=foodById(e.fid); if(f){ k+=f.k*e.q; p+=f.p*e.q; } }); return {k:Math.round(k),p:Math.round(p)}; }
+function macroTargets(){ return NUT.macroTargets(dayTarget(),PROT_GOAL); }
+// Aujourd'hui, quel que soit le jour affiché dans Mes repas (le calcul commun : src/nutrition/journee.js)
+function todayTotals(){ const t=NUT.totals(foodlog[todayStr()]||[],foodById); return {k:t.k,p:t.p}; }
 function todayTarget(){ const a=dayact[todayStr()]||{}; return {t:calbase+dayBonus(a),a:a}; }
 
 function animNum(el,to){

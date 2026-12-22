@@ -7,12 +7,9 @@ function saveCalbase(){ try{ sset('calbase',String(calbase)); }catch(e){} }
 function dayActFor(){ return dayact[selDateStr()]||{}; }
 // Activité d'un jour : { m: muscu, b: Bras Express, n: natation (ancien format, +200),
 // sp: { idSport: kcal ajoutées }, spn: { idSport: nom } (sport créé, absent du programme) }
-function dayBonus(a){
-  // muscu : la dépense mesurée par la montre (a.mk, Apple Santé) si elle existe, sinon le forfait
-  a=a||{}; let t=0; if(a.m)t+=(a.mk>0&&a.mk<5000)?Math.round(a.mk):CAL_BONUS.m; if(a.n)t+=CAL_BONUS.n; if(a.b)t+=CAL_BONUS.b;
-  if(a.sp&&typeof a.sp==='object')for(const k in a.sp){ const v=+a.sp[k]; if(v>0&&v<5000)t+=Math.round(v); }
-  return t;
-}
+// muscu : la dépense mesurée par la montre (a.mk, Apple Santé) si elle existe, sinon le forfait. Calcul commun
+// (src/nutrition/journee.js) : la natation de l'ancien format ne compte plus en double avec sp.natation.
+function dayBonus(a){ return NUT.dayBonus(a); }
 function dayTarget(){ return calbase+dayBonus(dayActFor()); }
 // Poids actuel : dernière pesée, sinon celui du profil (dépense des sports)
 // (le profil est relu dans le stockage : ce fichier s'exécute avant celui qui déclare PROFILE)

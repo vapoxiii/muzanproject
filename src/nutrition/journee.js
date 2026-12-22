@@ -1,0 +1,208 @@
+// La journée de la Nutrition, sans interface : ce qu'on a mangé, l'objectif du jour, ce qui reste,
+// les quantités, la recherche dans Mes aliments, le code-barres déjà connu, la réponse de l'IA à revoir.
+// Importé par le code d'origine sous le nom NUT (voir vite.config.js) ; l'interface est dans
+// src/legacy/04-aliments.js, 05-calories.js, 07-scanner.js, 09-ia-repas.js, 11-accueil.js.
+// Un seul calcul : l'accueil, la Nutrition, l'ajustement de la semaine et l'assistant (src/nutrition/
+// assistant.js) lisent tous la journée ici.
+//
+// Un aliment { id, n, k, p, g, l, u, fav?, bc?, rec?, old? } : valeurs d'UNE portion u (« 100 g », « 1 œuf »),
+// g et l à null quand on ne les connaît pas (« à compléter »).
+// Le journal { 'AAAA-MM-JJ': [{ fid, q }] } : q portions de l'aliment fid.
+// L'activité d'un jour { m, mk, b, n, sp: { idSport: kcal }, spn, run, hk } (05-calories.js).
+
+import { unitAmount, usedIn } from './recettes.js';
+
+export const CAL_BONUS = { m: 250, n: 200, b: 100 };
+export const MAX_GRAMS = 5000;            // une quantité au-delà n'a pas de sens pour un repas
+
+const r1 = (x) => Math.round(x * 10) / 10;
+const fin = (x) => (typeof x === 'number' && isFinite(x) ? x : null);
+function numOf(x) {
+  if (typeof x === 'number') return isFinite(x) ? x : null;
+  if (typeof x === 'string' && x.trim() !== '') { const n = Number(x.trim().replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : null; }
+  return null;
+}
+export { numOf as parseQty };
+
+// 2,25 ; 150 ; 0,5 (deux décimales au plus, à la française)
+export const frNum = (x) => (Math.round(x * 100) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+
+export function hasMacros(f) { return !!f && f.g != null && f.l != null; }
+
+// ---- Ce qu'on a mangé ----
+// Somme exacte des entrées, arrondie à la fin (au kcal et au gramme). Une entrée dont l'aliment est inconnu
+// ne compte pas ; miss : entrées sans glucides ni lipides (non comptés, « à compléter »).
+export function totals(entries, byId) {
+  let k = 0, p = 0, g = 0, l = 0, miss = 0;
+  for (const e of entries || []) {
+    const f = e && byId(e.fid);
+    if (!f) continue;
+    const q = Number(e.q) || 0;
+    k += (Number(f.k) || 0) * q; p += (Number(f.p) || 0) * q;
+    if (hasMacros(f)) { g += f.g * q; l += f.l * q; } else miss++;
+  }
+  return { k: Math.round(k), p: Math.round(p), g: Math.round(g), l: Math.round(l), miss };
+}
+// Ce qu'apporte une entrée (non arrondi)
+export function entryValues(f, q) {
+  const n = Number(q) || 0;
+  return { k: (Number(f.k) || 0) * n, p: (Number(f.p) || 0) * n, g: f.g == null ? null : f.g * n, l: f.l == null ? null : f.l * n };
+}
+
+// ---- L'objectif du jour ----
+const kcalOk = (v) => v > 0 && v < 5000;
+// Les calories ajoutées par l'activité du jour. La natation de l'ancien format (n, forfait de 200) ne compte
+// pas quand la natation est aussi dans sp (fusion de deux appareils) : la puce n'en montre qu'une.
+export function dayBonus(a) {
+  a = a || {};
+  let t = 0;
+  if (a.m) t += kcalOk(a.mk) ? Math.round(a.mk) : CAL_BONUS.m;
+  const sp = a.sp && typeof a.sp === 'object' ? a.sp : null;
+  if (a.n && !(sp && kcalOk(+sp.natation))) t += CAL_BONUS.n;
+  if (a.b) t += CAL_BONUS.b;
+  if (sp) for (const k in sp) { const v = +sp[k]; if (kcalOk(v)) t += Math.round(v); }
+  return t;
+}
+export function dayTarget(calbase, act) { return calbase + dayBonus(act); }
+// Repères de macros : protéines du profil, lipides 30 % des calories, glucides le reste
+export function macroTargets(kcal, protGoal) {
+  const p = protGoal, l = Math.round(kcal * 0.30 / 9), g = Math.max(0, Math.round((kcal - p * 4 - l * 9) / 4));
+  return { p, g, l };
+}
+
+// ---- Quantités ----
+// Ce qu'une entrée représente : { v: 180, unit: 'g' } pour une portion mesurable (« 100 g », « pot 150g »,
+// « 25 cl »), sinon null (on compte en portions)
+export function amountOf(u, q) {
+  const a = unitAmount(u);
+  return a ? { v: r1((Number(q) || 0) * a.per), unit: a.unit, per: a.per } : null;
+}
+// « 180 g », « 330 ml », « 1 œuf », « 2 × 1 œuf », « 0,5 × 1 part »
+export function qtyLabel(u, q) {
+  const a = amountOf(u, q), n = Number(q) || 0;
+  if (a) return frNum(a.v) + '\u00a0' + a.unit;
+  const unit = String(u || '1 portion');
+  return n === 1 ? unit : frNum(n) + ' × ' + unit;
+}
+// Une quantité tapée (grammes ou millilitres d'une portion mesurable, sinon portions) → portions q.
+// null si la saisie n'est pas un nombre positif raisonnable.
+export function qtyFromInput(u, v) {
+  const x = numOf(v);
+  if (x == null || !(x > 0)) return null;
+  const a = unitAmount(u);
+  if (a) return x > MAX_GRAMS ? null : x / a.per;
+  return x > 50 ? null : x;
+}
+// Des quantités toutes faites pour la fenêtre de quantité : demi-portion, portion, deux portions (en grammes
+// pour une portion mesurable), sans doublon, dans l'ordre
+export function qtyChips(u) {
+  const a = unitAmount(u);
+  const qs = [0.5, 1, 1.5, 2];
+  const out = [];
+  for (const q of qs) {
+    const label = a ? frNum(r1(q * a.per)) + '\u00a0' + a.unit : (q === 1 ? '1 portion' : frNum(q) + ' portions');
+    if (!out.some((c) => c.q === q)) out.push({ q, label });
+  }
+  return out;
+}
+
+// ---- Mes aliments : ce qu'on propose, la recherche ----
+// Les repas de l'IA non gardés (tmp…) et les anciennes versions (old) restent pour l'historique, sans être
+// proposés (comme dans le choix des ingrédients d'une recette)
+export const isListed = (f) => !!f && !f.old && !String(f.id).startsWith('tmp');
+// Sans accents, sans majuscules, œ = oe : « oeuf » trouve « Œuf », « pates » trouve « Pâtes »
+export const fold = (s) => String(s ?? '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// Tous les mots cherchés sont dans le nom, dans n'importe quel ordre (« poulet blanc » → « Blanc de poulet »)
+export function matches(name, query) {
+  const words = fold(query).split(/[\s,;'’-]+/).filter(Boolean);
+  if (!words.length) return true;
+  const n = fold(name);
+  return words.every((w) => n.includes(w));
+}
+// La liste du sélecteur. Sans recherche : favoris et habitudes d'abord (les plus notés en 30 jours, puis en tout),
+// puis les recettes, puis le reste dans l'ordre de Mes aliments. Avec une recherche : les noms qui commencent par
+// la recherche d'abord. use : FRG.usages(foodlog, foodlib) ({ id: { n30, total } }).
+export function pickerList(foodlib, query, use = {}, max = 40) {
+  const list = (foodlib || []).filter(isListed);
+  const q = fold(query).trim();
+  if (q) {
+    const hit = list.filter((f) => matches(f.n, q));
+    const starts = hit.filter((f) => fold(f.n).startsWith(q));
+    return [...starts, ...hit.filter((f) => !starts.includes(f))].slice(0, max);
+  }
+  const score = (f) => { const u = use[f.id]; return u ? (u.n30 || 0) * 1000 + (u.total || 0) : 0; };
+  const habit = list.filter((f) => f.fav || score(f) > 0).sort((a, b) => score(b) - score(a) || (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
+  const rest = list.filter((f) => !habit.includes(f));
+  return [...habit, ...rest.filter((f) => f.rec), ...rest.filter((f) => !f.rec)].slice(0, max);
+}
+// Ce qu'on décrit est peut-être déjà dans Mes aliments (une recette, un repas habituel) : les aliments dont tous les
+// mots sont dans le texte (« j'ai mangé ma bolo maison » → « Bolo maison »), puis ceux dont le nom contient tout le
+// texte (« bolo » en tapant). Les plus notés d'abord ; rien sous 3 lettres.
+export function suggestFromText(foodlib, text, use = {}, max = 3) {
+  const t = fold(text).trim();
+  if (t.length < 3) return [];
+  const list = (foodlib || []).filter(isListed);
+  const score = (f) => { const u = use[f.id]; return u ? (u.n30 || 0) * 1000 + (u.total || 0) : 0; };
+  const inText = list.filter((f) => fold(f.n).replace(/[^a-z0-9]/g, '').length >= 3 && matches(t, f.n));
+  const inName = list.filter((f) => !inText.includes(f) && matches(f.n, t));
+  const by = (a, b) => score(b) - score(a);
+  return [...inText.sort(by), ...inName.sort(by)].slice(0, max);
+}
+// Retirer un aliment de Mes aliments : noté au moins un jour, il reste caché (old) pour que ces jours gardent
+// leurs calories ; jamais noté, il part
+export function removalPlan(fid, foodlog) { return usedIn(foodlog, fid) ? 'hide' : 'delete'; }
+
+// ---- Code-barres déjà connu ----
+// Valeurs pour 100 g (ou 100 ml) d'un aliment à portion mesurable ; null sinon
+export function per100(f) {
+  const a = f && unitAmount(f.u);
+  if (!a) return null;
+  const m = 100 / a.per;
+  return { k: (Number(f.k) || 0) * m, p: (Number(f.p) || 0) * m, g: f.g == null ? null : f.g * m, l: f.l == null ? null : f.l * m, unit: a.unit };
+}
+// L'aliment de Mes aliments qui porte ce code-barres : celui « pour 100 g » d'abord, sinon le plus récent.
+// (les anciennes versions de l'app créaient un aliment par quantité : « Skyr · 150 g », « Skyr · 300 g »)
+export function byBarcode(foodlib, code) {
+  const c = String(code || '');
+  if (!c) return null;
+  const all = (foodlib || []).filter((f) => f && !f.old && String(f.bc || '') === c && unitAmount(f.u));
+  if (!all.length) return null;
+  const cent = all.find((f) => unitAmount(f.u).per === 100);
+  if (cent) return cent;
+  return all.slice().sort((a, b) => String(b.id).localeCompare(String(a.id)))[0];
+}
+
+// ---- La réponse de l'IA à revoir (photo ou description) ----
+// Deux formats :
+//   { nom, aliments: [{ n, sur, donne?, q, options: [{ l, k, p, gluc, lip }], slider? }] }   (photo, description)
+//   { nom, base_kcal, base_prot, base_gluc, base_lip, questions: [{ id, q, options, slider }] } (ancienne description)
+// Rend { nom, base: { k, p, g, l, known }, items: [{ id, n, q, sur, donne, options, slider, def }] } ;
+// def : l'option choisie d'office (celle du milieu, ou celle de la quantité donnée), null si aucun aliment.
+export function aiReview(parsed, { max = 8 } = {}) {
+  const P = parsed && typeof parsed === 'object' ? parsed : {};
+  const nom = String(P.nom || '').trim();
+  const opt = (o) => o && typeof o === 'object' && typeof o.l === 'string' && o.l.trim();
+  if (Array.isArray(P.aliments)) {
+    const items = P.aliments
+      .filter((x) => x && typeof x.n === 'string' && x.n.trim() && Array.isArray(x.options) && x.options.filter(opt).length)
+      .slice(0, max)
+      .map((x, i) => {
+        const options = x.options.filter(opt);
+        const given = x.donne === true;
+        let def = Math.floor((options.length - 1) / 2);
+        if (given && Number.isInteger(x.choix) && x.choix >= 0 && x.choix < options.length) def = x.choix;
+        return { id: 'a' + (i + 1), n: x.n.trim(), q: typeof x.q === 'string' && x.q.trim() ? x.q.trim() : 'Quelle quantité ?',
+          sur: x.sur !== false, donne: given, options, slider: x.slider && typeof x.slider === 'object' ? x.slider : null, def };
+      });
+    return { nom, base: { k: 0, p: 0, g: 0, l: 0, known: false }, items };
+  }
+  const items = (Array.isArray(P.questions) ? P.questions : []).filter((x) => x && Array.isArray(x.options) && x.options.filter(opt).length)
+    .slice(0, max).map((x, i) => {
+      const options = x.options.filter(opt);
+      return { id: typeof x.id === 'string' && x.id ? x.id : 'q' + (i + 1), n: '', q: typeof x.q === 'string' ? x.q : 'Quelle quantité ?',
+        sur: true, donne: false, options, slider: x.slider && typeof x.slider === 'object' ? x.slider : null, def: Math.floor((options.length - 1) / 2) };
+    });
+  const b = (k) => fin(Number(P[k])) ?? 0;
+  return { nom, base: { k: b('base_kcal'), p: b('base_prot'), g: b('base_gluc'), l: b('base_lip'), known: P.base_gluc != null || P.base_lip != null }, items };
+}

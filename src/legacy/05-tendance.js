@@ -5,8 +5,7 @@
 function calIntakeByDay(){
   const out={};
   Object.keys(foodlog).forEach(d=>{
-    let k=0; (foodlog[d]||[]).forEach(e=>{ const f=foodById(e.fid); if(f)k+=f.k*e.q; });
-    out[d]={k:Math.round(k),target:calbase+dayBonus(dayact[d])};
+    out[d]={k:NUT.totals(foodlog[d]||[],foodById).k,target:calbase+dayBonus(dayact[d])};
   });
   return out;
 }

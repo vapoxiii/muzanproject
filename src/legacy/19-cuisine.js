@@ -56,3 +56,15 @@ document.getElementById('kzScale').onclick = kitchenScaleSheet;
 const _svKZ = showView;
 showView = function (v) { const r = _svKZ.apply(this, arguments); if (v === 'nutrition') try { renderKitchen(); } catch (e) { console.error(e); } return r; };
 try { renderKitchen(); } catch (e) { console.error(e); }
+
+// Minuit, l'app restée ouverte : si Mes repas montrait aujourd'hui, il montre le nouveau jour (un repas ajouté
+// depuis Mes repas ne tombe plus sur hier). Un autre jour choisi à la main reste choisi. (tdDayCheck : 11-jour.js)
+const _tdDayKZ = tdDayCheck;
+tdDayCheck = function () {
+  const before = TD_SEEN, m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(before || '');
+  const idx = m ? (new Date(+m[1], +m[2] - 1, +m[3]).getDay() + 6) % 7 : -1;
+  const followed = weekOffset === 0 && selDay === idx;
+  const r = _tdDayKZ.apply(this, arguments);
+  if (followed && TD_SEEN !== before && weekOffset === 0 && selDay !== todayIdx()) { selDay = todayIdx(); try { render(); } catch (e) { console.error(e); } }
+  return r;
+};

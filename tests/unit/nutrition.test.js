@@ -1,0 +1,166 @@
+// La journée de la Nutrition (src/nutrition/journee.js) : un seul calcul pour l'accueil, la Nutrition,
+// l'ajustement de la semaine et l'assistant. Totaux, objectif du jour, quantités, recherche, code-barres
+// déjà connu, réponse de l'IA à revoir.
+import { describe, it, expect } from 'vitest';
+import * as N from '../../src/nutrition/journee.js';
+
+const LIB = [
+  { id: 'f1', n: 'Skyr nature', k: 95, p: 15, g: 6, l: 0.3, u: 'pot 150g' },
+  { id: 'f3', n: 'Œuf', k: 78, p: 6, g: 0.4, l: 5.3, u: '1 œuf' },
+  { id: 'f4', n: 'Blanc de poulet', k: 165, p: 31, g: 0, l: 3.6, u: '100 g' },
+  { id: 'f6', n: 'Riz cuit', k: 130, p: 2.7, g: 28, l: 0.3, u: '100 g' },
+  { id: 'f7', n: 'Pâtes cuites', k: 158, p: 6, g: 29, l: 0.9, u: '100 g' },
+  { id: 'c1', n: 'Kebab maison', k: 650, p: 32, g: null, l: null, u: '1 portion' },
+  { id: 'r1', n: 'Bolo maison', k: 610, p: 38, g: 70, l: 18, u: '1 part', rec: 'rc1' },
+  { id: 'r0', n: 'Bolo maison', k: 580, p: 35, g: 70, l: 16, u: '1 part', rec: 'rc1', old: 1 },
+  { id: 'tmp9', n: 'Mon assiette', k: 540, p: 30, g: 50, l: 20, u: '1 portion' },
+  { id: 'c2', n: 'Pâte à tartiner · 40 g', k: 216, p: 2.5, g: 23, l: 12.4, u: '40 g', bc: '3017620422003', fav: 1 },
+];
+const byId = (id) => LIB.find((f) => f.id === id);
+
+describe('ce qu’on a mangé', () => {
+  it('additionne les repas, arrondit à la fin', () => {
+    // 1,5 skyr (142,5 kcal) + 1 œuf (78) = 220,5 → 221 ; protéines 22,5 + 6 = 28,5 → 29
+    expect(N.totals([{ fid: 'f1', q: 1.5 }, { fid: 'f3', q: 1 }], byId)).toEqual({ k: 221, p: 29, g: 9, l: 6, miss: 0 });
+  });
+  it('plusieurs repas, quantités précises en grammes', () => {
+    const t = N.totals([{ fid: 'f4', q: 1.8 }, { fid: 'f6', q: 1.5 }, { fid: 'f1', q: 1 }], byId);
+    expect(t).toEqual({ k: Math.round(165 * 1.8 + 130 * 1.5 + 95), p: Math.round(31 * 1.8 + 2.7 * 1.5 + 15), g: Math.round(42 + 6), l: Math.round(3.6 * 1.8 + 0.45 + 0.3), miss: 0 });
+  });
+  it('repas incomplet : sans glucides ni lipides, compté en calories et protéines, signalé', () => {
+    expect(N.totals([{ fid: 'c1', q: 1 }, { fid: 'f6', q: 1 }], byId)).toEqual({ k: 780, p: 35, g: 28, l: 0, miss: 1 });
+  });
+  it('un aliment inconnu ne compte pas, une entrée vide non plus', () => {
+    expect(N.totals([{ fid: 'nope', q: 3 }, null, { fid: 'f3', q: 0 }], byId)).toEqual({ k: 0, p: 0, g: 0, l: 0, miss: 0 });
+    expect(N.totals(undefined, byId)).toEqual({ k: 0, p: 0, g: 0, l: 0, miss: 0 });
+  });
+  it('une ancienne version de recette garde ses calories dans les jours passés', () => {
+    expect(N.totals([{ fid: 'r0', q: 1 }], byId).k).toBe(580);
+  });
+  it('chaque jour à part : un repas noté juste avant minuit reste dans son jour', () => {
+    const log = { '2026-10-21': [{ fid: 'f4', q: 1 }], '2026-10-22': [{ fid: 'f3', q: 2 }] };
+    expect(N.totals(log['2026-10-21'], byId).k).toBe(165);
+    expect(N.totals(log['2026-10-22'], byId).k).toBe(156);
+  });
+});
+
+describe('l’objectif du jour', () => {
+  it('le forfait muscu, ou la dépense mesurée par la montre', () => {
+    expect(N.dayBonus({ m: 1 })).toBe(250);
+    expect(N.dayBonus({ m: 1, mk: 412.4 })).toBe(412);
+    expect(N.dayBonus({ m: 1, mk: 9000 })).toBe(250);       // valeur aberrante : le forfait
+    expect(N.dayBonus({ b: 1 })).toBe(100);
+    expect(N.dayBonus(null)).toBe(0);
+  });
+  it('les sports du jour, arrondis ; les valeurs impossibles ignorées', () => {
+    expect(N.dayBonus({ sp: { course: 380.6, velo: 0, x: -3, y: 8000 } })).toBe(381);
+  });
+  it('la natation ne compte qu’une fois (ancien forfait et sports du jour réunis par la synchro)', () => {
+    expect(N.dayBonus({ n: 1 })).toBe(200);
+    expect(N.dayBonus({ n: 1, sp: { natation: 310 } })).toBe(310);
+    expect(N.dayBonus({ n: 1, sp: { course: 300 } })).toBe(500);
+  });
+  it('objectif et repères de macros', () => {
+    expect(N.dayTarget(2400, { m: 1, sp: { course: 300 } })).toBe(2950);
+    // protéines du profil, lipides 30 % (2400 × 0,3 / 9 = 80 g), glucides le reste ((2400 − 760 − 720) / 4 = 230 g)
+    expect(N.macroTargets(2400, 190)).toEqual({ p: 190, l: 80, g: 230 });
+    expect(N.macroTargets(1500, 400)).toEqual({ p: 400, l: 50, g: 0 });   // jamais négatif
+  });
+});
+
+describe('quantités', () => {
+  it('lisibles : grammes ou millilitres, sinon portions', () => {
+    expect(N.qtyLabel('100 g', 1.8)).toBe('180\u00a0g');
+    expect(N.qtyLabel('pot 150g', 1)).toBe('150\u00a0g');
+    expect(N.qtyLabel('25 cl', 1)).toBe('250\u00a0ml');
+    expect(N.qtyLabel('1 œuf', 1)).toBe('1 œuf');
+    expect(N.qtyLabel('1 œuf', 2)).toBe('2 × 1 œuf');
+    expect(N.qtyLabel('1 part', 0.5)).toBe('0,5 × 1 part');
+    expect(N.qtyLabel('100 g', 1 / 3)).toBe('33,3\u00a0g');
+  });
+  it('tapées : en grammes pour une portion mesurable, en portions sinon', () => {
+    expect(N.qtyFromInput('100 g', '180')).toBe(1.8);
+    expect(N.qtyFromInput('pot 150g', '75')).toBe(0.5);
+    expect(N.qtyFromInput('1 œuf', '1,5')).toBe(1.5);
+    expect(N.qtyFromInput('100 g', ' 2 500 ')).toBe(25);
+    for (const v of ['', 'abc', '0', '-3', '6000']) expect(N.qtyFromInput('100 g', v)).toBeNull();
+    expect(N.qtyFromInput('1 œuf', '60')).toBeNull();
+  });
+  it('quantités toutes faites', () => {
+    expect(N.qtyChips('pot 150g').map((c) => c.label)).toEqual(['75\u00a0g', '150\u00a0g', '225\u00a0g', '300\u00a0g']);
+    expect(N.qtyChips('1 œuf').map((c) => c.label)).toEqual(['0,5 portions', '1 portion', '1,5 portions', '2 portions']);
+  });
+  it('ce qu’apporte une entrée', () => {
+    expect(N.entryValues(byId('f4'), 1.8)).toEqual({ k: 297, p: 55.800000000000004, g: 0, l: 6.48 });
+    expect(N.entryValues(byId('c1'), 2)).toMatchObject({ k: 1300, g: null, l: null });
+  });
+});
+
+describe('Mes aliments : recherche, ordre, retrait', () => {
+  it('sans accents ni majuscules, œ = oe, mot à mot', () => {
+    expect(N.matches('Œuf', 'oeuf')).toBe(true);
+    expect(N.matches('Pâtes cuites', 'pates')).toBe(true);
+    expect(N.matches('Blanc de poulet', 'poulet blanc')).toBe(true);
+    expect(N.matches('Blanc de poulet', 'poulet rôti')).toBe(false);
+    expect(N.matches('Riz cuit', '')).toBe(true);
+  });
+  it('sans recherche : favoris et habitudes d’abord, puis les recettes, puis le reste ; ni repas IA ponctuel ni ancienne version', () => {
+    const use = { f4: { n30: 6, total: 20 }, f6: { n30: 1, total: 9 } };
+    const ids = N.pickerList(LIB, '', use).map((f) => f.id);
+    expect(ids.slice(0, 3)).toEqual(['f4', 'f6', 'c2']);
+    expect(ids[3]).toBe('r1');
+    expect(ids).not.toContain('tmp9');
+    expect(ids).not.toContain('r0');
+  });
+  it('avec une recherche : les noms qui commencent par elle d’abord', () => {
+    expect(N.pickerList(LIB, 'pat').map((f) => f.id)).toEqual(['f7', 'c2']);
+    expect(N.pickerList(LIB, 'maison').map((f) => f.id)).toEqual(['c1', 'r1']);
+  });
+  it('retirer : caché s’il a été noté (les jours passés gardent leurs calories), supprimé sinon', () => {
+    const log = { '2026-10-20': [{ fid: 'f4', q: 1 }] };
+    expect(N.removalPlan('f4', log)).toBe('hide');
+    expect(N.removalPlan('f7', log)).toBe('delete');
+  });
+  it('en décrivant, ce qui est déjà dans Mes aliments', () => {
+    expect(N.suggestFromText(LIB, 'ma bolo maison avec du parmesan').map((f) => f.id)).toEqual(['r1']);
+    expect(N.suggestFromText(LIB, 'kebab').map((f) => f.id)).toEqual(['c1']);
+    expect(N.suggestFromText(LIB, 'bo')).toEqual([]);
+  });
+});
+
+describe('code-barres déjà connu', () => {
+  it('valeurs pour 100 g d’après la portion', () => {
+    expect(N.per100(byId('c2'))).toEqual({ k: 540, p: 6.25, g: 57.5, l: 31, unit: 'g' });
+    expect(N.per100(byId('f3'))).toBeNull();
+  });
+  it('l’aliment « pour 100 g » d’abord, sinon le plus récent', () => {
+    expect(N.byBarcode(LIB, '3017620422003').id).toBe('c2');
+    const lib2 = [...LIB, { id: 'c9', n: 'Pâte à tartiner', k: 539, p: 6.3, g: 57.5, l: 30.9, u: '100 g', bc: '3017620422003' }];
+    expect(N.byBarcode(lib2, '3017620422003').id).toBe('c9');
+    expect(N.byBarcode(LIB, '000')).toBeNull();
+  });
+});
+
+describe('la réponse de l’IA à revoir', () => {
+  it('une description lue aliment par aliment : quantités données ou estimées', () => {
+    const rv = N.aiReview({ nom: 'Riz poulet', aliments: [
+      { n: 'Riz blanc cuit', donne: true, q: 'Quelle quantité de riz ?', options: [{ l: '120 g', k: 156 }, { l: '150 g', k: 195 }, { l: '180 g', k: 234 }] },
+      { n: 'Huile d’olive', donne: false, q: 'Quelle matière grasse ?', options: [{ l: 'Aucune', k: 0 }, { l: '1 c. à café', k: 45 }, { l: '1 c. à soupe', k: 119 }] },
+      { n: '', options: [{ l: '1', k: 1 }] }, { n: 'Sans option', options: [] },
+    ] });
+    expect(rv.nom).toBe('Riz poulet');
+    expect(rv.items.map((x) => [x.id, x.n, x.donne, x.def])).toEqual([['a1', 'Riz blanc cuit', true, 1], ['a2', 'Huile d’olive', false, 1]]);
+    expect(rv.base).toEqual({ k: 0, p: 0, g: 0, l: 0, known: false });
+  });
+  it('l’ancien format (base + questions) reste lu', () => {
+    const rv = N.aiReview({ nom: 'Pâtes bolognaise', base_kcal: 420, base_prot: 18, base_gluc: 12, base_lip: 24,
+      questions: [{ id: 'q1', q: 'Quelle portion de pâtes ?', options: [{ l: '80 g' }, { l: '120 g' }, { l: '160 g' }] }] });
+    expect(rv.base).toEqual({ k: 420, p: 18, g: 12, l: 24, known: true });
+    expect(rv.items).toHaveLength(1);
+    expect(rv.items[0]).toMatchObject({ id: 'q1', n: '', def: 1 });
+  });
+  it('une réponse vide ou cassée ne donne rien', () => {
+    expect(N.aiReview(null).items).toEqual([]);
+    expect(N.aiReview({ aliments: 'x' }).items).toEqual([]);
+  });
+});

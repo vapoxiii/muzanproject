@@ -304,8 +304,10 @@ function fzCard(fid) {
   node.innerHTML = '<div class="sheeth"><span class="st">' + esc(f.n) + '</span><button type="button" aria-label="Fermer" data-k="x">✕</button></div>' +
     '<div class="fz-hero"><img src="' + im.src + '" alt=""><div>' + (tags ? '<div class="fz-tags">' + tags + '</div>' : '') + fzNutLine(f) +
       '<p class="fz-where">' + esc(fzSlotLabel(p.slot)) + '</p></div></div>' +
+    // la quantité à noter, d'une demi-portion à l'autre (comme les parts d'une recette), puis Noter
+    '<div class="rc-eat fz-eat"><div class="qty" role="group" aria-label="Quantité à noter"><button type="button" data-d="-1" aria-label="Une demi-portion de moins">−</button><span aria-live="polite"></span><button type="button" data-d="1" aria-label="Une demi-portion de plus">+</button></div>' +
+      '<button type="button" class="tr-btn main rc-eat-go" data-k="log"></button></div>' +
     '<div class="fz-acts">' +
-      '<button type="button" class="tr-btn main" data-k="log">' + FZ_ICON.plus + 'Noter une portion aujourd’hui</button>' +
       '<button type="button" class="tr-btn ghost" data-k="fav">' + (f.fav ? FZ_ICON.star + 'Retirer des favoris' : FZ_ICON.starO + 'Mettre en favori') + '</button>' +
       '<button type="button" class="tr-btn ghost" data-k="move">' + FZ_ICON.move + 'Changer de place</button>' +
       '<button type="button" class="tr-btn ghost" data-k="img">' + FZ_ICON.img + (p.approx ? 'Choisir une image plus juste' : 'Changer l’image') + '</button>' +
@@ -314,12 +316,18 @@ function fzCard(fid) {
   const it = FZ.el.querySelector('.fz-it[data-fid="' + CSS.escape(fid) + '"]');
   if (it) it.classList.add('sel');
   const close = TRUI.openLayer(node, { label: f.n, onClose: () => { if (it) it.classList.remove('sel'); } });
+  let q = 1;
+  const qn = node.querySelector('.fz-eat .qty span'), go = node.querySelector('.fz-eat [data-k="log"]');
+  const upd = () => { qn.textContent = NUT.qtyLabel(f.u, q); go.innerHTML = FZ_ICON.plus + 'Noter aujourd’hui · ' + nf(f.k * q) + '\u00a0kcal'; };
+  upd();
   node.addEventListener('click', (ev) => {
+    const d = ev.target.closest('[data-d]');
+    if (d) { q = Math.min(10, Math.max(0.5, q + (+d.dataset.d) * 0.5)); upd(); return; }
     const b = ev.target.closest('[data-k]'); if (!b) return;
     const k = b.dataset.k; close();
     if (k === 'log') {
-      goToday(); logFood(fid);
-      TRUI.toast(f.n + ' : ajouté à ta journée');
+      goToday(); logFoodQ(fid, q);
+      TRUI.toast(f.n + ' : ' + (q === 1 ? 'ajouté à ta journée' : NUT.qtyLabel(f.u, q) + ' ajoutés à ta journée'));
       fzRefresh();
     } else if (k === 'fav') fzToggleFav(fid);
     else if (k === 'move') fzMoveStart(fid);

@@ -173,3 +173,6 @@ html.fz-lock #picker, html.fz-lock .scanner{z-index:86}
   .fz-it, .fz-it img{transition:none}
   .fz .fz-it img{animation:none !important}
 }
+/* la quantité à noter, au-dessus des actions (lot 5) */
+.fz-eat{margin-top:14px}
+.fz-eat .tr-btn{min-height:48px; gap:6px; font-size:14.5px}
