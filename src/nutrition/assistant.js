@@ -1,0 +1,164 @@
+// L'assistant nutritionnel « Parler à Ren » : ce qui ne demande jamais l'IA (préparation, lot 5).
+// Rien n'est branché à l'écran : l'étude du lot 5 propose l'interface et l'architecture, à valider.
+//
+//   dayContext   la journée telle que Grind la calcule (objectif, mangé, reste, macros, repas, activité) ;
+//                c'est la seule source des chiffres de l'assistant, même quand l'IA rédige la réponse
+//   localAnswer  les questions dont la réponse est déjà sur le téléphone (ce qui reste en kcal ou en
+//                protéines, le bilan du jour, l'activité comptée) : aucun appel, aucune analyse du quota
+//   parseAdd     « Ajoute 200 g de poulet et 150 g de riz » → des aliments de Mes aliments et leurs quantités
+//   planAdd      une action préparée et vérifiée, à montrer avant confirmation (rien n'est écrit ici)
+//   applyPlan    le journal après confirmation (un nouvel objet ; l'app l'enregistre comme d'habitude)
+//   aiContext    ce qui partirait à l'IA quand elle est nécessaire : le strict utile du jour, jamais le
+//                poids, les mesures ni les photos
+//
+// Une donnée absente reste absente : l'assistant dit « je ne sais pas » plutôt que d'inventer.
+
+import * as N from './journee.js';
+import { unitAmount } from './recettes.js';
+
+const r1 = (x) => Math.round(x * 10) / 10;
+const nf = (x) => Math.round(x).toLocaleString('fr-FR');
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// ---- La journée ----
+export function dayContext({ date, foodlog = {}, foodlib = [], dayact = {}, calbase, protGoal }) {
+  const lib = new Map((foodlib || []).filter(Boolean).map((f) => [f.id, f]));
+  const byId = (id) => lib.get(id);
+  const entries = (foodlog && foodlog[date]) || [];
+  const t = N.totals(entries, byId);
+  const act = (dayact && dayact[date]) || {};
+  const target = N.dayTarget(calbase, act);
+  const mt = N.macroTargets(target, protGoal);
+  const meals = entries.map((e) => {
+    const f = e && byId(e.fid); if (!f) return null;
+    const v = N.entryValues(f, e.q);
+    return { fid: f.id, n: f.n, qty: N.qtyLabel(f.u, e.q), k: Math.round(v.k), p: r1(v.p), g: v.g == null ? null : r1(v.g), l: v.l == null ? null : r1(v.l) };
+  }).filter(Boolean);
+  const mac = (eaten, tgt) => ({ eaten, target: tgt, left: tgt - eaten });
+  return { date, target, bonus: N.dayBonus(act), eaten: t.k, left: target - t.k,
+    macros: { p: mac(t.p, mt.p), g: mac(t.g, mt.g), l: mac(t.l, mt.l) }, incomplete: t.miss, meals };
+}
+
+// ---- Les réponses déjà sur le téléphone ----
+// Rend { intent, text, card } ou null (il faut l'IA : proposer un dîner, préparer trois jours, expliquer
+// une habitude…). card : de quoi dessiner une carte (reste, bilan) sans rien recalculer.
+const has = (t, re) => re.test(t);
+export function localAnswer(question, ctx) {
+  const t = N.fold(question);
+  if (!t.trim() || !ctx) return null;
+  const asksLeft = has(t, /\b(reste|restant|restent|manque|encore|combien|plus)\b/);
+  const macro = (k, name) => {
+    const m = ctx.macros[k];
+    if (m.left > 0) return { intent: 'reste_' + k, text: `Il te reste ${nf(m.left)} g de ${name} : ${nf(m.eaten)} g sur ${nf(m.target)}.`, card: { type: 'reste', k, ...m } };
+    return { intent: 'reste_' + k, text: `Objectif de ${name} atteint : ${nf(m.eaten)} g sur ${nf(m.target)}.`, card: { type: 'reste', k, ...m } };
+  };
+  if (has(t, /proteine/) && asksLeft) return macro('p', 'protéines');
+  if (has(t, /glucide/) && asksLeft) return macro('g', 'glucides');
+  if (has(t, /lipide|graisse/) && asksLeft) return macro('l', 'lipides');
+  if (has(t, /(bilan|resume|analyse|point)\b.*\b(jour|journee|aujourd)/) || has(t, /\b(ma journee|aujourd'?hui)\b.*\b(bilan|resume)\b/)) {
+    const m = ctx.macros, n = ctx.meals.length;
+    const head = ctx.left >= 0 ? `${nf(ctx.eaten)} kcal sur ${nf(ctx.target)}, il en reste ${nf(ctx.left)}.` : `${nf(ctx.eaten)} kcal sur ${nf(ctx.target)}, ${nf(-ctx.left)} au-dessus.`;
+    const macs = `Protéines ${nf(m.p.eaten)} / ${nf(m.p.target)} g, glucides ${nf(m.g.eaten)} / ${nf(m.g.target)} g, lipides ${nf(m.l.eaten)} / ${nf(m.l.target)} g.`;
+    const meals = n ? `${n} aliment${n > 1 ? 's' : ''} noté${n > 1 ? 's' : ''}${ctx.incomplete ? `, dont ${ctx.incomplete} sans glucides ni lipides` : ''}.` : 'Rien de noté pour l’instant.';
+    return { intent: 'bilan', text: `Aujourd’hui : ${head} ${macs} ${meals}`, card: { type: 'bilan', ...ctx }, more: true };
+  }
+  if (has(t, /\b(calorie|calories|kcal)\b/) && (asksLeft || has(t, /\bmanger\b/))) {
+    const text = ctx.left >= 0 ? `Il te reste ${nf(ctx.left)} kcal : ${nf(ctx.eaten)} sur ${nf(ctx.target)}.` : `Objectif dépassé de ${nf(-ctx.left)} kcal : ${nf(ctx.eaten)} sur ${nf(ctx.target)}.`;
+    return { intent: 'reste_kcal', text, card: { type: 'reste', k: 'kcal', eaten: ctx.eaten, target: ctx.target, left: ctx.left } };
+  }
+  if (has(t, /\b(activite|sport|entrainement|seance|bonus|depense)\b/) && has(t, /\b(compte|comptee|pris|prise|ajoute|objectif|bonus)\b/)) {
+    return { intent: 'activite', text: ctx.bonus ? `Ton activité ajoute ${nf(ctx.bonus)} kcal à ton objectif aujourd’hui.` : 'Aucune activité n’est comptée aujourd’hui : ton objectif est ta base au repos.', card: null };
+  }
+  return null;
+}
+
+// ---- « Ajoute 200 g de poulet et 150 g de riz à mon déjeuner » ----
+const WORDS = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, demi: 0.5, 'demie': 0.5 };
+const SLOTS = { 'petit dejeuner': 'petit-déjeuner', 'petit-dejeuner': 'petit-déjeuner', dejeuner: 'déjeuner', diner: 'dîner', gouter: 'goûter', collation: 'collation', midi: 'déjeuner', soir: 'dîner' };
+// Le meilleur aliment de la liste pour un nom tapé : tous les mots tapés dans son nom, sinon tous ses mots
+// dans le texte ; le plus noté, puis le nom le plus court (le plus simple)
+function bestFood(foodlib, name, use, unit) {
+  // une quantité en grammes (ou ml) ne va qu'à un aliment dont la portion se mesure pareil
+  const list = (foodlib || []).filter((f) => N.isListed(f) && (!unit || (unitAmount(f.u) || {}).unit === unit));
+  const score = (f) => { const u = use && use[f.id]; return u ? (u.n30 || 0) * 1000 + (u.total || 0) : 0; };
+  const pick = (arr) => arr.sort((a, b) => score(b) - score(a) || String(a.n).length - String(b.n).length)[0] || null;
+  return pick(list.filter((f) => N.matches(f.n, name))) || pick(list.filter((f) => N.fold(f.n).length >= 3 && N.matches(name, f.n)));
+}
+export function parseAdd(text, foodlib, use = {}) {
+  let t = N.fold(text).replace(/[.!?]+$/, '').trim();
+  const m0 = t.match(/^(?:peux-tu |tu peux )?(ajoute|ajouter|note|noter|mets|mettre|enregistre|enregistrer|j'?ai mange)\s+(.*)$/);
+  if (!m0) return null;
+  t = m0[2];
+  let slot = null;
+  const ms = t.match(/\s+(?:a|au|pour|dans)\s+(?:mon |ma |le |la )?(petit[ -]dejeuner|dejeuner|diner|gouter|collation|midi|soir)\b.*$/);
+  if (ms) { slot = SLOTS[ms[1]] || null; t = t.slice(0, ms.index); }
+  const parts = t.split(/\s*(?:,|\bet\b|\bpuis\b|\+)\s*/).map((x) => x.trim()).filter(Boolean);
+  const items = [], unknown = [];
+  for (const part of parts) {
+    const m = part.match(/^(\d+(?:[.,]\d+)?|un|une|deux|trois|quatre|cinq|demi|demie)\s*(kg|g|gr|grammes?|ml|cl|l)?\s*(?:de |d'|des |du )?(.+)$/);
+    if (!m) { unknown.push(part); continue; }
+    let n = WORDS[m[1]] ?? parseFloat(m[1].replace(',', '.'));
+    let unit = m[2] ? m[2].toLowerCase() : null;
+    if (unit === 'kg') { n *= 1000; unit = 'g'; } else if (unit && unit.startsWith('g')) unit = 'g';
+    else if (unit === 'cl') { n *= 10; unit = 'ml'; } else if (unit === 'l') { n *= 1000; unit = 'ml'; }
+    const name = m[3].replace(/^(?:de |d'|des |du |la |le |l')/, '').trim();
+    const f = bestFood(foodlib, name, use, unit);
+    if (!f) { unknown.push(part); continue; }
+    const a = unitAmount(f.u);
+    let q;
+    if (unit) { if (!a || a.unit !== unit) { unknown.push(part); continue; } q = n / a.per; }
+    else q = n;                                    // « 2 œufs », « un yaourt » : des portions
+    items.push({ said: part, fid: f.id, n: f.n, q: Math.round(q * 10000) / 10000 });
+  }
+  return { items, unknown, slot };
+}
+
+// ---- Une action préparée : vérifiée, montrée, puis confirmée ----
+// Rien n'est écrit ici. Seulement des aliments de Mes aliments (pas les anciennes versions ni les repas IA
+// ponctuels), des quantités plausibles, un jour au bon format. Les valeurs viennent de Grind, jamais de l'IA.
+export function planAdd({ date, items } = {}, foodlib = []) {
+  const errors = [];
+  if (!DATE_RE.test(String(date || ''))) errors.push('date');
+  const lib = new Map((foodlib || []).filter(Boolean).map((f) => [f.id, f]));
+  const lines = [];
+  for (const it of items || []) {
+    const f = it && lib.get(it.fid);
+    if (!f || !N.isListed(f)) { errors.push('aliment:' + (it && it.fid)); continue; }
+    const q = Number(it.q);
+    const a = unitAmount(f.u);
+    if (!(q > 0) || (a ? q * a.per > N.MAX_GRAMS : q > 50)) { errors.push('quantite:' + f.id); continue; }
+    const v = N.entryValues(f, q);
+    lines.push({ fid: f.id, n: f.n, q, label: N.qtyLabel(f.u, q), k: Math.round(v.k), p: r1(v.p), g: v.g == null ? null : r1(v.g), l: v.l == null ? null : r1(v.l) });
+  }
+  if (!lines.length && !errors.length) errors.push('vide');
+  const sum = (k) => lines.reduce((s, x) => s + (x[k] || 0), 0);
+  return { ok: !errors.length && lines.length > 0, date, lines, totals: { k: sum('k'), p: r1(sum('p')), g: r1(sum('g')), l: r1(sum('l')) }, errors };
+}
+// Le journal après confirmation : les quantités s'ajoutent à celles du jour (un aliment déjà noté n'est pas
+// dupliqué). L'objet donné n'est pas modifié.
+export function applyPlan(foodlog, plan) {
+  if (!plan || !plan.ok) return foodlog;
+  const out = { ...(foodlog || {}) };
+  const day = (out[plan.date] || []).map((e) => ({ ...e }));
+  for (const l of plan.lines) {
+    const e = day.find((x) => x.fid === l.fid);
+    if (e) e.q = Math.round((e.q + l.q) * 10000) / 10000; else day.push({ fid: l.fid, q: l.q });
+  }
+  out[plan.date] = day;
+  return out;
+}
+
+// ---- Ce qui partirait à l'IA ----
+// Le strict utile pour proposer un repas ou commenter la journée : objectif, mangé, reste, macros, repas du
+// jour (nom et quantité), quelques aliments habituels. Ni poids, ni mesures, ni photos, ni nom de la personne.
+export function aiContext(ctx, { habits = [], maxMeals = 12, maxHabits = 12 } = {}) {
+  const m = ctx.macros;
+  return {
+    jour: ctx.date,
+    objectif_kcal: ctx.target, mange_kcal: ctx.eaten, reste_kcal: ctx.left,
+    proteines: { mange: m.p.eaten, objectif: m.p.target }, glucides: { mange: m.g.eaten, objectif: m.g.target }, lipides: { mange: m.l.eaten, objectif: m.l.target },
+    repas: ctx.meals.slice(0, maxMeals).map((x) => `${x.n} (${x.qty})`),
+    incomplets: ctx.incomplete,
+    habitudes: habits.slice(0, maxHabits).map((f) => f.n),
+  };
+}
