@@ -3,8 +3,6 @@
      --cw est sa largeur à l'écran, --u un pixel de l'image, --wt le haut du pare-brise à l'écran ;
      le compteur, les panneaux et la route se calent dessus. voiture-nuit.webp est la version nuit de
      voiture.webp (scripts/voiture-nuit.py). */
-  .mainnav{grid-template-columns:repeat(5,1fr)}
-  .mainnav .nv{width:min(62px, 100%)}
   /* pas d’animation d’entrée sur la vue : sa transformation ferait de la section le repère de .uv (fixe) */
   #v-univers{min-height:100dvh; animation:none}
   .uv{position:fixed; inset:0; z-index:6; max-width:520px; margin:0 auto; overflow:hidden; overflow:clip; background:#0E0C14; color:#F2EFF8; container-type:size;

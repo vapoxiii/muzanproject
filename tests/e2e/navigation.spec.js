@@ -42,12 +42,12 @@ test('accueil : Ren, sa phrase et les infos du jour ; la roue au toucher, en gli
   // une seule page, sans défilement
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
 
-  // toucher Ren : la roue s'ouvre, six parts autour de lui
+  // toucher Ren : la roue s'ouvre, cinq parts autour de lui, ce qui n'est pas dans la barre (lot 4, étape 2)
   const ren = page.locator('#hdRen');
   const rb = await ren.boundingBox();
   await page.touchscreen.tap(rb.x + rb.width / 2, rb.y + rb.height * 0.3);
   await expect(ren).toHaveAttribute('aria-expanded', 'true');
-  expect(await page.locator('.wh-sl').evaluateAll((g) => g.map((x) => x.getAttribute('aria-label')))).toEqual(['Progression', 'Training', 'Sports', 'Corps', 'Social', 'Nutrition']);
+  expect(await page.locator('.wh-sl').evaluateAll((g) => g.map((x) => x.getAttribute('aria-label')))).toEqual(['Sports', 'Course', 'Corps', 'Social', 'Mon univers']);
   await expect(page.locator('.wh-title')).toHaveText('Où on va ?');
   // toucher à côté de l'anneau : elle se referme
   await page.waitForTimeout(450);
@@ -55,20 +55,21 @@ test('accueil : Ren, sa phrase et les infos du jour ; la roue au toucher, en gli
   await page.touchscreen.tap(wb.x + 6, wb.y + 6);
   await expect(ren).toHaveAttribute('aria-expanded', 'false');
 
-  // appuyer sur Ren, glisser jusqu'à Nutrition, lâcher : on y est
+  // appuyer sur Ren, glisser jusqu'à Corps, lâcher : on y est ; l'onglet allumé est Progression, qui l'accueille
   await page.mouse.move(rb.x + rb.width / 2, rb.y + rb.height * 0.3);
   await page.mouse.down();
   await page.mouse.move(rb.x + rb.width / 2 + 24, rb.y + rb.height * 0.3, { steps: 3 });
   await expect(ren).toHaveAttribute('aria-expanded', 'true');
   await page.waitForTimeout(450);
-  const nb = await page.locator('.wh-sl[data-go="nutrition"]').boundingBox();
+  const nb = await page.locator('.wh-sl[data-go="body"]').boundingBox();
   await page.mouse.move(nb.x + nb.width / 2, nb.y + nb.height / 2, { steps: 6 });
-  await expect(page.locator('.wh-sl[data-go="nutrition"]')).toHaveClass(/hot/);
-  await expect(page.locator('.wh-title')).toHaveText('Nutrition');
+  await expect(page.locator('.wh-sl[data-go="body"]')).toHaveClass(/hot/);
+  await expect(page.locator('.wh-title')).toHaveText('Corps');
   await page.mouse.up();
-  await expect(page.locator('#v-nutrition')).toBeVisible();
-  expect(await visibleView(page)).toEqual(['nutrition']);
-  await expect(page.locator('#menuBtn')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#v-body')).toBeVisible();
+  expect(await visibleView(page)).toEqual(['body']);
+  await expect(page.locator('#bdSub')).toHaveText('76,5 kg, tour de taille 84 cm, mesuré le 21 octobre');
+  await expect(page.locator('#progBtn')).toHaveAttribute('aria-current', 'page');
 
   // la maison : retour à l'accueil, roue fermée
   await page.locator('#homeBtn').tap();
@@ -76,33 +77,33 @@ test('accueil : Ren, sa phrase et les infos du jour ; la roue au toucher, en gli
   await expect(page.locator('#homeBtn')).toHaveAttribute('aria-current', 'page');
   await expect(ren).toHaveAttribute('aria-expanded', 'false');
 
-  // toucher une part : Corps
+  // toucher une part : Sports, sous l'onglet Training
   await page.touchscreen.tap(rb.x + rb.width / 2, rb.y + rb.height * 0.3);
   await page.waitForTimeout(450);
-  await page.locator('.wh-sl[data-go="body"]').tap();
-  expect(await visibleView(page)).toEqual(['body']);
-  await expect(page.locator('#bdSub')).toHaveText('76,5 kg, tour de taille 84 cm, mesuré le 21 octobre');
+  await page.locator('.wh-sl[data-go="sports"]').tap();
+  expect(await visibleView(page)).toEqual(['sports']);
+  await expect(page.locator('#trBtn')).toHaveAttribute('aria-current', 'page');
 
   // clavier : Entrée sur Ren, flèches, Échap ; puis Entrée sur une part
   await page.locator('#homeBtn').click();
   await ren.focus();
   await page.keyboard.press('Enter');
   await expect(ren).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('.wh-sl[data-go="progress"]')).toBeFocused();
+  await expect(page.locator('.wh-sl[data-go="sports"]')).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.wh-sl[data-go="training"]')).toBeFocused();
+  await expect(page.locator('.wh-sl[data-go="course"]')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('.wh-sl[data-go="nutrition"]')).toBeFocused();
+  await expect(page.locator('.wh-sl[data-go="univers"]')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(ren).toHaveAttribute('aria-expanded', 'false');
   await expect(ren).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.wh-sl[data-go="progress"]')).toBeFocused();
+  await expect(page.locator('.wh-sl[data-go="sports"]')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
-  expect(await visibleView(page)).toEqual(['training']);
-  await expect(page.locator('#v-training .ph-t')).toBeFocused();
+  expect(await visibleView(page)).toEqual(['course']);                     // Course, depuis l'accueil
+  await expect(page.locator('#trBtn')).toHaveAttribute('aria-current', 'page');
 
   // raccourcis : le rang mène au rang, la séance du jour (natation) à Sports, les calories aux repas du jour
   await showView(page, 'home');

@@ -61,8 +61,10 @@ export async function settle(page, ms = 1200) { await page.waitForTimeout(ms); }
 export async function showView(page, v) {
   await page.evaluate((v) => {
     if (document.querySelector('.tabbar')) { const t = document.querySelector(`.tab[data-view="${v}"]`); if (t) t.click(); return; }
-    if (v === 'home') { document.getElementById('homeBtn').click(); return; }
-    if (v === 'profile') { document.getElementById('profBtn').click(); return; }   // le Profil est dans la barre du bas
+    // la barre du bas (lot 4, étape 2) : Accueil, Training, Nutrition, Progression, Profil
+    const bar = document.querySelector(`#mainnav .nv[data-tab="${v}"]`);
+    if (bar) { bar.click(); return; }
+    // le reste par la roue de l'accueil : Sports, Course, Corps, Social, Mon univers
     document.querySelector(`.wh-sl[data-go="${v}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true }));
   }, v);
   await page.waitForTimeout(900);
@@ -168,4 +170,40 @@ export async function readIDB(page) {
       }
     };
   }));
+}
+
+// ---- Contraste (WCAG) d'un texte avec son fond réel à l'écran (tests/e2e/contraste.spec.js, barre.spec.js) ----
+export const lum = (r, g, b) => { const L = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * L(r) + 0.7152 * L(g) + 0.0722 * L(b); };
+export const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+// Contraste d'un texte avec son fond réel : celui que dépassent 90 % des pixels du fond sous le texte
+// (les quelques pixels les plus défavorables, bords d'un pétale par exemple, ne comptent pas seuls).
+export async function contrast(page, loc) {
+  const info = await loc.evaluate((e) => {
+    const r = document.createRange(); r.selectNodeContents(e);
+    const rs = [...r.getClientRects()].filter((x) => x.width > 0 && x.height > 0);
+    const box = { x: Math.min(...rs.map((x) => x.left)), y: Math.min(...rs.map((x) => x.top)) };
+    box.width = Math.max(...rs.map((x) => x.right)) - box.x; box.height = Math.max(...rs.map((x) => x.bottom)) - box.y;
+    const c = getComputedStyle(e).color.match(/[\d.]+/g).map(Number);
+    return { box, color: c, size: parseFloat(getComputedStyle(e).fontSize), weight: +getComputedStyle(e).fontWeight };
+  });
+  // ce qu'il y a derrière les lettres : le texte (et ses enfants) transparent le temps de la capture
+  await loc.evaluate((e) => { for (const n of [e, ...e.querySelectorAll('*')]) { n.dataset.ctS = n.getAttribute('style') || ''; n.style.setProperty('color', 'transparent', 'important'); n.style.setProperty('-webkit-text-fill-color', 'transparent', 'important'); } });
+  const png = await page.screenshot({ clip: info.box, animations: 'disabled' });
+  await loc.evaluate((e) => { for (const n of [e, ...e.querySelectorAll('*')]) { if (n.dataset.ctS) n.setAttribute('style', n.dataset.ctS); else n.removeAttribute('style'); delete n.dataset.ctS; } });
+  const px = await page.evaluate(async (b64) => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    return Array.from(x.getImageData(0, 0, c.width, c.height).data);
+  }, png.toString('base64'));
+  const [r, g, b, a = 1] = info.color;
+  const out = [];
+  for (let i = 0; i < px.length; i += 4) {
+    // une couleur de texte translucide se mélange au fond
+    const fr = r * a + px[i] * (1 - a), fg = g * a + px[i + 1] * (1 - a), fb = b * a + px[i + 2] * (1 - a);
+    out.push(ratio(lum(fr, fg, fb), lum(px[i], px[i + 1], px[i + 2])));
+  }
+  out.sort((p, q) => p - q);
+  return { p10: out[Math.floor(out.length * 0.1)], min: out[0], size: info.size, weight: info.weight };
 }

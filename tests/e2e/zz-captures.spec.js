@@ -19,7 +19,7 @@ test('planche : tous les écrans', async ({ browser }) => {
   const shot = async (n, wait = 700) => { await settle(page, wait); await page.screenshot({ path: OUT + n + '.png' }); };
 
   await shot('01-accueil');
-  await page.locator('#menuBtn').click(); await shot('02-menu', 900);
+  await page.locator('#hdRen').click(); await shot('02-menu', 900);
   await page.locator('#homeBtn').click(); await settle(page, 500);
 
   await showView(page, 'training'); await shot('03-training');

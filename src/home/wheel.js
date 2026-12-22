@@ -1,4 +1,4 @@
-// Roue de l'accueil : six parts autour du personnage, comme une roue d'armes de jeu vidéo.
+// Roue de l'accueil : cinq parts autour du personnage, comme une roue d'armes de jeu vidéo.
 // Toucher le personnage l'ouvre, toucher une part y mène. On peut aussi appuyer sur le personnage,
 // glisser jusqu'à une part et lâcher. Au clavier : Entrée ou Espace l'ouvre, les flèches passent
 // d'une part à l'autre, Échap la referme. Le reste de l'accueil est voilé pendant ce temps.
@@ -13,19 +13,21 @@ const ICONS = {
   profile: '<circle cx="12" cy="8.2" r="3.6"/><path d="M5 20c1.1-3.6 3.9-5.6 7-5.6s5.9 2 7 5.6"/>',
   social: '<circle cx="9" cy="8.6" r="3.2"/><path d="M3.4 19.2c.9-3.3 3-5 5.6-5s4.7 1.7 5.6 5"/><circle cx="16.7" cy="9.6" r="2.5"/><path d="M15.6 14.5c2.5-.4 4.4 1.1 5.2 4.1"/>',
   nutrition: '<path d="M7 3.5v7.5M5 3.5V8a2 2 0 0 0 4 0V3.5M7 11v9.5M16.5 3.5c-1.8 0-3 2.2-3 5.2 0 2.6 1.2 3.8 3 3.8v8"/>',
+  course: '<path d="M3.5 17.5h14.2c1.5 0 2.8-1.1 2.8-2.6 0-1.1-.7-2-1.7-2.4l-4.6-1.8-2.2-4.2-2.7 1.1-2.1-2.1-3.7 1.6z"/><path d="M9.6 9.9l1.6-.7M11 12.3l1.6-.7"/>',
+  univers: '<path d="M5 16.5V12l1.8-4.6A2 2 0 0 1 8.7 6h6.6a2 2 0 0 1 1.9 1.4L19 12v4.5"/><path d="M4 12h16v4.5a1 1 0 0 1-1 1h-1.5a1 1 0 0 1-1-1v-1h-9v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><circle cx="7.5" cy="14" r=".6"/><circle cx="16.5" cy="14" r=".6"/>',
 };
 export const partIcon = (k, size = 24) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 
 // Les parts, dans le sens des aiguilles d'une montre depuis le haut. a : angle du milieu de la
-// part, en degrés (0 à droite, 90 en haut). Nutrition à gauche, Training à droite, Progression en haut.
-// Le Profil est dans la barre du bas : sa part est devenue le Social (stories, messages, amis).
+// part, en degrés (0 à droite, 90 en haut). Ce qui n'est pas dans la barre du bas (lot 4, étape 2 :
+// Accueil, Training, Nutrition, Progression, Profil) : Sports en haut et Course à côté, Corps, Social,
+// Mon univers.
 export const WHEEL_PARTS = [
-  { k: 'progress', n: 'Progression', a: 90 },
-  { k: 'training', n: 'Training', a: 30 },
-  { k: 'sports', n: 'Sports', a: -30 },
-  { k: 'body', n: 'Corps', a: -90 },
-  { k: 'social', n: 'Social', a: -150 },
-  { k: 'nutrition', n: 'Nutrition', a: 150 },
+  { k: 'sports', n: 'Sports', a: 90 },
+  { k: 'course', n: 'Course', a: 18 },
+  { k: 'body', n: 'Corps', a: -54 },
+  { k: 'social', n: 'Social', a: -126 },
+  { k: 'univers', n: 'Mon univers', a: 162 },
 ];
 const GAP = 1.5;      // demi-écart entre deux parts, en degrés
 

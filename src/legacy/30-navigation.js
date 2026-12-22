@@ -55,7 +55,7 @@ const _osNav=openSub; openSub=function(v){ const a=arguments; if(v!==curView)ret
 const _shNav=setHub; setHub=function(v){ const a=arguments; if(v!==curView)return _shNav.apply(this,a); return navGo('auto',()=>_shNav.apply(this,a)); };
 const _ssNav=showSub; showSub=function(v){ const a=arguments; if(v!==curView)return _ssNav.apply(this,a); return navGo('auto',()=>_ssNav.apply(this,a)); };
 // La barre du bas : ses boutons repartent de l'accueil (ce qu'il y avait entre les deux n'est plus en dessous)
-['homeBtn','menuBtn','progBtn','profBtn','uvBtn'].forEach(id=>{
+['homeBtn','trBtn','nuBtn','progBtn','profBtn'].forEach(id=>{
   const b=document.getElementById(id), f=b&&b.onclick; if(!f)return;
   b.onclick=function(e){ navHow='tab'; try{ return f.call(this,e); }finally{ navHow=null; } };
 });

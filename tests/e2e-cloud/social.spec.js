@@ -73,10 +73,11 @@ test.describe.serial('social', () => {
     await expect(B.page.locator('#trToast')).toHaveText('Demande envoyée');
     await expect(B.page.locator('#soPeople')).toContainText('Demandes envoyées');
 
-    // Alex : une pastille sur le menu, la demande dans Amis ; il accepte puis suit Béa en retour
+    // Alex : le nombre sur l'entrée Social de l'accueil, la demande dans Amis ; il accepte puis suit Béa en retour
     await refresh(A.page);
     await expect(A.page.locator('#soNReq')).toHaveText('1');
-    await expect(A.page.locator('#menuBtn .nv-dot')).toBeVisible();
+    await expect(A.page.locator('#hdSocialN')).toHaveText('1');
+    await expect(A.page.locator('#hdSocial')).toHaveAttribute('aria-label', 'Social (1 nouveauté)');
     await tab(A.page, 'amis');
     const req = A.page.locator('#soPeople .so-prow', { hasText: '@bea' });
     await req.locator('[data-acc]').click();

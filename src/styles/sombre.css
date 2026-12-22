@@ -37,8 +37,13 @@
   /* barre du bas */
   html[data-theme="dark"] .mainnav{background:rgba(28,25,36,.9); box-shadow:0 -1px 0 rgba(255,255,255,.06), 0 -10px 30px rgba(0,0,0,.35)}
   html[data-theme="dark"].at-home .mainnav{background:rgba(28,25,36,.94)}
-  html[data-theme="dark"] .nv{color:#CFC8E0}
-  html[data-theme="dark"] .nv[aria-current="page"]{background:linear-gradient(180deg,#8B5CF6,#5B33B8); box-shadow:0 8px 18px rgba(139,92,246,.35)}
+  html[data-theme="dark"] .nv{color:var(--muted)}
+  html[data-theme="dark"] .nv-i{color:#CFC8E0}
+  html[data-theme="dark"] .nv[aria-current="page"]{color:#C9B2FF}
+  html[data-theme="dark"] .nv[aria-current="page"] .nv-i{background:linear-gradient(180deg,#8B5CF6,#5B33B8); color:#fff; box-shadow:0 6px 14px rgba(139,92,246,.35)}
+  html[data-theme="dark"] .hd-link{background:rgba(33,30,41,.84); color:#F2EFF8; box-shadow:0 6px 18px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.08)}
+  html[data-theme="dark"] .hd-link-i{background:rgba(155,107,255,.2); color:#C9B2FF}
+  html[data-theme="dark"] .hd-hint{background:rgba(33,30,41,.84); color:#C9B2FF; box-shadow:0 4px 14px rgba(0,0,0,.3)}
 
   /* « Mon univers » (la voiture, la maison, le vestiaire) : styles/univers.css */
 
@@ -51,6 +56,11 @@
   html[data-theme="dark"] .kz-chip{background:rgba(28,25,36,.9); color:#F2EFF8; box-shadow:0 8px 20px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.1)}
   html[data-theme="dark"] .nh-gb{background:rgba(33,30,41,.86); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
   html[data-theme="dark"] #trHub.sl-on .th-go.sec{background:rgba(33,30,41,.94); color:#F2EFF8; box-shadow:0 10px 24px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.08)}
+  /* la roue en sombre : des parts sombres sous des libellés clairs (elles restaient blanches, libellés illisibles) */
+  html[data-theme="dark"] .wh-sl path{fill:#2B2735; stroke:rgba(255,255,255,.07)}
+  html[data-theme="dark"] .wh-sl.hot path{fill:#3A3150; stroke:rgba(155,107,255,.6)}
+  html[data-theme="dark"] .wh-pie{filter:drop-shadow(0 16px 30px rgba(0,0,0,.45)) drop-shadow(0 2px 4px rgba(0,0,0,.3))}
+  html[data-theme="dark"] .wh-l.hot,html[data-theme="dark"] .wh-l.hot svg{color:#C9B2FF}
   html[data-theme="dark"] .wh-mid{background:#2B2735; box-shadow:0 0 0 4px #17151D, 0 0 0 6.5px rgba(155,107,255,.75), 0 14px 30px rgba(0,0,0,.4)}
   html[data-theme="dark"] #nutHub.kz-on .ph-tile:not(.main){background:rgba(33,30,41,.9); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), 0 10px 24px rgba(0,0,0,.28)}
   html[data-theme="dark"] .kz-chip.sm, html[data-theme="dark"] #nutHub[data-ambiance] .kz-chip.sm{background:rgba(28,25,36,.88); color:#F2EFF8}

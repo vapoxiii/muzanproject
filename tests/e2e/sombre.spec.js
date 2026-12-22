@@ -67,9 +67,9 @@ test('sombre par défaut, clair et automatique au choix, gardés au rechargement
 test('Mon univers : deux destinations, la maison en coupe, le vestiaire avant la salle', async ({ browser }) => {
   const { context, page: p, errors } = await open(browser);
   await expect(p.locator('#mainnav .nv')).toHaveCount(5);
-  await p.click('#uvBtn');
+  await p.click('#uvBtn');                                     // son entrée sur l'accueil (lot 4, étape 2)
   await expect(p.locator('#v-univers')).toBeVisible();
-  await expect(p.locator('#uvBtn')).toHaveAttribute('aria-current', 'page');
+  await expect(p.locator('#homeBtn')).toHaveAttribute('aria-current', 'page');   // Mon univers s'allume sous l'Accueil
   await expect(p.locator('#uv .uv-sign')).toHaveCount(2);
   // la voiture remplit l'écran, sans cadre (la vue n'a pas d'animation qui en ferait son repère)
   expect(await p.locator('#uv').boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
@@ -85,8 +85,8 @@ test('Mon univers : deux destinations, la maison en coupe, le vestiaire avant la
   await p.click('#uvHouse [data-room="nutrition"]');
   await expect(p.locator('html')).toHaveAttribute('data-view', 'nutrition', { timeout: 3000 });
   await expect(p.locator('.uv-zoom')).toHaveCount(0, { timeout: 2000 });
-  // revenir dans l'onglet : on repart de la voiture ; un toucher pendant le trajet arrive tout de suite
-  await p.click('#uvBtn');
+  // y revenir (l'accueil, puis Mon univers) : on repart de la voiture ; un toucher pendant le trajet arrive tout de suite
+  await p.click('#homeBtn'); await p.click('#uvBtn');
   await expect(p.locator('#uvCar')).toBeVisible();
   await p.click('#uv [data-to="maison"]'); await p.click('#uv');
   await expect(p.locator('#uvHouse')).toBeVisible({ timeout: 1000 });
@@ -96,7 +96,7 @@ test('Mon univers : deux destinations, la maison en coupe, le vestiaire avant la
   await p.click('#uvHouse [data-room="body"]');
   await expect(p.locator('html')).toHaveAttribute('data-view', 'body', { timeout: 3000 });
   // la Salle de sport : toujours par le vestiaire ; sans perso, sa place l'attend ; la porte mène à la salle
-  await p.click('#uvBtn');
+  await p.click('#homeBtn'); await p.click('#uvBtn');
   await p.click('#uv [data-to="salle"]');
   await expect(p.locator('#uvGym')).toBeVisible({ timeout: 4000 });
   await expect(p.locator('#uvMe')).toHaveClass(/none/);
@@ -105,7 +105,7 @@ test('Mon univers : deux destinations, la maison en coupe, le vestiaire avant la
   await p.click('#uvGym .uv-cta');
   await expect(p.locator('html')).toHaveAttribute('data-view', 'training', { timeout: 3000 });
   // le profil, depuis le vestiaire
-  await p.click('#uvBtn');
+  await p.click('#homeBtn'); await p.click('#uvBtn');
   await p.click('#uv [data-to="salle"]'); await p.click('#uv');
   await expect(p.locator('#uvGym')).toBeVisible({ timeout: 1000 });
   await p.click('#uvGym [data-gym="profil"]');
@@ -133,7 +133,7 @@ test('Mon univers : ton perso au vestiaire, et sans animations on arrive tout de
   await expect(p.locator('#uvPersoB')).toHaveText('Ton perso');
   await p.click('#uvGym .uv-cta');
   await expect(p.locator('html')).toHaveAttribute('data-view', 'training');
-  await p.click('#uvBtn');
+  await p.click('#homeBtn'); await p.click('#uvBtn');
   await p.click('#uv [data-to="maison"]');
   await expect(p.locator('#uvHouse')).toBeVisible({ timeout: 1000 });
   await p.click('#uvHouse [data-room="progress"]');

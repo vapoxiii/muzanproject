@@ -791,13 +791,10 @@ function soShowBadges() {
   const nm = soEl('soNMsg'), nr = soEl('soNReq');
   if (nm) { nm.hidden = !b.unread; nm.textContent = b.unread || ''; }
   if (nr) { nr.hidden = !b.requests; nr.textContent = b.requests || ''; }
-  const menu = soEl('menuBtn');
-  if (menu) {
-    let dot = menu.querySelector('.nv-dot');
-    if (n && !dot) { dot = document.createElement('i'); dot.className = 'nv-dot'; dot.setAttribute('aria-hidden', 'true'); menu.appendChild(dot); }
-    if (dot) dot.hidden = !n;
-    menu.setAttribute('aria-label', 'Menu : où on va ?' + (n ? ' (' + n + ' nouveauté' + (n > 1 ? 's' : '') + ' dans Social)' : ''));
-  }
+  // l'entrée Social de l'accueil (lot 4, étape 2) : le nombre de nouveautés
+  const ent = soEl('hdSocial'), cnt = soEl('hdSocialN');
+  if (cnt) { cnt.hidden = !n; cnt.textContent = n > 9 ? '9+' : String(n || ''); }
+  if (ent) ent.setAttribute('aria-label', 'Social' + (n ? ' (' + n + ' nouveauté' + (n > 1 ? 's' : '') + ')' : ''));
   const lab = document.querySelector('.wh-l[data-go="social"]');
   if (lab) {
     let em = lab.querySelector('.wh-n');

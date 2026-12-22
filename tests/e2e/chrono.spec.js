@@ -89,7 +89,7 @@ test('chrono depuis l’accueil : lancer, pause, la fenêtre au même temps, rem
   await expect(page.locator('#hdChrT')).toHaveText('Chrono');
   // la roue ouverte passe par-dessus : toucher à l'endroit de la capsule ne lance rien
   const box = await page.locator('#hdChrGo').boundingBox();
-  await page.locator('#menuBtn').click();
+  await page.locator('#hdRen').click();                       // Ren ouvre la roue (le bouton Menu a quitté la barre)
   await expect(page.locator('#hd')).toHaveClass(/wh-on/);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(cap).toHaveAttribute('data-st', 'idle');

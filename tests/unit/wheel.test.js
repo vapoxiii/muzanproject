@@ -2,29 +2,30 @@ import { describe, it, expect } from 'vitest';
 import { WHEEL_PARTS, polar, sectorPath, partAt, wheelLayout } from '../../src/home/wheel.js';
 
 describe('roue de l’accueil', () => {
-  it('six parts, Progression en haut, Training à droite, Nutrition à gauche', () => {
-    expect(WHEEL_PARTS.map((p) => p.k)).toEqual(['progress', 'training', 'sports', 'body', 'social', 'nutrition']);
+  it('cinq parts, ce qui n’est pas dans la barre du bas : Sports en haut, Course à droite, Mon univers à gauche', () => {
+    expect(WHEEL_PARTS.map((p) => p.k)).toEqual(['sports', 'course', 'body', 'social', 'univers']);
+    expect(WHEEL_PARTS.map((p) => p.n)).toEqual(['Sports', 'Course', 'Corps', 'Social', 'Mon univers']);
     const at = (k) => WHEEL_PARTS.find((p) => p.k === k).a;
-    expect(at('progress')).toBe(90);
-    expect(Math.cos(at('training') * Math.PI / 180)).toBeGreaterThan(0);
-    expect(Math.cos(at('nutrition') * Math.PI / 180)).toBeLessThan(0);
-    // une part tous les 60°
+    expect(at('sports')).toBe(90);
+    expect(Math.cos(at('course') * Math.PI / 180)).toBeGreaterThan(0);
+    expect(Math.cos(at('univers') * Math.PI / 180)).toBeLessThan(0);
+    // une part tous les 72°
     const a = WHEEL_PARTS.map((p) => (p.a + 360) % 360).sort((x, y) => x - y);
-    a.forEach((v, i) => { if (i) expect(v - a[i - 1]).toBe(60); });
+    a.forEach((v, i) => { if (i) expect(v - a[i - 1]).toBe(72); });
+    expect(a[0] + 360 - a[a.length - 1]).toBe(72);
   });
 
   it('la part sous le doigt : par l’angle, rien sur le personnage ni loin de l’anneau', () => {
     const k = (dx, dy) => (partAt(dx, dy, 70, 180) || {}).k || null;
-    expect(k(0, 120)).toBe('progress');          // au-dessus du centre
-    expect(k(0, -120)).toBe('body');             // en dessous
-    expect(k(110, 60)).toBe('training');         // en haut à droite
-    expect(k(110, -60)).toBe('sports');          // en bas à droite
-    expect(k(-110, -60)).toBe('social');        // en bas à gauche
-    expect(k(-110, 60)).toBe('nutrition');       // en haut à gauche
-    expect(['nutrition', 'social']).toContain(k(-150, 0));   // pile entre deux parts : l'une des deux, pas de trou
-    expect(k(-150, 2)).toBe('nutrition');        // un peu au-dessus : la plus proche
+    expect(k(0, 120)).toBe('sports');            // au-dessus du centre
+    expect(k(120, 40)).toBe('course');           // à droite, un peu haut
+    expect(k(70, -100)).toBe('body');            // en bas à droite
+    expect(k(-70, -100)).toBe('social');         // en bas à gauche
+    expect(k(-120, 40)).toBe('univers');         // à gauche, un peu haut
+    expect(['body', 'social']).toContain(k(0, -150));   // pile entre deux parts : l'une des deux, pas de trou
+    expect(k(2, -150)).toBe('body');             // un peu à droite : la plus proche
     expect(k(20, 20)).toBe(null);                // sur le personnage du centre
-    expect(k(0, 205)).toBe('progress');          // juste au-delà du bord : encore accepté
+    expect(k(0, 205)).toBe('sports');            // juste au-delà du bord : encore accepté
     expect(k(0, 260)).toBe(null);                // trop loin
   });
 

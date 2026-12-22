@@ -397,17 +397,20 @@ document.getElementById('tdKcal').onclick=()=>{ goToday(); showView('nutrition',
 document.getElementById('hzRankBtn').onclick=()=>showView('progress','rang');
 document.getElementById('hdWk').onclick=()=>showView('progress','semaines');
 document.getElementById('pfFaceBtn').onclick=()=>showView('progress','rang');
-// Barre de navigation : Accueil, Menu (la roue « Où on va ? »), Progression, Profil.
-// Les parties ouvertes depuis la roue (Training, Nutrition, Sports, Corps) allument le Menu.
+// Barre de navigation : Accueil, Training, Nutrition, Progression, Profil. La roue « Où on va ? » s'ouvre
+// en touchant Ren sur l'accueil. L'onglet allumé : celui de la partie affichée, ou de la partie qui l'accueille (lot 4, étape 2) —
+// Sports et Course sous Training, Corps sous Progression, Social et Mon univers sous l'Accueil.
+const TAB_OF={ home:'home', training:'training', sports:'training', course:'training', nutrition:'nutrition', progress:'progress', body:'progress', profile:'profile', social:'home', univers:'home' };
 function tabSync(){
-  const wh=WHEEL&&WHEEL.isOpen();
-  const cur=wh?'menu':curView==='home'?'home':curView==='progress'?'progress':curView==='profile'?'profile':curView==='univers'?'univers':'menu';
+  const cur=TAB_OF[curView]||'home';
   document.querySelectorAll('#mainnav .nv').forEach(b=>{ if(b.dataset.tab===cur)b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
 }
 document.getElementById('homeBtn').onclick=()=>{ if(WHEEL&&WHEEL.isOpen())WHEEL.close(); showView('home'); };
-document.getElementById('menuBtn').onclick=()=>{ if(curView!=='home')showView('home'); if(WHEEL&&!WHEEL.isOpen())WHEEL.open(); else if(WHEEL)WHEEL.close(); tabSync(); };
+document.getElementById('trBtn').onclick=()=>showView('training');
+document.getElementById('nuBtn').onclick=()=>showView('nutrition');
 document.getElementById('progBtn').onclick=()=>showView('progress');
 document.getElementById('profBtn').onclick=()=>showView('profile');
+document.getElementById('hdSocial').onclick=()=>showView('social');
 document.getElementById('nutBack').onclick=()=>goToday();
 document.getElementById('pfCalB').onclick=()=>document.getElementById('basebtn').click();
 document.getElementById('moment').addEventListener('click',hideMoment);
@@ -421,7 +424,7 @@ WHEEL=HOME.mountWheel({
       const n=Math.round(cv.width*0.5), c=document.createElement('canvas'); c.width=c.height=n;
       c.getContext('2d').drawImage(cv,Math.round((cv.width-n)/2),Math.round(cv.height*0.05),n,n,0,0,n,n); return c.toDataURL('image/png'); } }catch(e){} }
     const im=document.getElementById('hdFace'); return im?im.src:''; },
-  onPick:(k)=>showView(k,null,true),
+  onPick:(k)=>{ if(k==='course'){ openCourse('home'); focusTitle('course'); } else showView(k,null,true); },
   onToggle:(on)=>{ document.documentElement.classList.toggle('wh-open',on); tabSync(); },
 });
 tabSync();

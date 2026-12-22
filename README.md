@@ -146,11 +146,16 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   illustrations du coach, et le profil l’initiale du prénom. L’onboarding ne pose plus les questions d’avatar (morphologie,
   style) et se termine sur le rang ; *Profil → Mon profil* ouvre la fiche du profil. Les avatars déjà créés
   restent enregistrés : il suffit de repasser `AVATAR_ON` à `true` (`src/legacy/14-profil-coach.js`) et
-  de réafficher la ligne *Accueil* du profil pour les retrouver. Le toucher ouvre une roue de six parts autour
-  de lui : *Progression* en haut, *Training* et *Sports* à droite, *Corps* en bas, *Social* et
-  *Nutrition* à gauche (le *Profil* est dans la barre du bas). On peut aussi appuyer sur lui, glisser jusqu’à une part et lâcher ; au clavier,
-  Entrée l’ouvre, les flèches passent d’une part à l’autre, Échap la referme. Chaque partie a une
-  maison, en bas, qui ramène à l’accueil (roue fermée) ; il n’y a plus de barre d’onglets.
+  de réafficher la ligne *Accueil* du profil pour les retrouver.
+- **La barre du bas** : cinq onglets nommés, *Accueil*, *Training*, *Nutrition*, *Progression* et *Profil*.
+  Celui de la partie affichée s’allume : *Sports* et *Course* sous *Training*, *Corps* sous *Progression*,
+  *Social* et *Mon univers* sous *Accueil*. L’onglet de la partie où l’on est ramène à son entrée, en haut.
+- **Ren et sa roue** : toucher le personnage de l’accueil ouvre une roue de cinq parts autour de lui, pour
+  ce qui n’est pas dans la barre : *Sports* en haut, *Course* à droite, *Corps* en bas à droite, *Social*
+  en bas à gauche, *Mon univers* à gauche. L’indice « Touche Ren pour choisir où aller » le rappelle sous
+  le personnage. On peut aussi appuyer sur lui, glisser jusqu’à une part et lâcher ; au clavier, Entrée
+  l’ouvre, les flèches passent d’une part à l’autre, Échap la referme. *Mon univers* et le *Social* (avec
+  le nombre de nouveautés) ont aussi leur entrée sur l’accueil, sous le chrono.
 - **Training, au jour le jour** : l’entrée de *Training*, c’est aujourd’hui. La date, les séances
   faites cette semaine, puis Ren et sa proposition : la séance prévue aujourd’hui ; si elle est déjà
   faite, la suivante ; un jour sans muscu, le sport prévu (il mène à *Sports*) ou le repos, avec
@@ -247,7 +252,7 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   familles d’images, images approchantes, inventaire), cadrage dans `src/nutrition/scene.js` (réutilisable pour le livre), écrans dans
   `src/legacy/22-frigo.js`, styles dans `src/styles/frigo.css`. Les images ne sont pas téléchargées à
   l’installation : gardées au premier affichage, puis disponibles hors ligne.
-- **Social** (la roue de l’accueil, à gauche ; il faut un compte, puis un profil social) : un *@pseudo*, un
+- **Social** (l’entrée *Social* de l’accueil, ou la roue ; il faut un compte, puis un profil social) : un *@pseudo*, un
   prénom, une couleur, une bio ; compte **privé** par défaut (on accepte chaque abonné), ou public. On
   cherche quelqu’un par pseudo ou prénom, on le suit (*Demandes* à accepter ou refuser dans *Amis*).
   - **Stories de 24 h**, en haut : des cartes, pas de photos — dernière séance (exercice par exercice, avec
@@ -265,8 +270,8 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
     copie du contenu, blocage proposé), règles de la communauté acceptées à la création, 15 ans et plus.
     Jamais de poids, de mesures, de photos ni de calories du jour. *Quitter le social* efface le profil,
     les abonnements, les stories et les messages ; les données d’entraînement ne bougent pas.
-  - **Pastilles** : messages non lus et demandes, sur le bouton du menu, la part *Social* de la roue
-    et les onglets.
+  - **Pastilles** : messages non lus et demandes, en nombre sur l’entrée *Social* de l’accueil, sur la part
+    *Social* de la roue et sur les onglets.
   - **Modération** (*SQL Editor*) : `select * from public.reports order by created_at desc;` pour les
     signalements ; `update public.social_profiles set banned = true where handle = 'pseudo';` suspend un
     compte (il disparaît des recherches, ne peut plus publier ni écrire) ; `delete from public.stories
@@ -375,7 +380,7 @@ Structure :
 | `src/nav/` | socle de navigation (`NAV` dans le code d’origine) : la pile des écrans, la façon dont chaque navigation la change et l’ordre des fenêtres (`pile.js`), le lien avec l’historique du navigateur — une entrée par retour possible, ajoutée seulement après un geste ; quand l’app ferme quelque chose d’elle-même, l’entrée reste (le retour suivant fait quand même un vrai pas) et l’historique revient à sa base quand il ne reste rien, pour que le retour quitte l’app ; les rechargements de l’app partent de la base (`historique.js`), la saisie en cours qui fait demander avant de fermer (`saisie.js`) ; tout sans navigateur ; branchement dans `src/legacy/30-navigation.js` |
 | `src/lancement/` | lancement de l’app et moments de progression (`LCH` dans le code d’origine) : état de la cinématique et mode du lancement (`etat.js`), la cinématique, son minutage et « Passer » (`cinematique.js`), événements de progression, bandeau et déjà-vus (`moments.js`, `banniere.js`) ; branchement dans `src/legacy/28-lancement.js` |
 | `ios/`, `android/` | coques natives Capacitor, prêtes mais pas publiées (`docs/APP-NATIVE.md`) |
-| `src/home/` | roue de l’accueil : les six parts, la part sous le doigt, la taille selon l’écran, les gestes (toucher, glisser, clavier) (`wheel.js`) |
+| `src/home/` | roue de l’accueil : les cinq parts, la part sous le doigt, la taille selon l’écran, les gestes (toucher, glisser, clavier) (`wheel.js`) |
 | `src/styles/` | `app.css` (système visuel : jetons de couleur, typographie, composants partagés — surtitre, en-tête de section, statut, barre, tuiles —, pages), `training.css` (séance, constructeur, curseurs), `cloud.css` (compte), `social.css` (Social), `frigo.css` (frigo) |
 | `src/ui/account.js` | bloc Compte, fenêtre de connexion, bandeaux |
 | `src/assets/` | images extraites de l’ancien fichier (poses de Ren, calques du master avatar), portrait recadré de Ren pour les pastilles du coach, Ren qui montre sa montre (`img/ren-montre.webp`, provisoire : découpé dans la maquette, écran vidé ; la place du cadran sur le poignet tient dans les variables `--rw-*` de `.rr-ren`) |

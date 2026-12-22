@@ -43,11 +43,14 @@ async function back(page) {
   await page.goBack();
   await page.waitForTimeout(300);
 }
+// la roue de l'accueil (Sports, Course, Corps, Social, Mon univers), puis une part
 async function wheel(page, part) {
   await page.locator('#hdRen').tap();
   await expect(page.locator('html')).toHaveClass(/wh-open/);
   if (part) await page.locator(`.wh-sl[data-go="${part}"]`).tap();
 }
+// un onglet de la barre du bas (Accueil, Training, Nutrition, Progression, Profil)
+const tab = (page, part) => page.locator(`#mainnav .nv[data-tab="${part}"]`).tap();
 // la question ouverte (pas celle qui s'efface)
 const ask = (page, sel) => page.locator('body > .tr-modal:not(.out) .tr-ask ' + sel);
 const askTitle = (page) => ask(page, '.ask-t');
@@ -71,10 +74,17 @@ test('retour du téléphone : les écrans dans l’ordre, la barre repart de l�
   await back(page);
   await at(page, 'home', 0);
 
-  // la roue (une entrée), une partie (la même entrée), une rubrique (une de plus) ; puis dans l'autre sens
+  // la roue (une entrée), une de ses parts (la même entrée) ; retour : l'accueil, roue fermée
   await wheel(page);
   await expect.poll(() => idx(page)).toBe(1);
-  await page.locator('.wh-sl[data-go="nutrition"]').tap();
+  await page.locator('.wh-sl[data-go="social"]').tap();
+  await at(page, 'social', 1);
+  await back(page);
+  await at(page, 'home', 0);
+  await expect(page.locator('html')).not.toHaveClass(/wh-open/);
+
+  // l'onglet Nutrition (une entrée), une rubrique (une de plus) ; puis dans l'autre sens
+  await tab(page, 'nutrition');
   await expect(page.locator('#nutHub')).toBeVisible();
   await at(page, 'nutrition', 1);
   await page.locator('#nutHub .nh-gb[data-sub="proteines"]').tap();
@@ -130,7 +140,7 @@ test('retour : la fenêtre du dessus d’abord, une à la fois ; fermer par ✕ 
   const { context, page, errors } = await open(browser);
 
   // une ancienne fenêtre de la page : Ajouter un aliment
-  await wheel(page, 'nutrition');
+  await tab(page, 'nutrition');
   await page.locator('#nutHub .ph-tile[data-act="add"]').tap();
   await expect(page.locator('#picker')).toBeVisible();
   await at(page, 'nutrition');
@@ -141,7 +151,7 @@ test('retour : la fenêtre du dessus d’abord, une à la fois ; fermer par ✕ 
 
   // la salle : le chrono (feuille du bas)
   await back(page);
-  await wheel(page, 'training');
+  await tab(page, 'training');
   await expect(page.locator('#trHub')).toBeVisible();
   await page.locator('#slClock').tap();
   await expect(layers(page)).toHaveCount(1);
@@ -176,7 +186,7 @@ test('retour : la fenêtre du dessus d’abord, une à la fois ; fermer par ✕ 
   await at(page, 'home', 0);
 
   // Échap ferme toujours la fenêtre du dessus ; le retour suivant, l'écran d'avant
-  await wheel(page, 'training');
+  await tab(page, 'training');
   await page.locator('#slClock').tap();
   await at(page, 'training');
   await page.keyboard.press('Escape');
@@ -224,7 +234,7 @@ test('saisie en cours : le retour, Échap et le toucher à côté demandent avan
 
   // un champ qui s'enregistre de lui-même (le nom d'une séance) : le retour ne demande rien, le nom reste
   await back(page);
-  await wheel(page, 'training');
+  await tab(page, 'training');
   await page.locator('#slRack').tap();
   await layers(page).first().locator('[data-open]').first().tap();
   await page.locator('#peName').fill('Haut du corps lourd');
@@ -237,7 +247,7 @@ test('saisie en cours : le retour, Échap et le toucher à côté demandent avan
 
   // la garde d'une fenêtre (l'éditeur de recette) passe avant : sa propre question
   await back(page);
-  await wheel(page, 'nutrition');
+  await tab(page, 'nutrition');
   await page.locator('#kzBook').tap();
   await expect(layers(page)).toHaveCount(1);
   await layers(page).locator('[data-act="new"]').first().tap();
@@ -306,7 +316,7 @@ test('séance validée et frigo : le retour les ferme ; effacée d’elle-même,
 
   // le frigo (plein écran, par la cuisine) : le retour le ferme, comme son bouton « Nutrition »
   await page.locator('#homeBtn').tap();
-  await wheel(page, 'nutrition');
+  await tab(page, 'nutrition');
   await page.locator('#kzJars').tap();
   const fz = page.locator('.fz');
   await expect(fz).toBeVisible();
@@ -460,10 +470,19 @@ test('anciens accès : chaque entrée mène où elle menait, et chaque Retour de
   const { context, page, errors } = await open(browser);
   const shown = (sel) => expect(page.locator(sel)).toBeVisible();
 
-  // les six parts de la roue, puis retour
-  const parts = { progress: '#v-progress', training: '#trHub', sports: '#v-sports', body: '#v-body', social: '#v-social', nutrition: '#nutHub' };
+  // les cinq parts de la roue, puis retour
+  const parts = { sports: '#v-sports', course: '#v-course', body: '#v-body', social: '#v-social', univers: '#uvCar' };
   for (const [k, sel] of Object.entries(parts)) {
     await wheel(page, k);
+    await shown(sel);
+    await at(page, k, 1);
+    await back(page);
+    await at(page, 'home', 0);
+  }
+  // les onglets de la barre, puis retour
+  const tabs = { training: '#trHub', nutrition: '#nutHub', progress: '#v-progress', profile: '#v-profile' };
+  for (const [k, sel] of Object.entries(tabs)) {
+    await tab(page, k);
     await shown(sel);
     await at(page, k, 1);
     await back(page);
@@ -481,21 +500,27 @@ test('anciens accès : chaque entrée mène où elle menait, et chaque Retour de
   await expect.poll(() => view(page)).not.toBe('home');
   await back(page);
   await at(page, 'home', 0);
-  // la barre : Menu ouvre la roue, Mon univers la voiture, Accueil revient
-  await page.locator('#menuBtn').tap();
-  await expect(page.locator('html')).toHaveClass(/wh-open/);
-  await expect.poll(() => idx(page)).toBe(1);
-  await page.locator('#menuBtn').tap();
-  await expect(page.locator('html')).not.toHaveClass(/wh-open/);
-  await expect.poll(() => idx(page)).toBe(0);
+  // l'accueil : Mon univers mène à la voiture, le Social à ses écrans ; l'Accueil y revient
   await page.locator('#uvBtn').tap();
   await shown('#uvCar');
-  await at(page, 'univers');
+  await at(page, 'univers', 1);
   await page.locator('#homeBtn').tap();
   await at(page, 'home', 0);
+  await page.locator('#hdSocial').tap();
+  await shown('#v-social');
+  await at(page, 'social', 1);
+  await back(page);
+  await at(page, 'home', 0);
+  // la roue s'ouvre en touchant Ren, se referme en le touchant encore : plus rien à quoi revenir
+  await page.locator('#hdRen').tap();
+  await expect(page.locator('html')).toHaveClass(/wh-open/);
+  await expect.poll(() => idx(page)).toBe(1);
+  await page.locator('.wh-mid').tap();
+  await expect(page.locator('html')).not.toHaveClass(/wh-open/);
+  await expect.poll(() => idx(page)).toBe(0);
 
   // les Retour de l'app : la rubrique → l'entrée (« Retour à la Nutrition »)
-  await wheel(page, 'nutrition');
+  await tab(page, 'nutrition');
   await page.locator('#nutHub .ph-tile[data-sub="repas"]').tap();
   await shown('#np-repas');
   await at(page, 'nutrition');
@@ -504,7 +529,7 @@ test('anciens accès : chaque entrée mène où elle menait, et chaque Retour de
   await at(page, 'nutrition');
   // la séance → l'entrée de Training (« Retour à Training »)
   await page.locator('#homeBtn').tap();
-  await wheel(page, 'training');
+  await tab(page, 'training');
   if (await page.locator('#thRest').isVisible()) await page.locator('#trGo').tap();   // un jour sans muscu : « Je m'entraîne quand même »
   const card = page.locator('#trCards .tc[data-sid="hautA"]');
   if (!/\bcur\b/.test((await card.getAttribute('class')) || '')) { await card.dispatchEvent('click'); await expect(card).toHaveClass(/\bcur\b/); }
@@ -521,7 +546,8 @@ test('anciens accès : chaque entrée mène où elle menait, et chaque Retour de
   await at(page, 'course');
   await page.locator('#crBack').tap();
   await at(page, 'sports');
-  // Mon univers : la maison, la voiture (son Retour), une pièce, puis retour
+  // Mon univers (par l'accueil) : la maison, la voiture (son Retour), une pièce, puis retour
+  await page.locator('#homeBtn').tap();
   await page.locator('#uvBtn').tap();
   await page.locator('.uv-sign[data-to="maison"]').tap();
   await page.locator('#uv').tap({ position: { x: 195, y: 300 } });           // toucher pendant le trajet : on arrive
@@ -601,7 +627,7 @@ test('onboarding et cinématique : le retour revient à la question d’avant et
 
 test('relance : l’app repart de l’accueil et l’historique de sa base ; tout fonctionne ensuite', async ({ browser }) => {
   const { context, page, errors } = await open(browser);
-  await wheel(page, 'nutrition');
+  await tab(page, 'nutrition');
   await page.locator('#nutHub .nh-gb[data-sub="proteines"]').tap();
   await at(page, 'nutrition', 2);
   await page.reload();
