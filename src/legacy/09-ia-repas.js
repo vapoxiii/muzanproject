@@ -2,9 +2,9 @@
 // Photo : l'IA liste les aliments qu'elle voit ; on décoche ce qui n'y est pas et on choisit la
 // quantité de chacun. La photo, réduite, ne sert qu'à l'analyse : elle n'est pas gardée.
 let aiData=null, aiAnswers={}, aiEstim=null, aiMode='text', aiImg=null, aiNote='', aiOff={};
-function aiOpen(){ document.getElementById('aimodal').hidden=false; aiReset(); setTimeout(()=>document.getElementById('aitext').focus(),80); }
+function aiOpen(){ document.getElementById('aimodal').hidden=false; aiReset(); aiLocalRender(); setTimeout(()=>document.getElementById('aitext').focus(),80); }
 function aiClose(){ document.getElementById('aimodal').hidden=true; aiImg=null; }
-function aiReset(){ aiData=null; aiAnswers={}; aiEstim=null; aiSlider={}; aiOpenAdj={}; aiExtras={}; aiMode='text'; aiImg=null; aiNote=''; aiOff={};
+function aiReset(){ aiData=null; aiAnswers={}; aiEstim=null; aiSlider={}; aiOpenAdj={}; aiExtras={}; aiAddN=0; aiMode='text'; aiImg=null; aiNote=''; aiOff={};
   document.getElementById('aititle').textContent='Décris ton repas';
   document.getElementById('aistep1').hidden=false; document.getElementById('aistep2').hidden=true; document.getElementById('aistep3').hidden=true;
   document.getElementById('aistep2').innerHTML=''; document.getElementById('aistep3').innerHTML='';
@@ -97,35 +97,59 @@ document.getElementById('keymodal').addEventListener('click',e=>{ if(e.target.id
 document.getElementById('keyin').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); saveKey(); } });
 renderAiStatus();
 
+// Une demande à l'IA. La même photo ou la même description dans les 30 minutes : l'analyse déjà faite revient,
+// sans nouvel appel (ni analyse du quota). Réponse tronquée ou illisible : erreur, rien n'est gardé.
+const AI_CACHE=new Map(), AI_CACHE_MS=30*60*1000;
+function aiHash(t){ let h=2166136261>>>0; for(let i=0;i<t.length;i++){ h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h.toString(36)+'.'+t.length; }
+async function aiAsk(key,prompt,maxTokens,image){
+  const c=AI_CACHE.get(key);
+  if(c&&Date.now()-c.at<AI_CACHE_MS)return JSON.parse(JSON.stringify(c.v));
+  const res=await aiCall(prompt,maxTokens,null,image||null);
+  if(res.stop==='max_tokens'){ const er=new Error('trunc'); er.code='trunc'; throw er; }
+  let t=String(res.text||'').replace(/```json|```/g,'').trim();
+  const a=t.indexOf('{'), b=t.lastIndexOf('}'); if(a>=0&&b>a)t=t.slice(a,b+1);
+  let parsed; try{ parsed=JSON.parse(t); }catch(pe){ const er=new Error('parse'); er.code='parse'; throw er; }
+  AI_CACHE.set(key,{at:Date.now(),v:parsed}); if(AI_CACHE.size>6)AI_CACHE.delete(AI_CACHE.keys().next().value);
+  return JSON.parse(JSON.stringify(parsed));
+}
+// La réponse de l'IA, mise en forme par src/nutrition/journee.js (deux formats acceptés : voir NUT.aiReview)
+function aiSetData(rv,mode){
+  aiData={ nom:rv.nom, base_kcal:rv.base.k, base_prot:rv.base.p, base_gluc:rv.base.known?rv.base.g:null, base_lip:rv.base.known?rv.base.l:null, questions:rv.items };
+  aiData.questions.forEach(q=>{ aiAnswers[q.id]=q.def; if(mode==='photo'&&!q.sur)aiOff[q.id]=true; });
+}
+function aiTextPrompt(txt){
+  return `Tu es un nutritionniste. L'utilisateur décrit un repas en français : "${txt}"
+
+Liste chaque aliment séparément (8 au maximum), avec un nom court et précis en français, cuisson comprise (ex. « riz blanc cuit », « blanc de poulet grillé »). Pour chacun :
+- "donne" : true si l'utilisateur a donné sa quantité (« 150 g de riz », « 2 œufs », « une cuillère d'huile »), false sinon ;
+- une question sur sa quantité et 3 options. Quantité donnée : l'option du milieu est EXACTEMENT cette quantité, les deux autres un peu moins et un peu plus. Sinon : petite, moyenne (la portion la plus courante) et grande portion ;
+- pour chaque option, ce qu'elle apporte : kcal (k), protéines (p), glucides (gluc) et lipides (lip), en grammes ;
+- un curseur pour régler précisément : unité, min, max, pas, valeurs pour 1 unité, valeur par défaut = la quantité donnée ou ta meilleure estimation.
+
+Réponds UNIQUEMENT en JSON, sans texte ni backticks :
+{"nom":"Nom court du repas","aliments":[{"n":"Riz blanc cuit","donne":true,"q":"Quelle quantité de riz ?","options":[{"l":"120 g","k":156,"p":3.2,"gluc":34,"lip":0.4},{"l":"150 g","k":195,"p":4,"gluc":42,"lip":0.5},{"l":"180 g","k":234,"p":4.9,"gluc":50,"lip":0.5}],"slider":{"unit":"g","min":30,"max":400,"step":10,"k_per_unit":1.3,"p_per_unit":0.027,"gluc_per_unit":0.28,"lip_per_unit":0.003,"default":150}}]}
+
+Règles : glucides hors fibres, comme sur les étiquettes françaises. Les libellés indiquent une quantité concrète (« 150 g », « 2 œufs », « 1 c. à soupe »). N'ajoute pas d'aliment que l'utilisateur n'a pas cité, sauf un : si aucune sauce ni matière grasse n'est citée, ajoute TOUJOURS en dernier la sauce ou la matière grasse de cuisson (c'est la source de calories la plus souvent oubliée), avec "donne" : false et « Aucune » à 0 kcal en première option ; adapte-la au plat : mayo, sauce blanche ou ketchup pour un wrap ou un sandwich, spray, filet d'huile ou beurre pour un plat poêlé, vinaigrette légère ou classique pour une salade. Si le texte ne décrit pas un repas, réponds {"nom":"","aliments":[]}.`;
+}
 async function aiAnalyze(){
   const txt=document.getElementById('aitext').value.trim(); if(!txt)return;
   if(!aiReady()){ aiNoKey(txt); return; }
+  aiMode='text';
   document.getElementById('aistep1').hidden=true;
   const s2=document.getElementById('aistep2'); s2.hidden=false;
   s2.innerHTML='<div class="spin"><i></i> Analyse du repas…</div>';
-  const prompt=`Tu es un nutritionniste. L'utilisateur décrit un repas en français : "${txt}"
-
-Identifie chaque aliment dont la quantité est incertaine et crée UNE question par aliment (jamais deux aliments dans la même question). Maximum 4 questions, les plus impactantes sur les calories.
-
-Chaque question a 3 options (petite / moyenne / grande portion) avec ce que cette option AJOUTE : kcal (k), protéines (p), glucides (gluc) et lipides (lip), en grammes. Ajoute aussi les données d'un curseur d'ajustement fin pour cet aliment : unité, min, max, pas, et les kcal, protéines, glucides et lipides pour 1 unité.
-
-Réponds UNIQUEMENT en JSON, sans texte ni backticks :
-{"nom":"Nom court du repas","base_kcal":0,"base_prot":0,"base_gluc":0,"base_lip":0,"questions":[{"id":"q1","q":"Quelle portion de thon ?","options":[{"l":"50 g","k":58,"p":13,"gluc":0,"lip":0.4},{"l":"80 g","k":93,"p":21,"gluc":0,"lip":0.6},{"l":"120 g","k":139,"p":31,"gluc":0,"lip":1}],"slider":{"unit":"g","min":10,"max":200,"step":5,"k_per_unit":1.16,"p_per_unit":0.26,"gluc_per_unit":0,"lip_per_unit":0.008,"default":80}}]}
-
-Règles : base_kcal/base_prot/base_gluc/base_lip = ce qui est certain quelle que soit la réponse (jamais les aliments qui ont une question). Glucides hors fibres, comme sur les étiquettes françaises. L'option du milieu doit être la portion la plus courante. Les libellés d'options indiquent la quantité concrète (ex. "80 g", "2 œufs", "1 c. à soupe").
-
-IMPORTANT — matières grasses : pose TOUJOURS une dernière question sur la sauce et la matière grasse de cuisson, même si l'utilisateur n'en a pas parlé (c'est la source de calories la plus souvent oubliée). Adapte-la au plat : pour un wrap ou un sandwich, propose mayo/sauce blanche/ketchup ; pour un plat poêlé, propose spray/filet d'huile/beurre ; pour une salade, propose vinaigrette légère/classique. La première option doit toujours être "Aucune" à 0 kcal.`;
   try{
-    const res=await aiCall(prompt,1800);
-    if(res.stop==='max_tokens'){ const er=new Error('trunc'); er.code='trunc'; throw er; }
-    let t=res.text.replace(/```json|```/g,'').trim();
-    const a=t.indexOf('{'), b=t.lastIndexOf('}'); if(a>=0&&b>a)t=t.slice(a,b+1);
-    let parsed; try{ parsed=JSON.parse(t); }catch(pe){ const er=new Error('parse'); er.code='parse'; throw er; }
-    aiData=parsed;
-    if(!aiData.questions)aiData.questions=[];
-    aiData.questions.forEach(q=>{ const n=(q.options||[]).length; aiAnswers[q.id]= n?Math.floor((n-1)/2):0; });
+    const rv=NUT.aiReview(await aiAsk('t:'+aiHash(NUT.fold(txt).replace(/\s+/g,' ')),aiTextPrompt(txt),1800));
+    if(!rv.items.length&&!rv.base.k){ aiNoText(txt); return; }
+    aiSetData(rv,'text');
     renderQuestions();
   }catch(e){ aiFail(txt,e); }
+}
+// Rien de reconnu dans la description : on réécrit, ou on passe par Mes aliments
+function aiNoText(txt){
+  aiBtns([{msg:'Je n’ai pas reconnu de repas dans ce texte. Cite les aliments, par exemple « 150 g de riz et 180 g de poulet ».'},
+    {cls:'aibtn',t:'Réécrire',fn:()=>{ aiReset(); document.getElementById('aitext').value=txt; aiLocalRender(); setTimeout(()=>document.getElementById('aitext').focus(),60); }},
+    {cls:'aisec',t:'Ajouter un aliment à la main',fn:()=>{ aiClose(); const b=document.getElementById('openpick'); if(b)b.click(); }}]);
 }
 // ---- Photo du plat ----
 const AI_PHOTO_MAX=1024;
@@ -164,16 +188,9 @@ async function aiAnalyzePhoto(img,note){
   const s2=document.getElementById('aistep2'); s2.hidden=false;
   s2.innerHTML='<div class="plate-wait"><img src="'+img.url+'" alt="Ta photo"><div class="spin"><i></i> L’IA regarde ton assiette…</div></div>';
   try{
-    const res=await aiCall(aiPhotoPrompt(aiNote),2000,null,img);
-    if(res.stop==='max_tokens'){ const er=new Error('trunc'); er.code='trunc'; throw er; }
-    let t=res.text.replace(/```json|```/g,'').trim();
-    const a=t.indexOf('{'), b=t.lastIndexOf('}'); if(a>=0&&b>a)t=t.slice(a,b+1);
-    let parsed; try{ parsed=JSON.parse(t); }catch(pe){ const er=new Error('parse'); er.code='parse'; throw er; }
-    const items=(Array.isArray(parsed.aliments)?parsed.aliments:[]).filter(x=>x&&typeof x.n==='string'&&x.n.trim()&&Array.isArray(x.options)&&x.options.length).slice(0,8);
-    if(!items.length){ aiNoFood(); return; }
-    aiData={ nom:String(parsed.nom||'').trim()||'Mon assiette', base_kcal:0, base_prot:0, base_gluc:0, base_lip:0,
-      questions:items.map((x,i)=>({ id:'a'+(i+1), n:x.n.trim(), q:typeof x.q==='string'&&x.q.trim()?x.q:'Quelle quantité ?', sur:x.sur!==false, options:x.options, slider:x.slider })) };
-    aiData.questions.forEach(q=>{ const n=q.options.length; aiAnswers[q.id]=n?Math.floor((n-1)/2):0; if(!q.sur)aiOff[q.id]=true; });
+    const rv=NUT.aiReview(await aiAsk('p:'+aiHash(img.data)+':'+aiHash(aiNote),aiPhotoPrompt(aiNote),2000,img));
+    if(!rv.items.length){ aiNoFood(); return; }
+    aiSetData(rv,'photo'); aiData.nom=aiData.nom||'Mon assiette'; aiData.base_gluc=0; aiData.base_lip=0;
     renderQuestions();
   }catch(e){ aiFail('',e); }
 }
@@ -206,25 +223,61 @@ const EXTRAS=[
  {id:'x6',l:'🥤 Boisson sucrée',k:140,p:0,g:35,f:0},
  {id:'x7',l:'🍫 Dessert / sucrerie',k:180,p:2,g:24,f:9}
 ];
-let aiSlider={}, aiOpenAdj={}, aiExtras={};
+let aiSlider={}, aiOpenAdj={}, aiExtras={}, aiAddN=0;
+// Liste d'aliments (la photo, ou une description lue aliment par aliment) : chacun se coche, se décoche, et dit
+// d'où vient sa valeur. Ancienne description (une question par aliment incertain, le reste dans la base) : des questions.
+const aiIsList=()=>aiMode==='photo'||(aiData.questions||[]).some(q=>q.n);
+// D'où vient la valeur d'un aliment : quantité donnée, estimée par l'IA, peut-être (photo), mes aliments, produit scanné
+function aiTag(q){
+  const S=aiSlider[q.id];
+  if(S&&S.mine)return '<small class="pi-tag mine">mes aliments</small>';
+  if(S&&S.name)return '<small class="pi-tag mine">produit scanné</small>';
+  if(aiMode==='photo')return q.sur?'':'<small>peut-être</small>';
+  return q.donne?'<small class="pi-tag ok">quantité donnée</small>':'<small class="pi-tag">quantité estimée</small>';
+}
+// Les grammes de la quantité choisie (option « 150 g » ou curseur en grammes) ; null sinon
+function aiGramsOf(q){
+  const S=aiSlider[q.id];
+  if(typeof S==='number')return q.slider&&String(q.slider.unit||'g')==='g'?S:null;
+  const op=(q.options||[])[aiAnswers[q.id]], m=op&&String(op.l).match(/(\d+(?:[.,]\d+)?)\s*g\b/i);
+  return m?parseFloat(m[1].replace(',','.')):null;
+}
+// Un aliment de Mes aliments qui correspond à ce que l'IA a reconnu (« Riz cuit » pour « Riz blanc cuit ») : tous
+// ses mots sont dans le nom de l'IA, sa portion est en grammes. Le plus précis (nom le plus long) d'abord.
+function aiMineFor(q){
+  if(!q.n||!(q.options||[]).length)return null;
+  let best=null;
+  foodlib.forEach(f=>{ if(!NUT.isListed(f)||f.rec)return; const a=RCP.unitAmount(f.u); if(!a||a.unit!=='g')return;
+    if(!NUT.matches(q.n,f.n))return; const w=NUT.fold(f.n).length; if(!best||w>best.w)best={f:f,w:w}; });
+  return best?best.f:null;
+}
+// Les valeurs de Grind pour une quantité d'un aliment de Mes aliments (calcul : src/nutrition/journee.js)
+function aiMineValues(f,q){ const v=NUT.entryValues(f,q), r=x=>x==null?null:Math.round(x*10)/10;
+  return {kcal:Math.round(v.k),prot:r(v.p),gluc:r(v.g),lip:r(v.l),name:f.n,mine:f.id,lbl:NUT.qtyLabel(f.u,q),val:NUT.amountOf(f.u,q)?NUT.amountOf(f.u,q).v:q}; }
 function renderQuestions(){
   const s2=document.getElementById('aistep2'); s2.innerHTML='';
   document.getElementById('aititle').textContent=aiData.nom||'Ton repas';
-  const photo=aiMode==='photo';
-  if(photo){
+  const photo=aiMode==='photo', list=aiIsList();
+  if(list){
     const qs=aiData.questions||[], on=qs.filter(q=>!aiOff[q.id]).length;
     const h=document.createElement('div'); h.className='plate';
-    h.innerHTML=(aiImg?`<img src="${aiImg.url}" alt="Ta photo">`:'')+`<div><p class="plate-t">${qs.length} aliment${qs.length>1?'s':''} repéré${qs.length>1?'s':''}${on<qs.length?' · '+on+' gardé'+(on>1?'s':''):''}</p><p class="plate-s">Décoche ce qui n’est pas dans ton assiette, puis choisis les quantités.</p></div>`;
+    h.innerHTML=(photo&&aiImg?`<img src="${aiImg.url}" alt="Ta photo">`:'')+`<div><p class="plate-t">${qs.length} aliment${qs.length>1?'s':''} ${photo?'repéré'+(qs.length>1?'s':''):'compris'}${on<qs.length?' · '+on+' gardé'+(on>1?'s':''):''}</p><p class="plate-s">${photo?'Quantités estimées d’après la photo : décoche ce qui n’est pas dans ton assiette, puis vérifie-les.':'Vérifie chaque aliment et sa quantité : décoche ce qui n’y est pas.'}</p></div>`;
     s2.appendChild(h);
   }
   (aiData.questions||[]).forEach(q=>{
-    const b=document.createElement('div'); b.className='qblock'+(photo?' pi'+(aiOff[q.id]?' off':''):'');
-    if(photo){
+    const b=document.createElement('div'); b.className='qblock'+(list?' pi'+(aiOff[q.id]?' off':''):'');
+    if(list){
       const off=!!aiOff[q.id], hd=document.createElement('button'); hd.type='button'; hd.className='pi-h'; hd.setAttribute('aria-pressed',String(!off));
-      hd.innerHTML=`<i class="pi-c" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span class="pi-n">${esc(q.n)}${q.sur?'':'<small>peut-être</small>'}</span><span class="pi-k">${off?'':Math.round(qContrib(q).k)+' kcal'}</span>`;
+      hd.innerHTML=`<i class="pi-c" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span class="pi-n">${esc(q.n)}${aiTag(q)}</span><span class="pi-k">${off?'':Math.round(qContrib(q).k)+' kcal'}</span>`;
       hd.onclick=()=>{ if(aiOff[q.id])delete aiOff[q.id]; else aiOff[q.id]=true; renderQuestions(); };
       b.appendChild(hd);
       if(off){ s2.appendChild(b); return; }
+    }
+    const S0=aiSlider[q.id];
+    if(!(q.options||[]).length){
+      // un aliment ajouté depuis Mes aliments : sa quantité, ses valeurs ; on le retire en le décochant
+      if(S0&&S0.name){ const m1=x=>x==null?'–':frNum(x); b.insertAdjacentHTML('beforeend',`<div class="ai-scan"><div class="ai-scan-n">${esc(S0.name)} (${esc(S0.lbl||S0.val+' g')})</div><div class="ai-scan-m">${S0.kcal} kcal · P ${m1(S0.prot)} · G ${m1(S0.gluc)} · L ${m1(S0.lip)}</div></div>`); }
+      s2.appendChild(b); return;
     }
     b.insertAdjacentHTML('beforeend',`<div class="qq">${esc(q.q)}</div>`);
     const o=document.createElement('div'); o.className='qopts';
@@ -234,9 +287,14 @@ function renderQuestions(){
     b.appendChild(o);
     const scanbtn=document.createElement('button'); scanbtn.className='scanbtn'; scanbtn.textContent='📱 Scanner le produit';
     scanbtn.onclick=()=>scanStart(q.id); b.appendChild(scanbtn);
+    // la même quantité avec un aliment de Mes aliments : les valeurs de Grind plutôt que l'estimation
+    const mine=list&&!(S0&&S0.name)?aiMineFor(q):null, gr=mine?aiGramsOf(q):null;
+    if(mine&&gr){ const a=RCP.unitAmount(mine.u), qq=gr/a.per, mb=document.createElement('button'); mb.type='button'; mb.className='scanbtn ai-mine';
+      mb.textContent='Avec mon aliment « '+mine.n+' » · '+nf(mine.k*qq)+' kcal';
+      mb.onclick=()=>{ aiSlider[q.id]=aiMineValues(mine,qq); renderQuestions(); }; b.appendChild(mb); }
     if(aiSlider[q.id] && aiSlider[q.id].name){ const sc=document.createElement('div');
       const S=aiSlider[q.id], m1=x=>x==null?'–':frNum(x);
-      sc.innerHTML=`<div class="ai-scan"><div class="ai-scan-n">${esc(S.name)} (${S.val} g)</div><div class="ai-scan-m">${S.kcal} kcal · P ${m1(S.prot)} · G ${m1(S.gluc)} · L ${m1(S.lip)}</div></div>`;
+      sc.innerHTML=`<div class="ai-scan"><div class="ai-scan-n">${esc(S.name)} (${esc(S.lbl||S.val+' g')})</div><div class="ai-scan-m">${S.kcal} kcal · P ${m1(S.prot)} · G ${m1(S.gluc)} · L ${m1(S.lip)}</div></div>`;
       b.appendChild(sc);
     }
     const sl=q.slider;
@@ -248,7 +306,7 @@ function renderQuestions(){
         renderQuestions(); };
       b.appendChild(tgl);
       if(aiOpenAdj[q.id]){
-        const val = aiSlider[q.id]!=null? aiSlider[q.id] : (sl.default||sl.min);
+        const val = typeof aiSlider[q.id]==='number'? aiSlider[q.id] : (sl.default||sl.min);
         const box=document.createElement('div'); box.className='adjbox';
         box.innerHTML=`<div class="adjtop"><span class="al">Quantité précise</span><span class="av">${val} ${sl.unit||'g'}</span></div>`;
         const r=document.createElement('input'); r.type='range'; r.min=sl.min; r.max=sl.max; r.step=sl.step||1; r.value=val;
@@ -264,7 +322,9 @@ function renderQuestions(){
     s2.appendChild(b);
   });
   const ex=document.createElement('div'); ex.className='extras';
-  ex.innerHTML='<div class="eh">Autre chose ?</div><div class="es">'+(photo?'Ce que la photo ne montre pas. Un autre aliment ? Ajoute-le ensuite avec « Ajouter un aliment ».':'Les oublis classiques — tape ce que tu as pris en plus.')+'</div>';
+  ex.innerHTML='<div class="eh">Autre chose ?</div><div class="es">'+(list?'Un aliment oublié : ajoute-le depuis tes aliments, ou touche un oubli classique.':'Les oublis classiques — tape ce que tu as pris en plus.')+'</div>';
+  const add=document.createElement('button'); add.type='button'; add.className='scanbtn ai-add'; add.textContent='＋ Ajouter un aliment oublié';
+  add.onclick=aiAddMine; ex.appendChild(add);
   const ec=document.createElement('div'); ec.className='exchips';
   EXTRAS.forEach(x=>{ const btn=document.createElement('button'); btn.innerHTML=`${x.l}<small>+${x.k}</small>`;
     if(aiExtras[x.id])btn.classList.add('on');
@@ -272,12 +332,57 @@ function renderQuestions(){
   ex.appendChild(ec); s2.appendChild(ex);
   const t=aiTotals();
   const est=document.createElement('div'); est.className='estim'; est.id='aiestim';
-  est.innerHTML=`<div class="en2">${esc(aiData.nom||'Repas')}</div><div class="ev">${t.k} kcal</div><div class="ep">${aiMacTxt(t)}</div>`;
+  est.innerHTML=`<div class="en2">${esc(aiData.nom||'Repas')}</div><div class="ev">${t.k} kcal</div><div class="ep">${aiMacTxt(t)}</div><p class="e-est">${aiEstNote()}</p>`;
   s2.appendChild(est);
   const lbl=document.createElement('label'); lbl.className='savetpl';
   lbl.innerHTML='<input type="checkbox" id="aitpl" checked> Enregistrer comme repas habituel (1 tap la prochaine fois)';
   s2.appendChild(lbl);
   const ok=document.createElement('button'); ok.className='aibtn'; ok.textContent='Ajouter à ma journée'; ok.onclick=aiConfirm; s2.appendChild(ok);
+}
+// Ce que vaut le total : une estimation de l'IA dès qu'un aliment compté vient d'elle ; sinon les valeurs de
+// Mes aliments et des produits scannés (calculées par Grind)
+function aiEstNote(){
+  const ai=(+aiData.base_kcal>0)||(aiData.questions||[]).some(q=>!aiOff[q.id]&&!(aiSlider[q.id]&&aiSlider[q.id].name));
+  return ai?'Estimation de l’IA : vérifie les quantités avant d’ajouter.':'Calculé avec tes aliments et les produits scannés.';
+}
+// Un aliment oublié, pris dans Mes aliments (sans appel à l'IA) : il rejoint la liste avec sa quantité
+function aiAddMine(){
+  pickFoodSheet({ title:'Ajouter un aliment oublié', ok:'Ajouter au repas', onPick:(f,q)=>{
+    const id='m'+(++aiAddN);
+    aiData.questions.push({ id:id, n:f.n, q:'', sur:true, donne:true, options:[], slider:null, def:0 });
+    aiSlider[id]=aiMineValues(f,q);
+    renderQuestions();
+  } });
+}
+// Choisir un aliment de Mes aliments puis sa quantité, dans une fenêtre au-dessus : la recherche du sélecteur
+// (sans accents, favoris et habitudes d'abord), puis grammes ou portions. Rien n'est noté ici : onPick(aliment, q).
+function pickFoodSheet({ title, ok='Ajouter', onPick }){
+  const node=document.createElement('div'); node.className='sheet tr-sheet qt-sheet pk-sheet';
+  node.innerHTML='<div class="sheeth"><span class="st">'+esc(title)+'</span><button type="button" aria-label="Fermer" data-k="x">✕</button></div>'+
+    '<label class="pk-q">'+TRUI.ICON.search+'<input type="search" placeholder="Un aliment de ta liste…" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Chercher un aliment"></label>'+
+    '<div class="foodresults pk-res"></div><div class="pk-qty" hidden></div>';
+  const close=TRUI.openLayer(node,{ label:title });
+  const inp=node.querySelector('input[type="search"]'), res=node.querySelector('.pk-res'), qty=node.querySelector('.pk-qty');
+  let use={}; try{ use=FRG.usages(foodlog,foodlib,new Date()); }catch(e){}
+  const list=()=>{ const l=NUT.pickerList(foodlib,inp.value,use,30);
+    res.innerHTML=l.length?l.map(f=>'<button type="button" class="fr" data-f="'+esc(f.id)+'"><span class="frn">'+esc(f.n)+'<small>'+esc(f.u)+'</small></span><span class="frk">'+nf(f.k)+' kcal</span></button>').join(''):'<div class="none">Aucun aliment trouvé dans ta liste.</div>'; };
+  const choose=f=>{
+    const a=RCP.unitAmount(f.u);
+    res.hidden=true; inp.closest('.pk-q').hidden=true; qty.hidden=false;
+    qty.innerHTML='<p class="qt-per"><b>'+esc(f.n)+'</b> · '+esc(nf(f.k)+' kcal pour '+f.u)+'</p>'+
+      '<div class="sr-q"><label for="pkIn">Quantité</label><div class="sr-qi"><input id="pkIn" type="text" inputmode="decimal" autocomplete="off" value="'+(a?frNum(a.per):'1')+'"><span>'+(a?a.unit:'portion(s)')+'</span></div></div>'+
+      '<p class="qt-err" hidden>Tape une quantité, par exemple '+(a?'150':'1,5')+'.</p>'+
+      '<button type="button" class="sr-add" data-k="ok">'+esc(ok)+'</button><button type="button" class="sr-again" data-k="back">Choisir un autre aliment</button>';
+    const qi=qty.querySelector('#pkIn'); setTimeout(()=>{ try{ qi.focus({preventScroll:true}); qi.select(); }catch(e){} },60);
+    qty.onclick=ev=>{ const b=ev.target.closest('[data-k]'); if(!b)return;
+      if(b.dataset.k==='back'){ qty.hidden=true; res.hidden=false; inp.closest('.pk-q').hidden=false; inp.focus(); return; }
+      const q=NUT.qtyFromInput(f.u,qi.value); if(q==null){ qty.querySelector('.qt-err').hidden=false; qi.focus(); return; }
+      close(); onPick(f,q); };
+    qi.addEventListener('keydown',ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); qty.querySelector('[data-k="ok"]').click(); } });
+  };
+  inp.addEventListener('input',list);
+  node.addEventListener('click',ev=>{ if(ev.target.closest('[data-k="x"]')){ close(); return; } const b=ev.target.closest('[data-f]'); if(b){ const f=foodById(b.dataset.f); if(f)choose(f); } });
+  list(); setTimeout(()=>{ try{ inp.focus({preventScroll:true}); }catch(e){} },80);
 }
 function updateEstim(){ const t=aiTotals(); const e=document.getElementById('aiestim'); if(!e)return;
   e.querySelector('.ev').textContent=t.k+' kcal'; e.querySelector('.ep').textContent=aiMacTxt(t);
@@ -287,8 +392,8 @@ function aiMacTxt(t){ return t.p+' g de protéines'+(t.known?' · '+t.g+' g de g
 const aiNum=x=>(typeof x==='number'&&isFinite(x))?x:0;
 function qContrib(q){
   const S=aiSlider[q.id]; let k=0,p=0,g=0,l=0,known=false;
-  if(S && S.kcal!=null){ k=S.kcal; p=aiNum(S.prot); g=aiNum(S.gluc); l=aiNum(S.lip); }
-  else if(S!=null && q.slider){ const sl=q.slider; k=S*aiNum(sl.k_per_unit); p=S*aiNum(sl.p_per_unit); g=S*aiNum(sl.gluc_per_unit); l=S*aiNum(sl.lip_per_unit); known=sl.gluc_per_unit!=null||sl.lip_per_unit!=null; }
+  if(S && S.kcal!=null){ k=S.kcal; p=aiNum(S.prot); g=aiNum(S.gluc); l=aiNum(S.lip); known=S.gluc!=null||S.lip!=null; }
+  else if(typeof S==='number' && q.slider){ const sl=q.slider; k=S*aiNum(sl.k_per_unit); p=S*aiNum(sl.p_per_unit); g=S*aiNum(sl.gluc_per_unit); l=S*aiNum(sl.lip_per_unit); known=sl.gluc_per_unit!=null||sl.lip_per_unit!=null; }
   else { const op=(q.options||[])[aiAnswers[q.id]]; if(op){ k=aiNum(op.k); p=aiNum(op.p); g=aiNum(op.gluc); l=aiNum(op.lip); known=op.gluc!=null||op.lip!=null; } }
   return {k:k,p:p,g:g,l:l,known:known};
 }
@@ -313,6 +418,19 @@ function aiConfirm(){
   if(!keep){ foodlib=foodlib.filter(f=>f.id!==id||dayEntries().some(e=>e.fid===id)); saveFoodlib(); }
   aiClose();
 }
+// En décrivant : ce qui est déjà dans Mes aliments (une recette, un repas habituel) se note en un toucher, sans
+// appel à l'IA (ni analyse du quota). Les mots de l'aliment dans le texte, ou le texte dans son nom.
+function aiLocalRender(){
+  const box=document.getElementById('aiLocal'); if(!box)return;
+  const t=document.getElementById('aitext').value;
+  let use={}; try{ use=FRG.usages(foodlog,foodlib,new Date()); }catch(e){}
+  const l=NUT.suggestFromText(foodlib,t,use,3);
+  box.hidden=!l.length;
+  box.innerHTML=l.length?'<p class="ai-local-t">Déjà dans tes aliments, sans analyse :</p><div class="ai-local-l">'+l.map(f=>'<button type="button" class="qchip" data-f="'+esc(f.id)+'" aria-label="'+esc('Noter '+f.n+', '+nf(f.k)+' kcal')+'">'+esc(f.n)+'<small>'+nf(f.k)+'</small></button>').join('')+'</div>':'';
+}
+document.getElementById('aitext').addEventListener('input',aiLocalRender);
+document.getElementById('aiLocal').addEventListener('click',e=>{ const b=e.target.closest('[data-f]'); if(!b)return; const f=foodById(b.dataset.f); if(!f)return;
+  aiClose(); logFood(f.id); TRUI.toast(f.n+' : ajouté à ta journée'); });
 document.getElementById('aibtn').onclick=aiOpen;
 document.getElementById('aiclose').onclick=aiClose;
 document.getElementById('aigo').onclick=aiAnalyze;

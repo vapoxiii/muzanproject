@@ -465,6 +465,8 @@ setTimeout(function(){document.documentElement.classList.remove("boot");var s=do
   <div id="aistep1">
     <textarea id="aitext" placeholder="Ex. pâtes bolo avec du fromage râpé, une omelette 3 œufs, kebab poulet frites…"></textarea>
     <div class="hint">Écris simplement, comme tu le dirais. L'IA identifie les aliments, puis te pose 2-3 questions rapides.</div>
+    <!-- Déjà dans tes aliments : ce que tu décris est peut-être une recette ou un aliment noté (un toucher, sans IA ; 09-ia-repas.js) -->
+    <div class="ai-local" id="aiLocal" hidden></div>
     <button class="aibtn" id="aigo">Analyser</button>
     <button type="button" class="aisec ai-photo2" id="aiphoto2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5A2.5 2.5 0 0 1 6 6h1.7l1.3-1.9a1.5 1.5 0 0 1 1.2-.6h3.6a1.5 1.5 0 0 1 1.2.6L16.3 6H18a2.5 2.5 0 0 1 2.5 2.5v8A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5z"/><circle cx="12" cy="12.5" r="3.6"/></svg><span>Prendre le plat en photo</span></button>
     <p class="ai-photo-n">L’IA liste ce qu’elle voit et te demande les quantités. La photo sert à l’analyse, elle n’est pas gardée.</p>

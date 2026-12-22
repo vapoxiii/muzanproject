@@ -9,6 +9,7 @@ import { PLATE } from '../fixtures/ai-plate.js';
 
 const INDEX = JSON.parse(readFileSync(new URL('../../src/training/illus-index.json', import.meta.url), 'utf8'));
 const PHOTO = { name: 'assiette.webp', mimeType: 'image/webp', buffer: readFileSync(new URL('../../public/exos/' + Object.values(INDEX)[0], import.meta.url)) };
+const OTHER = { name: 'table.webp', mimeType: 'image/webp', buffer: readFileSync(new URL('../../public/exos/' + Object.values(INDEX)[1], import.meta.url)) };
 
 let srv;
 test.beforeAll(async () => { srv = await startServer(); });
@@ -79,12 +80,20 @@ test('photo du plat : liste des aliments vus, quantités, ajout à la journée',
   const idb = await readIDB(page);
   expect(JSON.stringify(idb)).not.toContain(content[0].source.data.slice(0, 200));
 
-  // une photo sans repas (depuis Mes repas, bouton Photo) : un message clair, reprendre une photo ou décrire
+  // la même photo reprise (lot 5) : l'analyse déjà faite revient, sans nouvel appel ni analyse du quota
   reply = { nom: '', aliments: [] };
   await showSub(page, 'nutrition', 'repas');
+  const [same] = await Promise.all([page.waitForEvent('filechooser'), page.click('#aiphotoBtn')]);
+  await same.setFiles(PHOTO);
+  await expect(page.locator('.plate-t')).toHaveText('4 aliments repérés · 3 gardés');
+  expect(asked).toHaveLength(1);
+  await page.click('#aiclose');
+
+  // une photo sans repas (depuis Mes repas, bouton Photo) : un message clair, reprendre une photo ou décrire
   const [again] = await Promise.all([page.waitForEvent('filechooser'), page.click('#aiphotoBtn')]);
-  await again.setFiles(PHOTO);
+  await again.setFiles(OTHER);
   await expect(page.locator('#aistep2')).toContainText('Je ne vois pas de repas sur cette photo');
+  expect(asked).toHaveLength(2);
   await page.locator('#aistep2 .aisec', { hasText: 'Décrire mon repas' }).click();
   await expect(page.locator('#aitext')).toBeVisible();
   await expect(page.locator('#aiphoto2')).toBeVisible();
