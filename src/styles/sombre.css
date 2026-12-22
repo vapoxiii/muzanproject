@@ -44,6 +44,9 @@
   html[data-theme="dark"] .hd-link{background:rgba(33,30,41,.84); color:#F2EFF8; box-shadow:0 6px 18px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.08)}
   html[data-theme="dark"] .hd-link-i{background:rgba(155,107,255,.2); color:#C9B2FF}
   html[data-theme="dark"] .qt-sheet .qt-err{color:#FF8FB3}
+  /* le scanner en sombre (lot 5) : son fond restait blanc, titre, nom du produit et messages illisibles */
+  html[data-theme="dark"] .scanner{background:var(--bg)}
+  html[data-theme="dark"] .sr-msg,html[data-theme="dark"] .sr-q label{color:#CFC8E0}
   html[data-theme="dark"] .pi-n small.pi-tag{background:rgba(155,107,255,.2); color:#C9B2FF}
   html[data-theme="dark"] .pi-n small.pi-tag.ok{background:rgba(255,255,255,.08); color:#CFC8E0}
   html[data-theme="dark"] .pi-n small.pi-tag.mine{background:rgba(52,199,140,.16); color:#7FE0B6}

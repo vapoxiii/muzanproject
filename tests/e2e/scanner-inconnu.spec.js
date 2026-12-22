@@ -3,7 +3,7 @@
 // revient au scan suivant, sans réseau.
 import { test, expect } from '@playwright/test';
 import { buildData, FIXED_NOW } from '../fixtures/data-v1.js';
-import { startServer, offlineThirdParties, seedLocalStorage, showView, showSub, collectErrors, settle, readIDB, barcodeVideo } from './helpers.js';
+import { startServer, offlineThirdParties, seedLocalStorage, showView, showSub, collectErrors, settle, readIDB, barcodeVideo, contrast } from './helpers.js';
 
 const CODE = '2000000000008';
 test.use({ launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + barcodeVideo(CODE)] } });
@@ -12,12 +12,13 @@ let srv;
 test.beforeAll(async () => { srv = await startServer(); });
 test.afterAll(async () => { srv.server.close(); });
 
-async function open(browser, route) {
+async function open(browser, route, theme = 'light') {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['camera'] });
   await offlineThirdParties(context, srv.url);
   const st = { asked: 0 };
   await context.route('https://world.openfoodfacts.org/**', (r) => { st.asked++; return route(r); });
-  await seedLocalStorage(context, buildData());
+  const data = buildData(); data['grind:theme'] = theme;
+  await seedLocalStorage(context, data);
   const page = await context.newPage();
   await page.clock.setFixedTime(FIXED_NOW);
   const errors = collectErrors(page);
@@ -71,3 +72,20 @@ test('Open Food Facts ne répond pas : la saisie reste possible', async ({ brows
   expect(errors.filter((e) => !e.includes('Failed to load resource'))).toEqual([]);
   await context.close();
 });
+
+for (const theme of ['light', 'dark']) {
+  test(`le scanner se lit dans le thème ${theme === 'dark' ? 'sombre' : 'clair'} ; sa croix se voit`, async ({ browser }) => {
+    const { context, page, errors } = await open(browser, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: 0 }) }), theme);
+    await page.click('#scanOpen');
+    await expect(page.locator('#smK')).toBeVisible({ timeout: 20000 });
+    const fails = [];
+    for (const [what, loc] of [['titre', '#scanmsg'], ['message', '#scanres .sr-msg'], ['étiquette', '.sr-f span'], ['croix', '#scanclose']]) {
+      const m = await contrast(page, page.locator(loc).first());
+      const need = m.size >= 24 || (m.size >= 18.66 && m.weight >= 700) ? 3 : 4.5;
+      if (m.p10 < need) fails.push(`${what} : ${m.p10.toFixed(2)}:1`);
+    }
+    expect(fails).toEqual([]);
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+}
