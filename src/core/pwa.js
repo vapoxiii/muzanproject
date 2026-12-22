@@ -6,6 +6,8 @@
 //  - en cours de téléchargement au lancement → appliquée dès qu'elle est prête, si l'on n'a
 //    pas encore touché l'app ; sinon un bandeau propose de recharger.
 
+import { reloadApp } from '../nav/historique.js';   // recharger depuis la base de l'historique (lot 4)
+
 let hadController = false;
 let interacted = false;
 let offerUpdate = null;
@@ -28,7 +30,7 @@ function listenControllerChange() {
     changed = true;
     if (reloaded || !hadController) return;
     reloaded = true;
-    location.reload();
+    reloadApp();
   });
 }
 

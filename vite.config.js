@@ -41,6 +41,7 @@ function legacyApp() {
           "import * as HEALTH from '/src/health/index.js';\n" +
           "import * as LCH from '/src/lancement/index.js';\n" +
           "import * as PRF from '/src/profil/index.js';\n" +
+          "import * as NAV from '/src/nav/index.js';\n" +
           "import { MASTER_IMG_URLS } from '/src/assets/master/index.js';\n"
         ),
       });

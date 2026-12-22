@@ -1,4 +1,5 @@
 // Petits outils d'interface partagés par l'éditeur de programme et la saisie des séries.
+import { watchTyping } from '../../nav/saisie.js';
 
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,9 +33,20 @@ export const ICON = {
 // ---- Fenêtres empilées (plein écran ou feuille du bas) ----
 const stack = [];
 function lock(on) { document.documentElement.classList.toggle('tr-lock', on); }
+// La navigation (src/legacy/30-navigation.js) suit la pile : prévenue à chaque fenêtre ouverte ou fermée
+const watchers = new Set();
+export function onLayerChange(fn) { watchers.add(fn); return () => watchers.delete(fn); }
+function changed() { watchers.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } }); }
+// Une saisie en cours (src/nav/saisie.js) : demander avant de la perdre
+async function leaveTyped(typing, close) {
+  if (typing.dirty() && !(await ask({ title: 'Quitter sans enregistrer ?', text: 'Ce que tu as écrit sera perdu.', ok: 'Quitter', cancel: 'Rester', danger: true }))) return;
+  close();
+}
 
-// Ouvre `node` par-dessus l'app. Renvoie close(). Échap et clic sur le fond (feuilles) ferment ;
-// avec guard, ils appellent guard() à la place (qui peut demander avant de fermer).
+// Ouvre `node` par-dessus l'app. Renvoie close(). Échap, clic sur le fond (feuilles) et retour du
+// téléphone ferment ; avec guard, ils appellent guard() à la place (qui peut demander avant de fermer).
+// Sans guard, une saisie en cours fait demander avant de fermer ; une question (ask, askText…) se ferme
+// comme « Annuler ».
 export function openLayer(node, { sheet = true, onClose = null, label = '', guard = null } = {}) {
   const back = document.createElement('div');
   back.className = sheet ? 'modal tr-modal' : 'tr-full';
@@ -54,13 +66,16 @@ export function openLayer(node, { sheet = true, onClose = null, label = '', guar
     if (!stack.length) lock(false);
     if (prevFocus && prevFocus.focus && document.contains(prevFocus)) { try { prevFocus.focus({ preventScroll: true }); } catch (e) { /* rien */ } }
     if (onClose) onClose();
+    changed();
   };
-  const entry = { back, close, guard };
+  const typing = guard || node.classList.contains('tr-ask') ? null : watchTyping(back);
+  const entry = { back, close, guard: guard || (typing ? () => leaveTyped(typing, close) : null) };
   if (sheet) back.addEventListener('pointerdown', (e) => { if (e.target === back) back._down = true; });
-  if (sheet) back.addEventListener('click', (e) => { if (e.target === back && back._down) (guard || close)(); back._down = false; });
+  if (sheet) back.addEventListener('click', (e) => { if (e.target === back && back._down) (entry.guard || close)(); back._down = false; });
   stack.push(entry);
   lock(true);
   document.body.appendChild(back);
+  changed();
   requestAnimationFrame(() => {
     back.classList.add('in');
     const f = node.querySelector('[data-autofocus]') || node.querySelector('button, input, [tabindex="0"]');

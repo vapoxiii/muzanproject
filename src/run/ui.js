@@ -400,7 +400,7 @@ export function openRun(ctx, run, { fresh = false } = {}) {
     <header class="rs-hd">
       ${fresh ? '' : `<button type="button" class="vh-back" data-a="close" aria-label="Retour">${IC.back}</button>`}
       <div class="rs-hd-t"><p class="rs-when" tabindex="-1" data-autofocus>${esc(fmtWhen(run.start))} · ${esc(spName)}</p>
-      <input class="rs-name" id="rsName" value="${esc(run.name || runTitle(run.start, spName))}" maxlength="60" aria-label="Nom de la course" enterkeyhint="done"></div>
+      <input class="rs-name" id="rsName" data-noguard value="${esc(run.name || runTitle(run.start, spName))}" maxlength="60" aria-label="Nom de la course" enterkeyhint="done"></div>
     </header>
     <div class="rs-map" aria-hidden="true"></div>
     ${fresh ? `<p class="rs-bravo">${run.dist >= 1000 ? 'Bien joué ! ' : ''}${esc(fmtKm(run.dist))} km en ${esc(fmtDur(run.mov))}.</p>` : ''}

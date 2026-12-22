@@ -84,8 +84,8 @@ export function openEditor(ctx, { sid = null, pick = false } = {}) {
     const mainN = TR.mainSessions(P).filter((x) => x.id !== s.id).length + (s.opt ? 0 : 1);
     top.innerHTML = `<button type="button" class="pe-back" data-act="home">${ICON.back}<span>Programme</span></button><span class="pe-tt"></span><button type="button" class="pe-ok" data-act="close">Terminé</button>`;
     const m = sessionMinutes(s);
-    body.innerHTML = `<input class="pe-name" id="peName" value="${esc(s.name)}" maxlength="40" aria-label="Nom de la séance" autocomplete="off" spellcheck="false">
-      <input class="pe-sub" id="peSub" value="${esc(s.sub)}" maxlength="60" placeholder="Sous-titre, par ex. Poussée + Bras" aria-label="Sous-titre de la séance" autocomplete="off">
+    body.innerHTML = `<input class="pe-name" id="peName" data-noguard value="${esc(s.name)}" maxlength="40" aria-label="Nom de la séance" autocomplete="off" spellcheck="false">
+      <input class="pe-sub" id="peSub" data-noguard value="${esc(s.sub)}" maxlength="60" placeholder="Sous-titre, par ex. Poussée + Bras" aria-label="Sous-titre de la séance" autocomplete="off">
       <p class="pe-lab">Jours</p>${daysRow(P, s.id, s.days)}
       <button type="button" class="pe-tog" data-act="opt" aria-pressed="${s.opt}"><span><b>Séance en option</b><span>Ne compte pas dans ${s.opt ? 'les séances' : 'tes ' + mainN + ' séance' + (mainN > 1 ? 's' : '')} de la semaine</span></span><i aria-hidden="true"></i></button>
       <h2 class="pe-h">Exercices <small>${s.ex.length}</small>${m ? `<span class="pe-h-r">≈ ${m} min</span>` : ''}</h2>
@@ -246,7 +246,7 @@ export function openExerciseSheet(ctx, sid, eid, { onChange = null } = {}) {
         <button type="button" class="tr-btn ghost sm" data-act="down" ${idx >= s.ex.length - 1 ? 'disabled' : ''}>${ICON.down}<span>Descendre</span></button>
         <button type="button" class="tr-btn ghost sm" data-act="swap">${ICON.swap}<span>Remplacer</span></button>
       </div>
-      <label class="xs-name"><span>Nom affiché</span><input type="text" id="xsName" value="${esc(e.n || '')}" placeholder="${esc(libName)}" maxlength="80" autocomplete="off"></label>
+      <label class="xs-name"><span>Nom affiché</span><input type="text" id="xsName" data-noguard value="${esc(e.n || '')}" placeholder="${esc(libName)}" maxlength="80" autocomplete="off"></label>
       <button type="button" class="pe-del" data-act="del">Retirer de la séance</button>`;
     const box = node.querySelector('.xs-sl');
     box.appendChild(slider({ label: 'Séries', min: 1, max: 10, value: e.sets, minor: 1, every: 1, fmt: (v) => String(v),

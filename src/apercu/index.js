@@ -5,6 +5,7 @@ import { sget, sset, sdel, skeys, flushStorage } from '../core/storage.js';
 import { photosAll, removePhoto } from '../core/photos.js';
 import { demoData } from './demo.js';
 import { ask, toast } from '../training/ui/dom.js';
+import { reloadApp } from '../nav/historique.js';
 
 const MODE = 'apercu:mode';
 
@@ -27,7 +28,7 @@ async function resetTo(mode) {
   try { for (const p of photosAll()) await removePhoto(p.id); } catch (e) { /* rien */ }
   sset(MODE, mode);
   await flushStorage();
-  location.reload();
+  reloadApp();
 }
 
 const CSS = `

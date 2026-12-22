@@ -92,7 +92,8 @@ function renderCourseView(){
   RUNUI.renderCourse(courseCtx(),root);
 }
 function courseRefresh(){ if(curView==='course')renderCourseView(); renderCourseCard(); }
-document.getElementById('crBack').onclick=()=>showView(courseFrom&&courseFrom!=='course'?courseFrom:'sports');
+// le Retour : l'écran d'où l'on vient (la pile, 30-navigation.js), sinon la partie qui a ouvert Course
+document.getElementById('crBack').onclick=()=>{ if(!navBackFrom('course'))showView(courseFrom&&courseFrom!=='course'?courseFrom:'sports'); };
 const _svC=showView; showView=function(v,sub,focus){ const r=_svC(v,sub,focus); if(v==='course'){ try{ renderCourseView(); }catch(e){ console.error(e); } } return r; };
 
 // Dans Sports : la carte « Course GPS » au-dessus de la liste

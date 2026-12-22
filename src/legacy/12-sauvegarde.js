@@ -21,7 +21,7 @@ function bkImportFile(file){
     bkMsg('Restauration…');
     try{ await MS.backup.restore(parsed); }
     catch(e){ console.error(e); bkMsg('La restauration a échoué. Tes données n’ont peut-être pas toutes été remplacées : réessaie.','err'); return; }
-    bkMsg('Sauvegarde restaurée. Rechargement…','ok'); setTimeout(()=>location.reload(),600);
+    bkMsg('Sauvegarde restaurée. Rechargement…','ok'); setTimeout(()=>NAV.reloadApp(),600);
   };
   r.onerror=()=>bkMsg('Impossible de lire ce fichier.','err');
   r.readAsText(file);

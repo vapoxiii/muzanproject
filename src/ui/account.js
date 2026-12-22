@@ -10,6 +10,7 @@ import { supabaseRemote } from '../core/remote.js';
 import { buildBackup, downloadJSON, restoreBackup, parseBackup } from '../core/backup.js';
 import { resetSyncState, flushStorage, sget } from '../core/storage.js';
 import { setBridgeHook } from '../core/bridge.js';
+import { reloadApp } from '../nav/historique.js';   // recharger depuis la base de l'historique (lot 4)
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -232,7 +233,7 @@ async function onVerify() {
     else if (got) {
       if (t) t.textContent = 'Tes données sont récupérées. Ouverture…';
       await flushStorage();
-      setTimeout(() => location.reload(), 700);
+      setTimeout(() => reloadApp(), 700);
     } else { if (t) t.textContent = 'C’est fait : tes données sont sauvegardées.'; setTimeout(closeAccount, 1400); }
   } catch (e) {
     setMsg(AUTH_MSG[e.code] || 'Connexion impossible : ' + e.message, true);
@@ -268,7 +269,7 @@ async function onSnapshot() {
   const backup = snapshotBackup();
   await restoreBackup(parseBackup(JSON.stringify(backup)));
   await dropSnapshot();
-  location.reload();
+  reloadApp();
 }
 
 // ---------- bandeaux ----------
@@ -288,12 +289,12 @@ function onSync() {
   renderProfileBlock();
   const m = $('accSyncM'); if (m) m.textContent = syncLine();
   if (sync.remoteChanged.length && modalStep !== 'done') {
-    banner('syncBanner', 'Nouvelles données reçues d’un autre appareil.', 'Actualiser', async () => { await flushStorage(); location.reload(); });
+    banner('syncBanner', 'Nouvelles données reçues d’un autre appareil.', 'Actualiser', async () => { await flushStorage(); reloadApp(); });
   }
 }
 
 export function showUpdateBanner(apply) {
-  banner('updBanner', 'Une nouvelle version de l’app est prête.', 'Mettre à jour', () => { apply(); setTimeout(() => location.reload(), 1500); });
+  banner('updBanner', 'Une nouvelle version de l’app est prête.', 'Mettre à jour', () => { apply(); setTimeout(() => reloadApp(), 1500); });
 }
 
 // ---------- écran d'erreur au démarrage ----------
@@ -307,7 +308,7 @@ export function showFatal(e) {
     <pre>${esc(String((e && (e.stack || e.message)) || e).slice(0, 600))}</pre>
   </div></div>`);
   document.body.appendChild(d);
-  $('msFatalReload').onclick = () => location.reload();
+  $('msFatalReload').onclick = () => reloadApp();
   $('msFatalExport').onclick = async () => {
     try { const out = await buildBackup(); const x = new Date(); downloadJSON(out, `sauvegarde-suivi-${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}.json`); }
     catch (err) { alert('Export impossible : ' + err.message); }

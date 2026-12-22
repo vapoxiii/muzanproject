@@ -374,7 +374,7 @@ document.querySelectorAll('.view.part').forEach(view=>{
   view.addEventListener('click',e=>{
     const t=e.target.closest('.ph-tile, .nh-gb');
     if(t){ if(t.dataset.sub)openSub(v,t.dataset.sub,true); else if(t.dataset.act)hubAct(v,t.dataset.act); return; }
-    if(e.target.closest('[data-back]')){ setHub(v,true); window.scrollTo(0,0); focusTitle(v); }
+    if(e.target.closest('[data-back]'))navUp(v);   // l'entrée de la partie (30-navigation.js)
   });
 });
 function hubAct(v,act){

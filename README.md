@@ -338,6 +338,15 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   validée ou un niveau, avec les XP gagnées, puis s’efface (le toucher ouvre la Progression) ; pour une
   course, la ligne *Nouveau record* du bilan s’anime. Les moments déjà montrés sont retenus sur le téléphone
   (`grind:moments`) : décocher puis recocher ne les rejoue pas.
+- **Retour** (bouton retour d’Android, retour du navigateur, geste de retour de Safari) : un pas à la fois,
+  la fenêtre du dessus d’abord (y compris les anciennes fenêtres, le frigo, *Séance validée*, la cinématique
+  revue, la question précédente de l’onboarding), puis la roue, la maison ou le vestiaire de *Mon univers*,
+  puis l’écran d’où l’on vient, à la position où on l’avait laissé. Les boutons de la barre repartent de
+  l’accueil ; sur l’accueil sans rien d’ouvert, le retour quitte l’app. Une fenêtre où l’on a écrit
+  quelque chose qui ne s’enregistre qu’à la validation (un message, un pseudo, un aliment à ranger, la clé
+  de l’IA) demande *Quitter sans enregistrer ?* au retour, à Échap et au toucher à côté ; une course en
+  cours et son bilan pas encore enregistré ne se ferment jamais par le retour. L’adresse de la page ne
+  change pas.
 
 ## 4. Développer
 
@@ -355,7 +364,7 @@ Structure :
 |---|---|
 | `index.html` | balisage de l’app (l’accueil du personnage, les parties et leurs catégories, la maison) |
 | `src/main.js` | démarrage : stockage, reprise, compte, puis l’app |
-| `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social, frigo, salle de Training, Mon univers, personnage, course GPS, Apple Santé, lancement et moments). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes), `FRG` (frigo), `SOC` (cartes du Social), `RUN` et `RUNUI` (course GPS), `HEALTH` (Apple Santé), `LCH` (lancement et moments) et `PRF` (fiche « Mon profil »). |
+| `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social, frigo, salle de Training, Mon univers, personnage, course GPS, Apple Santé, lancement et moments, fiche « Mon profil », navigation). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes), `FRG` (frigo), `SOC` (cartes du Social), `RUN` et `RUNUI` (course GPS), `HEALTH` (Apple Santé), `LCH` (lancement et moments), `PRF` (fiche « Mon profil ») et `NAV` (navigation). |
 | `src/training/` | bibliothèque d’exercices et leurs cibles (portion, fonction : `exercises.js`), programme (`program.js`), programme du coach : types, séances par cible, dosage, remplaçants de la même cible (`coach.js`), semaine enregistrée avec l’instantané de son programme (`week.js`), le jour d’entraînement : ce qui est prévu, proposé et fait aujourd’hui, lu par l’accueil, la salle et la course (`day.js`), séries, conseil de charge et records (`log.js`), catalogue des sports et leur dépense (`sports.js`), minuteur de repos (`rest.js`) ; `ui/` : constructeur, catalogue et réglages des sports, questions du coach, curseurs, fenêtres, écran de repos (`rest.js` ; ses huit éléments — salle, Ren, boîtier, écran de la montre, décompte, commandes, avancée, carte de la suite — se règlent chacun dans `training.css`, « Écran de repos ») |
 | `src/core/` | stockage (`storage.js`), fusion (`merge.js`), photos, sauvegarde, compte (`auth.js`), synchronisation (`sync.js`, `remote.js`, `cloud.js`), IA (`ai.js`), service worker (`pwa.js`), scanner (`quagga.js`) |
 | `src/nutrition/frigo/` | le frigo : bibliothèque des produits illustrés, leurs catégories et compartiments, reconnaissance d’un aliment par son nom (`bibliotheque.js`), plan du frigo mesuré sur l’image du fond (`plan.js`), taille et position d’un produit (`placement.js`), usages des 30 derniers jours (`usage.js`), choix et rangement de l’inventaire, retouches à la main (`inventaire.js`) ; `images.json` et `calques.json` sont écrits par `scripts/frigo.py` |
@@ -363,6 +372,7 @@ Structure :
 | `src/run/` | course GPS (`RUN`, `RUNUI` dans le code d’origine) : géométrie et encodage du tracé (`geo.js`), enregistrement point par point (`track.js`), bilan, splits, meilleurs efforts, fiche enregistrée (`stats.js`), records et semaines (`history.js`), GPS, écran allumé et voix (`gps.js`), carte MapLibre/OpenFreeMap ou SVG (`map.js`, `carte.js` chargé à la demande), écrans (`ui.js`) ; branchement dans `src/legacy/26-course.js` |
 | `src/health/` | Apple Santé / Health Connect (`HEALTH`, app native seulement) : lecture (`index.js`), traduction des entraînements de la montre en courses et en calories (`map.js`) ; branchement dans `src/legacy/27-sante.js` |
 | `src/profil/` | fiche « Mon profil » : groupes, lignes, textes des valeurs, plages, règles d’âge, objectifs proposés (`fiche.js`, sans navigateur), la fiche et ses fenêtres (`ui.js`) ; branchement dans `src/legacy/29-mon-profil.js` (`PRF` dans le code d’origine) |
+| `src/nav/` | socle de navigation (`NAV` dans le code d’origine) : la pile des écrans, la façon dont chaque navigation la change et l’ordre des fenêtres (`pile.js`), le lien avec l’historique du navigateur — une entrée par retour possible, ajoutée seulement après un geste ; quand l’app ferme quelque chose d’elle-même, l’entrée reste (le retour suivant fait quand même un vrai pas) et l’historique revient à sa base quand il ne reste rien, pour que le retour quitte l’app ; les rechargements de l’app partent de la base (`historique.js`), la saisie en cours qui fait demander avant de fermer (`saisie.js`) ; tout sans navigateur ; branchement dans `src/legacy/30-navigation.js` |
 | `src/lancement/` | lancement de l’app et moments de progression (`LCH` dans le code d’origine) : état de la cinématique et mode du lancement (`etat.js`), la cinématique, son minutage et « Passer » (`cinematique.js`), événements de progression, bandeau et déjà-vus (`moments.js`, `banniere.js`) ; branchement dans `src/legacy/28-lancement.js` |
 | `ios/`, `android/` | coques natives Capacitor, prêtes mais pas publiées (`docs/APP-NATIVE.md`) |
 | `src/home/` | roue de l’accueil : les six parts, la part sous le doigt, la taille selon l’écran, les gestes (toucher, glisser, clavier) (`wheel.js`) |
@@ -403,7 +413,8 @@ npm run build && npm run test:e2e
                        # jour, cartes, séance ouverte), la salle (ambiance, horloge, tableau, objets),
                        # lancement (cinématique, Passer, mouvement réduit, hors ligne, arrivée rapide)
                        # et moments de progression, glucides et lipides, scanner (caméra
-                       # simulée qui montre un code-barres), illustrations
+                       # simulée qui montre un code-barres), illustrations, retour du téléphone
+                       # (écrans, fenêtres, saisie en cours, course en cours, défilement, relance)
 CAPTURES=1 npx playwright test tests/e2e/zz-salle-shots.spec.js
                        # captures de la salle de Training : jour, coucher, nuit, séances, objectifs
                        # et records, trois tailles d'écran (.tmp/salle-shots/)
@@ -417,7 +428,8 @@ npm test               # + migrations sur un vrai PostgreSQL (dont le Social : d
                        #   messages, blocage, bannissement, limites) et serveur complet sans navigateur
 npm run test:e2e:cloud # deux navigateurs, un compte : connexion, reprise, synchro, IA, photos, suppression ;
                        # Social à deux comptes : profils, demande acceptée, story et réaction, programme
-                       # envoyé puis ajouté, « Séance validée » partagée, message, blocage
+                       # envoyé puis ajouté, « Séance validée » partagée, message, blocage ; retour du
+                       # téléphone avec un compte (fenêtre du compte, Social)
 CAPTURES=1 npx playwright test -c playwright.cloud.config.js tests/e2e-cloud/zz-social-shots.spec.js
                        # captures des écrans du Social à trois comptes (.tmp/social/)
 ```

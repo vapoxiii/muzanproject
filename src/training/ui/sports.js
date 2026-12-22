@@ -102,7 +102,7 @@ export function openSportSheet(ctx, id, { onChange = null } = {}) {
     const sp = TR.sportOf(e), n = e.days.length;
     node.innerHTML = `<div class="sheeth"><span class="st">${esc(sp.n)}</span><button type="button" data-act="close" aria-label="Fermer">${ICON.close}</button></div>
       <p class="xs-meta sps-c">${TR.sportIcon(sp, 15)}<span>${esc(TR.SPORT_CATS[sp.c].n)}</span></p>
-      ${sp.custom ? `<label class="xs-name"><span>Nom</span><input type="text" id="spsName" value="${esc(sp.n)}" maxlength="40" autocomplete="off"></label>` : ''}
+      ${sp.custom ? `<label class="xs-name"><span>Nom</span><input type="text" id="spsName" data-noguard value="${esc(sp.n)}" maxlength="40" autocomplete="off"></label>` : ''}
       <p class="pe-lab">Jours</p>${daysRow(P, 'sp:' + id, e.days)}
       <p class="pe-note">${n ? (n > 1 ? n + ' fois' : 'Une fois') + ' par semaine.' : 'Aucun jour pour l’instant : touche un jour pour le placer dans ta semaine.'}</p>
       <div class="xs-sl"></div>
