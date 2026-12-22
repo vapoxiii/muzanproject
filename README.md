@@ -114,6 +114,14 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   (petite, moyenne, grande, curseur précis ou produit scanné). On décoche ce qui n’est pas dans
   l’assiette ; le total se met à jour, puis le repas s’ajoute à la journée. Une photo compte pour une
   analyse. Elle n’est gardée nulle part (ni dans l’app, ni sur le serveur, ni dans les journaux).
+- **Décrire un repas** (lot 5) : l’IA lit la description aliment par aliment, comme une photo ; chaque
+  aliment dit d’où vient sa valeur (*quantité donnée*, *quantité estimée*, *mes aliments*, *produit
+  scanné*) et le total porte « Estimation de l’IA » tant qu’une valeur vient d’elle. *Avec mon aliment*
+  remplace l’estimation par les valeurs d’un aliment de *Mes aliments* pour les mêmes grammes ;
+  *Ajouter un aliment oublié* en prend un dans la liste, sans appel à l’IA. En tapant, ce qui est déjà
+  dans *Mes aliments* (une recette, un repas habituel) se note en un toucher, sans analyse. La même photo
+  ou la même description dans les 30 minutes reprend l’analyse déjà faite (pas de nouvel appel, pas
+  d’analyse du quota).
 - **Jamais envoyé** au serveur ni mis dans les sauvegardes : la clé IA personnelle.
 - **Programme** : *Training → Programme* (ou *Profil → Programme → Modifier*). Séances, jours (un jour =
   une activité), exercices de la bibliothèque (recherche, y compris par portion : « longue portion » ;
@@ -196,6 +204,16 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   la carte du jour montre les trois avec un repère : protéines du profil, lipides à 30 % de l'objectif
   calorique, glucides pour le reste (expliqué dans *Objectif*). Un aliment sans ces valeurs est
   signalé, à compléter dans *Ajouter un aliment → Gérer mes aliments* ; rien n'est inventé.
+- **Quantités et Mes aliments** (lot 5) : dans *Mes repas*, les grammes s’affichent à côté du nom quand la
+  portion se mesure ; toucher le nombre de portions ouvre la quantité précise (grammes ou ml, sinon
+  portions). *Ajouter un aliment* montre d’abord les favoris et les habitudes, et cherche sans accents
+  (« oeuf » trouve « Œuf »). Retirer un aliment déjà noté le cache sans effacer ses calories des jours
+  passés (5 s pour annuler). Le frigo laisse choisir la quantité avant de noter. Le scanner reprend un
+  produit déjà connu sans réseau ; un produit inconnu (ou sans réseau) se saisit depuis l’emballage et sera
+  reconnu ensuite ; un seul aliment par produit, pour 100 g. Minuit passé l’app ouverte, *Mes repas*
+  suit le nouveau jour. Le calcul de la journée (totaux, objectif, activité, quantités, recherche) est
+  dans `src/nutrition/journee.js` (`NUT`), le même partout ; le socle sans IA du futur assistant
+  « Parler à Ren » (réponses locales, ajout préparé puis confirmé) dans `src/nutrition/assistant.js`.
 - **Sports** : en plus des séances, 165 sports rangés en 16 catégories (aquatiques, course et marche,
   vélo, cardio en salle, fitness, corps et esprit, combat, collectifs, raquette, glisse, montagne et
   escalade, danse, gym, force, précision, autres), avec recherche (« foot », « muay », « zumba »…) et
@@ -372,6 +390,7 @@ Structure :
 | `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social, frigo, salle de Training, Mon univers, personnage, course GPS, Apple Santé, lancement et moments, fiche « Mon profil », navigation). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes), `FRG` (frigo), `SOC` (cartes du Social), `RUN` et `RUNUI` (course GPS), `HEALTH` (Apple Santé), `LCH` (lancement et moments), `PRF` (fiche « Mon profil ») et `NAV` (navigation). |
 | `src/training/` | bibliothèque d’exercices et leurs cibles (portion, fonction : `exercises.js`), programme (`program.js`), programme du coach : types, séances par cible, dosage, remplaçants de la même cible (`coach.js`), semaine enregistrée avec l’instantané de son programme (`week.js`), le jour d’entraînement : ce qui est prévu, proposé et fait aujourd’hui, lu par l’accueil, la salle et la course (`day.js`), séries, conseil de charge et records (`log.js`), catalogue des sports et leur dépense (`sports.js`), minuteur de repos (`rest.js`) ; `ui/` : constructeur, catalogue et réglages des sports, questions du coach, curseurs, fenêtres, écran de repos (`rest.js` ; ses huit éléments — salle, Ren, boîtier, écran de la montre, décompte, commandes, avancée, carte de la suite — se règlent chacun dans `training.css`, « Écran de repos ») |
 | `src/core/` | stockage (`storage.js`), fusion (`merge.js`), photos, sauvegarde, compte (`auth.js`), synchronisation (`sync.js`, `remote.js`, `cloud.js`), IA (`ai.js`), service worker (`pwa.js`), scanner (`quagga.js`) |
+| `src/nutrition/` | la journée (`journee.js`, `NUT` : totaux, objectif et activité, quantités, recherche, code-barres connu, réponse de l’IA à revoir), recettes (`recettes.js`, `RCP`), cuisine (`kitchen.js`), socle de l’assistant (`assistant.js`, pas encore branché) |
 | `src/nutrition/frigo/` | le frigo : bibliothèque des produits illustrés, leurs catégories et compartiments, reconnaissance d’un aliment par son nom (`bibliotheque.js`), plan du frigo mesuré sur l’image du fond (`plan.js`), taille et position d’un produit (`placement.js`), usages des 30 derniers jours (`usage.js`), choix et rangement de l’inventaire, retouches à la main (`inventaire.js`) ; `images.json` et `calques.json` sont écrits par `scripts/frigo.py` |
 | `src/social/` | le Social : accès au serveur (`api.js`), cartes partagées (`cards.js`) |
 | `src/run/` | course GPS (`RUN`, `RUNUI` dans le code d’origine) : géométrie et encodage du tracé (`geo.js`), enregistrement point par point (`track.js`), bilan, splits, meilleurs efforts, fiche enregistrée (`stats.js`), records et semaines (`history.js`), GPS, écran allumé et voix (`gps.js`), carte MapLibre/OpenFreeMap ou SVG (`map.js`, `carte.js` chargé à la demande), écrans (`ui.js`) ; branchement dans `src/legacy/26-course.js` |

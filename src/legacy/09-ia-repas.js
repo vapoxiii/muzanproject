@@ -120,7 +120,7 @@ function aiSetData(rv,mode){
 function aiTextPrompt(txt){
   return `Tu es un nutritionniste. L'utilisateur décrit un repas en français : "${txt}"
 
-Liste chaque aliment séparément (8 au maximum), avec un nom court et précis en français, cuisson comprise (ex. « riz blanc cuit », « blanc de poulet grillé »). Pour chacun :
+Liste chaque aliment séparément (6 au maximum, les plus caloriques d'abord), avec un nom court et précis en français, cuisson comprise (ex. « riz blanc cuit », « blanc de poulet grillé »). Pour chacun :
 - "donne" : true si l'utilisateur a donné sa quantité (« 150 g de riz », « 2 œufs », « une cuillère d'huile »), false sinon ;
 - une question sur sa quantité et 3 options. Quantité donnée : l'option du milieu est EXACTEMENT cette quantité, les deux autres un peu moins et un peu plus. Sinon : petite, moyenne (la portion la plus courante) et grande portion ;
 - pour chaque option, ce qu'elle apporte : kcal (k), protéines (p), glucides (gluc) et lipides (lip), en grammes ;
