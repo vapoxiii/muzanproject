@@ -106,7 +106,7 @@ test('la fiche d’un produit : noter, favori, déplacer, retirer ; tout reste a
   // noter une portion aujourd'hui
   await card.locator('[data-k="log"]').click();
   await expect(page.locator('#trToast')).toContainText('Blanc de poulet : ajouté à ta journée');
-  expect((await store(page, 'foodlog'))[today()]).toContainEqual({ fid: 'f4', q: 1 });
+  expect((await store(page, 'foodlog'))[today()]).toContainEqual({ fid: 'f4', q: 1, s: { pdj: 1 } });
 
   // favori
   await item(page, 'f4').click();
@@ -304,7 +304,7 @@ test('la fiche d’un produit : choisir la quantité avant de la noter (lot 5)',
   await expect(card.locator('[data-k="log"]')).toContainText('330\u00a0kcal');
   await card.locator('[data-k="log"]').click();
   await expect(page.locator('#trToast')).toContainText('Blanc de poulet : 200\u00a0g ajoutés à ta journée');
-  expect((await store(page, 'foodlog'))[today()]).toContainEqual({ fid: 'f4', q: 2 });
+  expect((await store(page, 'foodlog'))[today()]).toContainEqual({ fid: 'f4', q: 2, s: { pdj: 2 } });
   expect(errors).toEqual([]);
   await context.close();
 });

@@ -20,6 +20,7 @@ import { unitAmount } from './recettes.js';
 
 const r1 = (x) => Math.round(x * 10) / 10;
 const nf = (x) => Math.round(x).toLocaleString('fr-FR');
+const cap = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // ---- La journée ----
@@ -37,8 +38,10 @@ export function dayContext({ date, foodlog = {}, foodlib = [], dayact = {}, calb
     return { fid: f.id, n: f.n, qty: N.qtyLabel(f.u, e.q), k: Math.round(v.k), p: r1(v.p), g: v.g == null ? null : r1(v.g), l: v.l == null ? null : r1(v.l) };
   }).filter(Boolean);
   const mac = (eaten, tgt) => ({ eaten, target: tgt, left: tgt - eaten });
+  // par créneau de repas (« sans créneau » : ce qui a été noté avant les créneaux)
+  const slots = N.dayBySlot(entries, byId).filter((g) => g.s || g.rows.length).map((g) => ({ s: g.s, n: g.n, k: g.k, p: g.p }));
   return { date, target, bonus: N.dayBonus(act), eaten: t.k, left: target - t.k,
-    macros: { p: mac(t.p, mt.p), g: mac(t.g, mt.g), l: mac(t.l, mt.l) }, incomplete: t.miss, meals };
+    macros: { p: mac(t.p, mt.p), g: mac(t.g, mt.g), l: mac(t.l, mt.l) }, incomplete: t.miss, meals, slots };
 }
 
 // ---- Les réponses déjà sur le téléphone ----
@@ -49,6 +52,24 @@ export function localAnswer(question, ctx) {
   const t = N.fold(question);
   if (!t.trim() || !ctx) return null;
   const asksLeft = has(t, /\b(reste|restant|restent|manque|encore|combien|plus)\b/);
+  const remains = has(t, /\b(reste|restant|restent|manque|encore)\b/);
+  // par repas : « combien de calories au dîner ? », « comment se répartissent mes repas ? »
+  const slots = ctx.slots || [];
+  const pct = (k) => (ctx.eaten > 0 ? Math.round((k / ctx.eaten) * 100) : 0);
+  if (!remains && slots.length && has(t, /\b(repartition|repartis|repartissent|repartir|par repas|chaque repas)\b/)) {
+    const named = slots.filter((x) => x.s);
+    const text = ctx.eaten > 0 ? 'Aujourd’hui : ' + named.map((x) => `${x.n.toLowerCase()} ${nf(x.k)} kcal`).join(', ') + (slots.some((x) => !x.s) ? `, sans créneau ${nf(slots.find((x) => !x.s).k)} kcal` : '') + '.' : 'Rien de noté pour l’instant.';
+    return { intent: 'repartition', text, card: { type: 'slots', eaten: ctx.eaten, slots } };
+  }
+  const SLOT_RE = [['pdj', /\b(petit[ -]?dej(euner)?|matin)\b/], ['dej', /\b(dejeuner|midi)\b/], ['col', /\b(collation|gouter|en-cas)\b/], ['din', /\b(diner|soir)\b/]];
+  const which = SLOT_RE.find(([, re]) => re.test(t));
+  // (« pourquoi je dépasse souvent le soir ? » porte sur plusieurs jours : ce n'est pas une réponse du jour)
+  if (!remains && which && !has(t, /\b(pourquoi|souvent|toujours|habitude)\b/) && has(t, /\b(calorie|calories|kcal|mange|proteine|proteines|combien)\b/)) {
+    const x = slots.find((g) => g.s === which[0]) || { n: N.slotName(which[0]), k: 0, p: 0 };
+    const where = N.SLOTS.find((g) => g.id === which[0]).a;
+    const text = x.k > 0 ? `${cap(where)} : ${nf(x.k)} kcal et ${nf(x.p)} g de protéines, ${pct(x.k)} % de ce que tu as mangé aujourd’hui.` : `Rien de noté ${where} aujourd’hui.`;
+    return { intent: 'creneau', text, card: x.k > 0 ? { type: 'slots', eaten: ctx.eaten, slots } : null };
+  }
   const macro = (k, name) => {
     const m = ctx.macros[k];
     if (m.left > 0) return { intent: 'reste_' + k, text: `Il te reste ${nf(m.left)} g de ${name} : ${nf(m.eaten)} g sur ${nf(m.target)}.`, card: { type: 'reste', k, ...m } };
@@ -155,7 +176,10 @@ export function originalOf(text, part) {
 // ---- Une action préparée : vérifiée, montrée, puis confirmée ----
 // Rien n'est écrit ici. Seulement des aliments de Mes aliments (pas les anciennes versions ni les repas IA
 // ponctuels), des quantités plausibles, un jour au bon format. Les valeurs viennent de Grind, jamais de l'IA.
-export function planAdd({ date, items } = {}, foodlib = []) {
+// « au déjeuner » lu par parseAdd → le créneau de repas (src/nutrition/journee.js)
+const SLOT_OF = { 'petit-déjeuner': 'pdj', 'déjeuner': 'dej', 'goûter': 'col', 'collation': 'col', 'dîner': 'din' };
+export const slotIdOf = (label) => SLOT_OF[label] || (N.isSlot(label) ? label : null);
+export function planAdd({ date, items, slot = null } = {}, foodlib = []) {
   const errors = [];
   if (!DATE_RE.test(String(date || ''))) errors.push('date');
   const lib = new Map((foodlib || []).filter(Boolean).map((f) => [f.id, f]));
@@ -171,18 +195,15 @@ export function planAdd({ date, items } = {}, foodlib = []) {
   }
   if (!lines.length && !errors.length) errors.push('vide');
   const sum = (k) => lines.reduce((s, x) => s + (x[k] || 0), 0);
-  return { ok: !errors.length && lines.length > 0, date, lines, totals: { k: sum('k'), p: r1(sum('p')), g: r1(sum('g')), l: r1(sum('l')) }, errors };
+  return { ok: !errors.length && lines.length > 0, date, slot: slotIdOf(slot), lines, totals: { k: sum('k'), p: r1(sum('p')), g: r1(sum('g')), l: r1(sum('l')) }, errors };
 }
-// Le journal après confirmation : les quantités s'ajoutent à celles du jour (un aliment déjà noté n'est pas
-// dupliqué). L'objet donné n'est pas modifié.
+// Le journal après confirmation : les quantités s'ajoutent à celles du jour, dans le créneau du plan (un aliment
+// déjà noté n'est pas dupliqué). L'objet donné n'est pas modifié.
 export function applyPlan(foodlog, plan) {
   if (!plan || !plan.ok) return foodlog;
   const out = { ...(foodlog || {}) };
-  const day = (out[plan.date] || []).map((e) => ({ ...e }));
-  for (const l of plan.lines) {
-    const e = day.find((x) => x.fid === l.fid);
-    if (e) e.q = Math.round((e.q + l.q) * 10000) / 10000; else day.push({ fid: l.fid, q: l.q });
-  }
+  let day = out[plan.date] || [];
+  for (const l of plan.lines) day = N.addToDay(day, l.fid, l.q, plan.slot || null);
   out[plan.date] = day;
   return out;
 }

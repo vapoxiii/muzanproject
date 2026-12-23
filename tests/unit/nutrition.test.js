@@ -128,6 +128,43 @@ describe('Mes aliments : recherche, ordre, retrait', () => {
   });
 });
 
+describe('les créneaux de repas', () => {
+  it('le créneau de l’heure ; la nuit, une collation', () => {
+    const at = (h, m = 0) => N.slotOfTime(new Date(2026, 9, 21, h, m));
+    expect([at(7), at(10, 29), at(10, 30), at(14, 59), at(16), at(18), at(23, 30), at(0, 30), at(4, 59), at(5)])
+      .toEqual(['pdj', 'pdj', 'dej', 'dej', 'col', 'din', 'din', 'col', 'col', 'pdj']);
+  });
+  it('une entrée et ses parts : les jours d’avant restent « sans créneau », rien n’est réécrit', () => {
+    expect(N.entryParts({ fid: 'f4', q: 2 })).toEqual([{ s: null, q: 2 }]);
+    expect(N.entryParts({ fid: 'f4', q: 3, s: { din: 1, pdj: 1.5 } })).toEqual([{ s: 'pdj', q: 1.5 }, { s: 'din', q: 1 }, { s: null, q: 0.5 }]);
+    // un téléphone resté à l'ancienne version a baissé q sans toucher aux créneaux : ramenés à q
+    expect(N.entryParts({ fid: 'f4', q: 1, s: { pdj: 1, din: 1 } })).toEqual([{ s: 'pdj', q: 0.5 }, { s: 'din', q: 0.5 }]);
+    expect(N.entryParts({ fid: 'f4', q: 1, s: { brunch: 1 } })).toEqual([{ s: null, q: 1 }]);   // créneau inconnu ignoré
+  });
+  it('ajouter, changer, déplacer, retirer : une seule entrée par aliment et par jour', () => {
+    let d = N.addToDay([{ fid: 'f4', q: 1 }], 'f4', 2, 'dej');
+    expect(d).toEqual([{ fid: 'f4', q: 3, s: { dej: 2 } }]);
+    d = N.addToDay(d, 'f4', 1, 'din');
+    d = N.addToDay(d, 'f6', 1.5, 'din');
+    expect(d).toEqual([{ fid: 'f4', q: 4, s: { dej: 2, din: 1 } }, { fid: 'f6', q: 1.5, s: { din: 1.5 } }]);
+    d = N.setPart(d, 'f4', null, 1, 'pdj');                       // « sans créneau » rangé au petit-déjeuner
+    expect(d[0]).toEqual({ fid: 'f4', q: 4, s: { dej: 2, din: 1, pdj: 1 } });
+    d = N.setPart(d, 'f4', 'dej', 0.5);                           // la quantité du déjeuner
+    expect(N.partOf(d[0], 'dej')).toBe(0.5);
+    expect(d[0].q).toBe(2.5);
+    d = N.setPart(N.setPart(N.setPart(d, 'f4', 'dej', 0), 'f4', 'din', 0), 'f4', 'pdj', 0);
+    expect(d).toEqual([{ fid: 'f6', q: 1.5, s: { din: 1.5 } }]);
+    expect(N.addToDay(d, 'f6', 0, 'din')).toEqual(d);
+  });
+  it('la journée par créneau : totaux par repas, « sans créneau » d’abord', () => {
+    const by = (id) => LIB.find((f) => f.id === id);
+    const g = N.dayBySlot([{ fid: 'f4', q: 3, s: { dej: 2 } }, { fid: 'f6', q: 1, s: { din: 1 } }], by);
+    expect(g.map((x) => [x.s, x.n, x.k, x.rows.length])).toEqual([[null, 'Sans créneau', 165, 1], ['pdj', 'Petit-déjeuner', 0, 0], ['dej', 'Déjeuner', 330, 1], ['col', 'Collation', 0, 0], ['din', 'Dîner', 130, 1]]);
+    // le total du jour ne change pas
+    expect(N.totals([{ fid: 'f4', q: 3, s: { dej: 2 } }, { fid: 'f6', q: 1, s: { din: 1 } }], by).k).toBe(625);
+  });
+});
+
 describe('modifier un aliment déjà noté', () => {
   const LOG = { '2026-10-19': [{ fid: 'f4', q: 1 }], '2026-10-20': [{ fid: 'f4', q: 2 }, { fid: 'f6', q: 2 }], '2026-10-21': [{ fid: 'f4', q: 1 }], '2026-10-22': [{ fid: 'f4', q: 1 }] };
   it('seules les valeurs et la portion comptent, pas le nom', () => {

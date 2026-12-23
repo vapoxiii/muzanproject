@@ -8,7 +8,7 @@
 // Un aliment { id, n, k, p, g, l, u, fav?, bc?, rec?, old?, of? } : valeurs d'UNE portion u (« 100 g », « 1 œuf »),
 // g et l à null quand on ne les connaît pas (« à compléter »). old : caché de Mes aliments, gardé pour les jours
 // où il a été noté ; of : ancienne version de l'aliment of, gardée pour les jours passés (splitHistory).
-// Le journal { 'AAAA-MM-JJ': [{ fid, q }] } : q portions de l'aliment fid.
+// Le journal { 'AAAA-MM-JJ': [{ fid, q, s? }] } : q portions de l'aliment fid, s par créneau de repas (voir plus bas).
 // L'activité d'un jour { m, mk, b, n, sp: { idSport: kcal }, spn, run, hk } (05-calories.js).
 
 import { unitAmount, usedIn } from './recettes.js';
@@ -154,6 +154,73 @@ export function suggestFromText(foodlib, text, use = {}, max = 3) {
 // leurs calories ; jamais noté, il part
 export function removalPlan(fid, foodlog) { return usedIn(foodlog, fid) ? 'hide' : 'delete'; }
 
+// ---- Les créneaux de repas ----
+// Une entrée { fid, q, s? } : q portions en tout ; s, facultatif, ces portions par créneau ({ pdj: 1, din: 0.5 }).
+// Ce qui n'est dans aucun créneau (les jours notés avant les créneaux, un téléphone resté à l'ancienne version)
+// est « sans créneau » : rien n'est réécrit dans l'historique. Toujours une seule entrée par aliment et par jour
+// (la synchronisation fusionne les entrées par aliment, et leurs créneaux clé par clé) ; les totaux, les
+// habitudes et l'historique lisent q comme avant.
+export const SLOTS = [{ id: 'pdj', n: 'Petit-déjeuner', c: 'Petit-déj', a: 'au petit-déjeuner' }, { id: 'dej', n: 'Déjeuner', c: 'Déjeuner', a: 'au déjeuner' },
+  { id: 'col', n: 'Collation', c: 'Collation', a: 'en collation' }, { id: 'din', n: 'Dîner', c: 'Dîner', a: 'au dîner' }];
+const SLOT_IDS = new Set(SLOTS.map((x) => x.id));
+export const isSlot = (id) => SLOT_IDS.has(id);
+export const slotName = (id) => (SLOTS.find((x) => x.id === id) || { n: 'Sans créneau' }).n;
+// Le créneau d'une heure : de 5 h à 10 h 30 le petit-déjeuner, puis le déjeuner jusqu'à 15 h, la collation jusqu'à
+// 18 h, le dîner jusqu'à minuit ; la nuit, une collation
+export function slotOfTime(d = new Date()) {
+  const m = d.getHours() * 60 + d.getMinutes();
+  return m < 300 ? 'col' : m < 630 ? 'pdj' : m < 900 ? 'dej' : m < 1080 ? 'col' : 'din';
+}
+const q4 = (x) => Math.round(x * 10000) / 10000;
+// Les parts d'une entrée, dans l'ordre du jour, « sans créneau » en dernier : [{ s: 'pdj', q }, { s: null, q }].
+// Des créneaux qui dépassent q (un autre téléphone a baissé la quantité sans eux) sont ramenés à q.
+export function entryParts(e) {
+  if (!e || !(e.q > 0)) return [];
+  const raw = e.s && typeof e.s === 'object' && !Array.isArray(e.s) ? e.s : {};
+  const got = SLOTS.map((x) => ({ s: x.id, q: Number(raw[x.id]) })).filter((p) => p.q > 0);
+  const sum = got.reduce((a, p) => a + p.q, 0), k = sum > e.q ? e.q / sum : 1;
+  const parts = got.map((p) => ({ s: p.s, q: q4(p.q * k) }));
+  const rest = q4(e.q - parts.reduce((a, p) => a + p.q, 0));
+  if (rest > 0.0001) parts.push({ s: null, q: rest });
+  return parts;
+}
+// L'entrée d'un aliment refaite à partir de ses parts ; null s'il n'en reste rien
+function fromParts(fid, parts, base) {
+  const q = q4(parts.reduce((a, p) => a + (p.q > 0 ? p.q : 0), 0));
+  if (!(q > 0)) return null;
+  const s = {};
+  for (const p of parts) if (p.s && p.q > 0) s[p.s] = q4((s[p.s] || 0) + p.q);
+  const e = { ...(base || {}), fid, q };
+  if (Object.keys(s).length) e.s = s; else delete e.s;
+  return e;
+}
+// q portions de plus de l'aliment fid dans le créneau slot (null : sans créneau). Rend un nouveau tableau.
+export function addToDay(entries, fid, q, slot = null) {
+  const arr = (entries || []).slice(), i = arr.findIndex((x) => x && x.fid === fid);
+  const add = { s: SLOT_IDS.has(slot) ? slot : null, q: q4(q) };
+  if (!(add.q > 0)) return arr;
+  if (i < 0) arr.push(fromParts(fid, [add]));
+  else arr[i] = fromParts(fid, [...entryParts(arr[i]), add], arr[i]);
+  return arr;
+}
+// La part du créneau slot (null : sans créneau) mise à q portions (0 : retirée), et rangée dans le créneau to
+export function setPart(entries, fid, slot, q, to = slot) {
+  const arr = (entries || []).slice(), i = arr.findIndex((x) => x && x.fid === fid);
+  if (i < 0) return arr;
+  const parts = entryParts(arr[i]).filter((p) => p.s !== (slot || null));
+  if (q > 0) parts.push({ s: SLOT_IDS.has(to) ? to : null, q: q4(q) });
+  const e = fromParts(fid, parts, arr[i]);
+  if (e) arr[i] = e; else arr.splice(i, 1);
+  return arr;
+}
+export const partOf = (e, slot) => (entryParts(e).find((p) => p.s === (slot || null)) || { q: 0 }).q;
+// La journée par créneau, « sans créneau » d'abord : [{ s, n, rows: [{ fid, q }], k, p, g, l, miss }]
+export function dayBySlot(entries, byId) {
+  const groups = [null, ...SLOTS.map((x) => x.id)].map((s) => ({ s, rows: [] }));
+  for (const e of entries || []) for (const p of entryParts(e)) groups.find((g) => g.s === p.s).rows.push({ fid: e.fid, q: p.q });
+  return groups.map((g) => ({ s: g.s, n: slotName(g.s), rows: g.rows, ...totals(g.rows, byId) }));
+}
+
 // ---- Modifier un aliment déjà noté ----
 // Ce qui change le calcul d'une journée : les valeurs et la portion (q portions de u). Le nom, non.
 export function valuesChanged(a, b) {
@@ -247,11 +314,10 @@ export function mergeScanned(foodlib, foodlog) {
   const outLog = {};
   for (const [d, list] of Object.entries(foodlog || {})) {
     if (!Array.isArray(list) || !list.some((e) => e && move.has(e.fid))) { outLog[d] = list; continue; }
-    const day = [];
+    let day = [];
     for (const e of list) {
       const fid = e && move.has(e.fid) ? move.get(e.fid) : e && e.fid;
-      const same = e && day.find((x) => x && x.fid === fid);
-      if (same) same.q = Math.round((same.q + e.q) * 10000) / 10000;
+      if (e && day.some((x) => x && x.fid === fid)) { for (const p of entryParts(e)) day = addToDay(day, fid, p.q, p.s); }   // créneaux gardés
       else day.push(e && fid !== e.fid ? { ...e, fid } : e);
     }
     outLog[d] = day;

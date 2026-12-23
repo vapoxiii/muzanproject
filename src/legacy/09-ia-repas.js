@@ -342,7 +342,7 @@ function renderQuestions(){
   const lbl=document.createElement('label'); lbl.className='savetpl';
   lbl.innerHTML='<input type="checkbox" id="aitpl" checked> Enregistrer comme repas habituel (1 tap la prochaine fois)';
   s2.appendChild(lbl);
-  const ok=document.createElement('button'); ok.className='aibtn'; ok.textContent='Ajouter à ma journée'; ok.onclick=aiConfirm; s2.appendChild(ok);
+  const ok=document.createElement('button'); ok.className='aibtn'; ok.textContent='Ajouter '+slotIn(mealSlot()); ok.onclick=aiConfirm; s2.appendChild(ok);
 }
 // Ce que vaut le total : une estimation de l'IA dès qu'un aliment compté vient d'elle ; sinon les valeurs de
 // Mes aliments et des produits scannés (calculées par Grind)
@@ -453,8 +453,8 @@ function aiConfirm(){
   }
   const lines=aiLines();
   if(!lines.length){ saveFoodlib(); aiClose(); TRUI.toast('Rien à ajouter : aucun aliment gardé.'); return; }
-  const arr=dayEntries().slice();
-  lines.forEach(L=>{ const q=Math.round(L.q*10000)/10000; const e=arr.find(x=>x.fid===L.fid); if(e)e.q=Math.round((e.q+q)*10000)/10000; else arr.push({fid:L.fid,q:q}); });
+  const slot=mealSlot(); let arr=dayEntries();
+  lines.forEach(L=>{ arr=NUT.addToDay(arr,L.fid,L.q,slot); });
   const kept=keep?habit():null;
   saveFoodlib(); setDayEntries(arr); renderMeals();
   aiClose();

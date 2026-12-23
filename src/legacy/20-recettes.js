@@ -42,9 +42,7 @@ function recFoodSync(r) {
 function recLog(r, parts) {
   let f = r.fid ? foodById(r.fid) : null;
   if (!f || f.old) { recFoodSync(r); saveRecettes(); f = foodById(r.fid); }
-  const arr = dayEntries().slice(), e = arr.find((x) => x.fid === f.id);
-  if (e) e.q = Math.round((e.q + parts) * 100) / 100; else arr.push({ fid: f.id, q: parts });
-  setDayEntries(arr); renderMeals();
+  logFoodQ(f.id, parts);          // dans le créneau du moment (04-aliments.js)
   TRUI.toast(r.n + ' : ' + recParts(parts) + ' notée' + (parts >= 2 ? 's' : '') + ', ' + nf(f.k * parts) + ' kcal');
 }
 function recLogById(id, parts) { const r = recById(id); if (r) recLog(r, parts || 1); }

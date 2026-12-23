@@ -18,6 +18,7 @@
 //   now()            → l'heure (facultatif ; les tests la fixent)
 
 import * as A from './assistant.js';
+import { SLOTS } from './journee.js';
 import { esc, el, ICON, openLayer, REDUCED } from '../training/ui/dom.js';
 
 export { applyPlan } from './assistant.js';
@@ -43,9 +44,10 @@ export const SUGGESTIONS = [
   { t: 'Combien de calories me reste\u2011t\u2011il\u00a0?' },
   { t: 'Combien de protéines me reste\u2011t\u2011il\u00a0?' },
   { t: 'Fais le bilan de ma journée' },
+  { t: 'Comment se répartissent mes repas\u00a0?' },
   { t: 'J’ai mangé…', fill: 'J’ai mangé ' },
 ];
-const CAN = 'Pour l’instant, je réponds sur ta journée : ce qu’il te reste (calories, protéines, glucides, lipides), le bilan, l’activité comptée, les valeurs d’un aliment de ta liste. Et je note ce que tu me dis avoir mangé.';
+const CAN = 'Pour l’instant, je réponds sur ta journée : ce qu’il te reste (calories, protéines, glucides, lipides), le bilan, la part de chaque repas, l’activité comptée, les valeurs d’un aliment de ta liste. Et je note ce que tu me dis avoir mangé.';
 
 // ---- Ce que répond Ren : un message { t, card?, plan?, acts? }, sans IA ----
 // « une crème brûlée » → « Crème brûlée » : le nom d'un aliment à créer, sans sa quantité
@@ -58,6 +60,7 @@ const notFound = (names) => `Je ne trouve pas ${listFr(names.map((n) => '« ' + 
 function slim(card) {
   if (!card) return null;
   if (card.type === 'reste') return { type: 'reste', k: card.k, eaten: card.eaten, target: card.target };
+  if (card.type === 'slots') return { type: 'slots', eaten: card.eaten, slots: card.slots.map((x) => ({ s: x.s, n: x.n, k: x.k })) };
   if (card.type === 'bilan') {
     const m = (k) => ({ eaten: card.macros[k].eaten, target: card.macros[k].target });
     return { type: 'bilan', eaten: card.eaten, target: card.target, macros: { p: m('p'), g: m('g'), l: m('l') } };
@@ -75,7 +78,8 @@ export function answer(text, ctx) {
       if (!acts) return { t: 'Dis-moi ce que tu as mangé et combien, par exemple « 200 g de poulet et 150 g de riz ».' };
       return { t: notFound(unknown) + (acts.names.length === 1 ? ' Tu peux le créer, ou le décrire à l’IA.' : ' Tu peux les décrire à l’IA.'), acts };
     }
-    const plan = A.planAdd({ date: day.date, items: add.items }, day.foodlib);
+    // le créneau dit (« à mon déjeuner »), sinon celui de l'heure
+    const plan = A.planAdd({ date: day.date, items: add.items, slot: A.slotIdOf(add.slot) || day.slot || null }, day.foodlib);
     if (!plan.ok) {
       const bad = plan.errors.filter((e) => e.startsWith('quantite:')).map((e) => (day.foodlib.find((f) => f.id === e.slice(9)) || {}).n).filter(Boolean);
       return { t: bad.length ? `La quantité de ${listFr(bad)} me paraît impossible : vérifie-la et redis-moi.` : 'Je n’arrive pas à préparer cet ajout : redis-le-moi autrement.' };
@@ -117,6 +121,9 @@ function cardHtml(c) {
   if (!c) return '';
   if (c.type === 'reste') return `<div class="rn-card">${gauge(c.k, c.eaten, c.target)}</div>`;
   if (c.type === 'bilan') return `<div class="rn-card">${gauge('kcal', c.eaten, c.target)}${['p', 'g', 'l'].map((k) => gauge(k, c.macros[k].eaten, c.macros[k].target)).join('')}</div>`;
+  // par repas : la part de chaque créneau dans ce qui a été mangé
+  if (c.type === 'slots') return `<div class="rn-card">${c.slots.map((x) => { const pc = c.eaten > 0 ? Math.round((x.k / c.eaten) * 100) : 0;
+    return `<div class="rn-g"><span class="rn-gk">${esc(x.n)}</span><span class="rn-gv num"><b>${nf(x.k)}</b>\u00a0kcal · ${pc}\u00a0%</span><span class="rn-bar" aria-hidden="true"><i style="width:${pc}%"></i></span></div>`; }).join('')}</div>`;
   return '';
 }
 function planHtml(m, i) {
@@ -124,8 +131,9 @@ function planHtml(m, i) {
   const rows = p.lines.map((l) => `<li><span class="rn-pn">${esc(l.n)}</span><span class="rn-pq num">${esc(l.label)}</span><span class="rn-pk num">${nf(l.k)}\u00a0kcal</span></li>`).join('');
   const foot = m.state === 'ask'
     ? `<div class="rn-btns"><button type="button" class="tr-btn ghost" data-rc="no" data-i="${i}">Annuler</button><button type="button" class="tr-btn" data-rc="ok" data-i="${i}">Ajouter</button></div>`
-    : `<p class="rn-pst${m.state === 'done' ? ' done' : ''}">${m.state === 'done' ? 'Ajouté à aujourd’hui' : 'Rien d’ajouté'}</p>`;
-  return `<div class="rn-card rn-plan"><p class="rn-pt">À noter aujourd’hui</p><ul class="rn-pl">${rows}</ul>
+    : `<p class="rn-pst${m.state === 'done' ? ' done' : ''}">${m.state === 'done' ? 'Ajouté ' + ((SLOTS.find((x) => x.id === m.plan.slot) || { a: 'à aujourd’hui' }).a) : 'Rien d’ajouté'}</p>`;
+  const when = (SLOTS.find((x) => x.id === p.slot) || { a: 'aujourd’hui' }).a;
+  return `<div class="rn-card rn-plan"><p class="rn-pt">À noter ${when}</p><ul class="rn-pl">${rows}</ul>
     <p class="rn-ptot num"><b>${nf(tot.k)}\u00a0kcal</b> · P\u00a0${nf(tot.p)}${full ? ` · G\u00a0${nf(tot.g)} · L\u00a0${nf(tot.l)}` : ''}</p>${foot}</div>`;
 }
 function actsHtml(a, i) {
@@ -176,7 +184,7 @@ export function openChat(ctx) {
       const o = { who: m.who, t: m.t, at: m.at };
       if (m.card) o.card = m.card;
       if (m.acts) o.acts = m.acts;
-      if (m.plan) { o.plan = { lines: m.plan.lines.map((l) => ({ n: l.n, label: l.label, k: l.k, g: l.g, l: l.l })), totals: m.plan.totals }; o.state = m.state; }
+      if (m.plan) { o.plan = { slot: m.plan.slot || null, lines: m.plan.lines.map((l) => ({ n: l.n, label: l.label, k: l.k, g: l.g, l: l.l })), totals: m.plan.totals }; o.state = m.state; }
       return o;
     });
     if (ctx.save) ctx.save(out);

@@ -118,7 +118,7 @@ test('déjà dans Mes aliments : un toucher, sans analyse', async ({ browser }) 
   await expect(page.locator('#aimodal')).toBeHidden();
   await expect(page.locator('#trToast')).toContainText('Bowl poulet riz : ajouté à ta journée');
   const log = JSON.parse((await readIDB(page)).kv.find((r) => r.k === 'foodlog').v);
-  expect(log['2026-10-21']).toContainEqual({ fid: 'c1760000000001', q: 2 });
+  expect(log['2026-10-21']).toContainEqual({ fid: 'c1760000000001', q: 2, s: { pdj: 1 } });   // la portion d'avant reste sans créneau
   expect(st.asked).toHaveLength(0);
   expect(errors).toEqual([]);
   await context.close();

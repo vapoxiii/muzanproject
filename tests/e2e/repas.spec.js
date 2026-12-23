@@ -169,7 +169,7 @@ test('modifier un aliment déjà noté : corriger aussi les jours passés, ou se
   expect(snap).toMatchObject({ n: 'Blanc de poulet grillé', k: 165, u: '100 g', old: 1 });
   expect(lib.find((f) => f.id === 'f4')).toMatchObject({ k: 120 });
   expect(log[YESTERDAY]).toContainEqual({ fid: snap.id, q: 2 });
-  expect(log[TODAY]).toContainEqual({ fid: 'f4', q: 1 });
+  expect(log[TODAY]).toContainEqual({ fid: 'f4', q: 1, s: { pdj: 1 } });
   await page.locator('#daypills .pill').nth(1).click();                      // mardi, hier
   await expect(row(page, 'Blanc de poulet grillé').locator('.mk')).toHaveText('330 kcal');
   await expect(page.locator('#dtot')).toContainText('710 kcal');
@@ -196,6 +196,49 @@ test('modifier un aliment déjà noté : corriger aussi les jours passés, ou se
   await context.close();
 });
 
+test('les créneaux : petit-déjeuner, déjeuner, collation, dîner ; ajouter, ranger, retirer, annuler', async ({ browser }) => {
+  const { context, page, errors } = await open(browser);
+  const head = (s) => page.locator(`#meallog .ms-h[data-slot="${s}"]`);
+  const inSlot = (s, n) => page.locator(`#meallog .ml[data-slot="${s}"]`, { hasText: n });
+  // ce qui a été noté avant les créneaux reste « sans créneau » ; les quatre repas sont là
+  await expect(page.locator('#meallog .ms-n')).toHaveText(['Sans créneau', 'Petit-déjeuner', 'Déjeuner', 'Collation', 'Dîner']);
+  await expect(head('').locator('.ms-k')).toHaveText('890 kcal');
+  // un ajout, à 10 h : le petit-déjeuner
+  await page.click('#openpick');
+  await expect(page.locator('#pkSlots [aria-checked="true"]')).toHaveText('Petit-déj');
+  await page.fill('#foodsearch', 'skyr nature');
+  await page.locator('#foodresults .fr').first().click();
+  await page.click('#pickclose');
+  await expect(inSlot('pdj', 'Skyr nature')).toHaveCount(1);
+  await expect(head('pdj').locator('.ms-k')).toHaveText('95 kcal');
+  // depuis le dîner : le créneau choisi d'office ; le même aliment dans deux repas, deux lignes
+  await head('din').locator('.ms-add').click();
+  await expect(page.locator('#pkSlots [aria-checked="true"]')).toHaveText('Dîner');
+  await page.fill('#foodsearch', 'skyr nature');
+  await page.locator('#foodresults .fr').first().click();
+  await page.click('#pickclose');
+  await expect(inSlot('din', 'Skyr nature')).toHaveCount(1);
+  await expect(page.locator('#meallog .ml', { hasText: 'Skyr nature' })).toHaveCount(2);
+  await expect(page.locator('#dtot')).toContainText('1 080 kcal');
+  expect((await stored(page, 'foodlog'))[TODAY]).toContainEqual({ fid: 'f1', q: 2, s: { pdj: 1, din: 1 } });
+  // ranger les flocons (sans créneau) au petit-déjeuner, depuis leur quantité
+  await inSlot('', 'Flocons').locator('.qv').click();
+  await page.locator('.qt-sheet .qt-slots [data-slot="pdj"]').click();
+  await page.locator('.qt-sheet [data-k="ok"]').click();
+  await expect(inSlot('pdj', 'Flocons')).toHaveCount(1);
+  await expect(inSlot('', 'Flocons')).toHaveCount(0);
+  await expect(head('pdj').locator('.ms-k')).toHaveText('245 kcal');
+  // « − » jusqu'à zéro au dîner : seul le dîner part ; « Annuler » le remet
+  await inSlot('din', 'Skyr nature').locator('[data-a="m"]').click();
+  await expect(inSlot('din', 'Skyr nature')).toHaveCount(0);
+  await expect(inSlot('pdj', 'Skyr nature')).toHaveCount(1);
+  await page.locator('#trUndo button').click();
+  await expect(inSlot('din', 'Skyr nature')).toHaveCount(1);
+  expect((await stored(page, 'foodlog'))[TODAY]).toContainEqual({ fid: 'f1', q: 2, s: { pdj: 1, din: 1 } });
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
 test('minuit, l’app ouverte : Mes repas passe au nouveau jour ; un autre jour choisi reste choisi', async ({ browser }) => {
   const { context, page, errors } = await open(browser, { now: new Date('2026-10-21T23:58:00+02:00') });
   await expect(page.locator('#mealday')).toHaveText('Repas d’aujourd’hui');
@@ -210,7 +253,7 @@ test('minuit, l’app ouverte : Mes repas passe au nouveau jour ; un autre jour 
   await page.locator('#foodresults .fr').first().click();
   await page.click('#pickclose');
   const log = await stored(page, 'foodlog');
-  expect(log['2026-10-22']).toEqual([{ fid: 'f1', q: 1 }]);
+  expect(log['2026-10-22']).toEqual([{ fid: 'f1', q: 1, s: { col: 1 } }]);   // la nuit : une collation
   expect(log[TODAY]).toHaveLength(3);
 
   // lundi choisi à la main avant minuit : il reste choisi

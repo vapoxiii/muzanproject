@@ -77,9 +77,10 @@ test('« J’ai mangé… » : l’ajout montré, confirmé, puis noté ; l’in
   // rien n'est écrit avant la confirmation
   expect((await stored(page, 'foodlog'))[TODAY]).toHaveLength(3);
   await plan.locator('[data-rc="ok"]').click();
-  await expect(plan.locator('.rn-pst')).toHaveText('Ajouté à aujourd’hui');
+  await expect(plan.locator('.rn-pt')).toHaveText('À noter au petit-déjeuner');                 // le créneau de l'heure (10 h)
+  await expect(plan.locator('.rn-pst')).toHaveText('Ajouté au petit-déjeuner');
   await expect(ren(page).last()).toHaveText('C’est noté\u00a0: 330 kcal de plus. Il te reste 1\u202f380 kcal.');
-  expect((await stored(page, 'foodlog'))[TODAY]).toContainEqual({ fid: 'f4', q: 2 });
+  expect((await stored(page, 'foodlog'))[TODAY]).toContainEqual({ fid: 'f4', q: 2, s: { pdj: 2 } });
   await expect(page.locator('#nhKcal')).toHaveText('1\u202f220');
 
   // un deuxième ajout, annulé : rien ne change

@@ -171,7 +171,7 @@ test('Mes repas : retirer un aliment (✕ ou − jusqu’à zéro), l’annuler 
   await undoBtn(page).click();
   await expect(bowl).toHaveCount(1);
   await expect(bowl.locator('.qty span')).toHaveText('1');
-  expect((await stored(page, 'foodlog'))[dayStr(0)].filter((e) => e.fid === 'c1760000000001')).toEqual([{ fid: 'c1760000000001', q: 1 }]);
+  expect((await stored(page, 'foodlog'))[dayStr(0)].filter((e) => e.fid === 'c1760000000001')).toEqual([{ fid: 'c1760000000001', q: 1, s: { pdj: 1 } }]);   // remis au petit-déjeuner (10 h)
 
   // sans geste : la bulle s'efface après 5 s et l'aliment reste retiré, après un rechargement aussi
   await rows.nth(0).locator('.mx').click();

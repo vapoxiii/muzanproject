@@ -44,7 +44,7 @@ test('un produit déjà scanné : sans réseau, sans doublon, la quantité chois
   const kv = (await readIDB(page)).kv;
   const lib = JSON.parse(kv.find((r) => r.k === 'foodlib').v);
   expect(lib).toHaveLength(lib0.length);
-  expect(JSON.parse(kv.find((r) => r.k === 'foodlog').v)['2026-10-21']).toContainEqual({ fid: 'c1760000000002', q: 2 });
+  expect(JSON.parse(kv.find((r) => r.k === 'foodlog').v)['2026-10-21']).toContainEqual({ fid: 'c1760000000002', q: 2, s: { pdj: 2 } });
   expect(errors).toEqual([]);
   await context.close();
 });
@@ -114,7 +114,7 @@ test('un aliment du repas décrit, scanné : le produit se note tel quel, avec l
   const row = page.locator('#meallog .ml', { hasText: 'Skyr myrtilles' });
   await expect(row.locator('.mk')).toHaveText('240 kcal');
   const kv = (await readIDB(page)).kv;
-  expect(JSON.parse(kv.find((r) => r.k === 'foodlog').v)['2026-10-21']).toContainEqual({ fid: 'c1760000000002', q: 2 });
+  expect(JSON.parse(kv.find((r) => r.k === 'foodlog').v)['2026-10-21']).toContainEqual({ fid: 'c1760000000002', q: 2, s: { pdj: 2 } });
   expect(JSON.parse(kv.find((r) => r.k === 'foodlib').v).filter((f) => f.bc === CODE)).toHaveLength(1);   // pas de doublon
   expect(errors).toEqual([]);
   await context.close();

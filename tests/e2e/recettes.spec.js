@@ -90,7 +90,7 @@ test('écrire une recette, en noter une part en un geste, la retrouver partout',
   const lib = await store(page, 'foodlib');
   const food = lib.find((f) => f.rec);
   expect(food).toMatchObject({ n: 'Bolo maison', k: 352, u: '1 part' });
-  expect(log.find((e) => e.fid === food.id)).toEqual({ fid: food.id, q: 1 });
+  expect(log.find((e) => e.fid === food.id)).toEqual({ fid: food.id, q: 1, s: { pdj: 1 } });
   const rec = (await store(page, 'recettes'))[0];
   expect(rec).toMatchObject({ n: 'Bolo maison', parts: 4, fid: food.id, prep: 'Faire revenir la viande, ajouter le riz.' });
   expect(rec.items.map((i) => [i.n, i.q])).toEqual([['Riz cuit', 4], ['Steak haché 5%', 5], ["Huile d'olive", 2]]);

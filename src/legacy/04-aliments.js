@@ -43,18 +43,34 @@ function foodById(id){ return foodlib.find(f=>f.id===id); }
 function dayEntries(){ return foodlog[selDateStr()]||[]; }
 function setDayEntries(arr){ const k=selDateStr(); if(arr.length)foodlog[k]=arr; else delete foodlog[k]; saveFoodlog(); }
 function logFood(id){ logFoodQ(id,1); }
-// q portions de plus dans le jour affiché (le frigo, le scanner : une quantité choisie)
-function logFoodQ(id,q){ const arr=dayEntries().slice(); const i=arr.findIndex(x=>x.fid===id); if(i>=0)arr[i]={...arr[i],q:Math.round((arr[i].q+q)*10000)/10000}; else arr.push({fid:id,q:Math.round(q*10000)/10000}); setDayEntries(arr); renderMeals(); }
-function chgQty(id,dq){ let arr=dayEntries().slice(); const i=arr.findIndex(x=>x.fid===id), e=arr[i]; if(!e)return; const before={...e}; e.q+=dq; if(e.q<=0)arr=arr.filter(x=>x.fid!==id); setDayEntries(arr); renderMeals(); if(e.q<=0)undoMeal(selDateStr(),before,i); }
-function rmFood(id){ const arr=dayEntries(), i=arr.findIndex(x=>x.fid===id); if(i<0)return; const e={...arr[i]}; setDayEntries(arr.filter(x=>x.fid!==id)); renderMeals(); undoMeal(selDateStr(),e,i); }
-// Un aliment retiré du jour (✕, ou − jusqu'à zéro) : 5 s pour l'annuler. Il revient dans son jour, à sa place,
-// avec sa quantité ; s'il a été remis entre-temps, rien n'est ajouté (pas de doublon).
-function undoMeal(k,e,i){
-  const snap=JSON.parse(JSON.stringify(e));
+// ---- Créneaux de repas (petit-déjeuner, déjeuner, collation, dîner : src/nutrition/journee.js) ----
+// Un ajout tombe dans le créneau choisi dans « Ajouter un aliment » (celui de la section d'où on l'ouvre) ;
+// sinon, aujourd'hui, celui de l'heure ; un autre jour, sans créneau (à ranger depuis sa quantité).
+let PK_SLOT=null;
+function defaultSlot(){ return selDateStr()===todayStr()?NUT.slotOfTime(new Date()):null; }
+function mealSlot(){ const pk=document.getElementById('picker'); return pk&&!pk.hidden?PK_SLOT:defaultSlot(); }
+const slotIn=s=>(NUT.SLOTS.find(x=>x.id===s)||{a:'à ta journée'}).a;
+// q portions de plus dans le jour affiché (le frigo, le scanner : une quantité choisie), dans un créneau
+function logFoodQ(id,q,slot){ setDayEntries(NUT.addToDay(dayEntries(),id,q,slot===undefined?mealSlot():slot)); renderMeals(); }
+// − et + : une portion de moins ou de plus dans le créneau de la ligne ; à zéro, la ligne part (5 s pour annuler)
+function chgQty(id,slot,dq){
+  const arr=dayEntries(), i=arr.findIndex(x=>x.fid===id); if(i<0)return;
+  const cur=NUT.partOf(arr[i],slot), nq=Math.round((cur+dq)*10000)/10000;
+  const nx=NUT.setPart(arr,id,slot,nq>0?nq:0); setDayEntries(nx); renderMeals();
+  if(!(nq>0))undoMeal(selDateStr(),id,slot,cur,i,leftOf(nx,id));
+}
+const leftOf=(arr,id)=>(arr.find(x=>x.fid===id)||{q:0}).q;
+function rmFood(id,slot){ const arr=dayEntries(), i=arr.findIndex(x=>x.fid===id); if(i<0)return; const cur=NUT.partOf(arr[i],slot), nx=NUT.setPart(arr,id,slot,0); setDayEntries(nx); renderMeals(); undoMeal(selDateStr(),id,slot,cur,i,leftOf(nx,id)); }
+// Un aliment retiré du jour (✕, ou − jusqu'à zéro) : 5 s pour l'annuler. Il revient dans son jour et son créneau,
+// avec sa quantité, à sa place ; s'il a été remis entre-temps (plus qu'il n'en restait), rien n'est ajouté (pas de doublon).
+function undoMeal(k,fid,slot,q,i,left){
   TRUI.undoToast({ kind:'aliment', one:'Aliment retiré', many:n=>n+' aliments retirés', where:()=>placeNow()+'|'+selDateStr(), undo:()=>{
-    const cur=(foodlog[k]||[]).slice();
-    if(cur.some(x=>x.fid===snap.fid))return;
-    cur.splice(Math.min(i,cur.length),0,snap); foodlog[k]=cur; saveFoodlog(); renderMeals();
+    const cur=foodlog[k]||[], j=cur.findIndex(x=>x.fid===fid);
+    if(leftOf(cur,fid)>left+0.0001)return;
+    let nx;
+    if(j>=0)nx=NUT.addToDay(cur,fid,q,slot);
+    else { nx=cur.slice(); nx.splice(Math.min(i,nx.length),0,NUT.addToDay([],fid,q,slot)[0]); }
+    foodlog[k]=nx; saveFoodlog(); renderMeals();
   }});
 }
 function hasMac(f){ return NUT.hasMacros(f); }
@@ -63,24 +79,34 @@ function dayTotals(){ return NUT.totals(dayEntries(),foodById); }
 // « P 15 · G 6 · L 0,3 » : protéines, glucides, lipides d'une quantité (grammes) ; arrondis au gramme
 // dans les lignes de repas (int), au dixième dans la liste des aliments (valeurs d'une portion)
 function macLine(f,q,int){ const r=x=>int?String(Math.round(x*q)):frNum(Math.round(x*q*10)/10); return 'P '+r(f.p)+' · G '+(f.g!=null?r(f.g):'–')+' · L '+(f.l!=null?r(f.l):'–'); }
+const MS_PLUS='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 function renderMeals(){
   const t=dayTotals();
   const dt=document.getElementById('dtot'); if(dt)dt.textContent=`${t.k} kcal · ${t.p} g`;
   const box=document.getElementById('meallog'); if(!box)return; box.innerHTML='';
   const arr=dayEntries();
   if(!arr.length){ box.innerHTML='<div class="none">Rien de noté pour ce jour.</div>'; }
-  arr.forEach(e=>{ const f=foodById(e.fid); if(!f)return;
-    const row=document.createElement('div'); row.className='ml';
-    // nom, puis kcal et macros sur une ligne discrète : le nom garde la place
-    // les grammes (ou ml) en clair à côté du nom quand la portion se mesure (« 180 g ») ; − et + d'une portion ;
-    // le nombre de portions ouvre la quantité précise
-    const ql=NUT.qtyLabel(f.u,e.q), am=NUT.amountOf(f.u,e.q);
-    row.innerHTML=`<div class="mn-w"><div class="mn-t"><div class="mn">${esc(f.n)}</div>${am?`<span class="mq">${esc(ql)}</span>`:''}</div><div class="mm"><span class="mk">${Math.round(f.k*e.q)} kcal</span><span class="mmc">${macLine(f,e.q,true)}</span></div></div><div class="qty"><button type="button" data-a="m" aria-label="Une portion de moins">−</button><button type="button" class="qv" data-a="q" aria-label="${esc(f.n+' : '+ql+'. Changer la quantité')}"><span>${frNum(e.q)}</span></button><button type="button" data-a="p" aria-label="Une portion de plus">+</button></div><button type="button" class="mx" aria-label="Retirer ${esc(f.n)}">✕</button>`;
-    row.querySelector('[data-a="m"]').onclick=()=>chgQty(e.fid,-1);
-    row.querySelector('[data-a="q"]').onclick=()=>openQtySheet(e.fid);
-    row.querySelector('[data-a="p"]').onclick=()=>chgQty(e.fid,1);
-    row.querySelector('.mx').onclick=()=>rmFood(e.fid);
-    box.appendChild(row); });
+  // par créneau : petit-déjeuner, déjeuner, collation, dîner (et « sans créneau » pour ce qui a été noté avant)
+  NUT.dayBySlot(arr,foodById).forEach(g=>{
+    if(g.s===null&&!g.rows.length)return;
+    const h=document.createElement('div'); h.className='ms-h'+(g.rows.length?'':' empty'); h.dataset.slot=g.s||'';
+    h.innerHTML=`<span class="ms-n">${esc(g.n)}</span>`+(g.rows.length?`<span class="ms-k num">${nf(g.k)} kcal</span>`:'')+
+      (g.s?`<button type="button" class="ms-add" aria-label="${esc('Ajouter '+slotIn(g.s))}">${MS_PLUS}</button>`:'');
+    if(g.s)h.querySelector('.ms-add').onclick=()=>openPicker(g.s);
+    box.appendChild(h);
+    g.rows.forEach(r=>{ const f=foodById(r.fid); if(!f)return;
+      const row=document.createElement('div'); row.className='ml'; row.dataset.slot=g.s||'';
+      // nom, puis kcal et macros sur une ligne discrète : le nom garde la place
+      // les grammes (ou ml) en clair à côté du nom quand la portion se mesure (« 180 g ») ; − et + d'une portion ;
+      // le nombre de portions ouvre la quantité précise (et le créneau)
+      const ql=NUT.qtyLabel(f.u,r.q), am=NUT.amountOf(f.u,r.q);
+      row.innerHTML=`<div class="mn-w"><div class="mn-t"><div class="mn">${esc(f.n)}</div>${am?`<span class="mq">${esc(ql)}</span>`:''}</div><div class="mm"><span class="mk">${Math.round(f.k*r.q)} kcal</span><span class="mmc">${macLine(f,r.q,true)}</span></div></div><div class="qty"><button type="button" data-a="m" aria-label="Une portion de moins">−</button><button type="button" class="qv" data-a="q" aria-label="${esc(f.n+' : '+ql+'. Changer la quantité')}"><span>${frNum(r.q)}</span></button><button type="button" data-a="p" aria-label="Une portion de plus">+</button></div><button type="button" class="mx" aria-label="Retirer ${esc(f.n)}">✕</button>`;
+      row.querySelector('[data-a="m"]').onclick=()=>chgQty(r.fid,g.s,-1);
+      row.querySelector('[data-a="q"]').onclick=()=>openQtySheet(r.fid,g.s);
+      row.querySelector('[data-a="p"]').onclick=()=>chgQty(r.fid,g.s,1);
+      row.querySelector('.mx').onclick=()=>rmFood(r.fid,g.s);
+      box.appendChild(row); });
+  });
   // protéines des repas notés, dans la catégorie Protéines ; total du jour dans la fenêtre d'ajout
   const pm=document.getElementById('protMeals'); if(pm)pm.textContent=t.p+' g de protéines dans tes repas notés';
   const pt=document.getElementById('pickTot'); if(pt)pt.textContent=(arr.length?'Déjà noté : '+t.k.toLocaleString('fr-FR')+' kcal':'Rien de noté pour l’instant')+'.';
@@ -101,11 +127,19 @@ function renderPicker(q){
     box.appendChild(r); });
 }
 // Fenêtre d'ajout (recherche, création, gestion des aliments), par-dessus la page
-function openPicker(){
+// slot : le créneau des ajouts (celui de la section d'où on l'ouvre) ; sinon celui de l'heure aujourd'hui
+function openPicker(slot){
+  PK_SLOT=(typeof slot==='string'&&NUT.isSlot(slot))?slot:defaultSlot();
   const pk=document.getElementById('picker'); pk.hidden=false;
-  const fs=document.getElementById('foodsearch'); fs.value=''; renderPicker(''); renderMeals();
+  const fs=document.getElementById('foodsearch'); fs.value=''; renderPicker(''); renderMeals(); renderPickSlots();
   setTimeout(()=>{ try{ fs.focus({preventScroll:true}); }catch(e){} },60);
 }
+// « Pour quel repas ? » : les quatre créneaux, un seul choisi
+function renderPickSlots(){
+  const box=document.getElementById('pkSlots'); if(!box)return;
+  box.innerHTML=NUT.SLOTS.map(x=>`<button type="button" role="radio" aria-checked="${PK_SLOT===x.id}" data-slot="${x.id}" aria-label="${esc(x.n)}">${esc(x.c)}</button>`).join('');
+}
+document.getElementById('pkSlots').addEventListener('click',e=>{ const b=e.target.closest('[data-slot]'); if(!b)return; PK_SLOT=b.dataset.slot; renderPickSlots(); });
 function closePicker(){
   const pk=document.getElementById('picker'); if(pk.hidden)return; pk.hidden=true;
   editFid=null; document.getElementById('nf_save').textContent='Ajouter à ma liste';
@@ -135,9 +169,13 @@ function removeFood(id){
   }});
 }
 // La quantité d'un aliment du jour : en grammes (ou ml) si sa portion se mesure, sinon en portions.
-// Quantités toutes faites, saisie libre, ce que ça apporte ; Enregistrer remplace la quantité du jour affiché.
-function openQtySheet(fid){
-  const k=selDateStr(), f=foodById(fid), e0=(foodlog[k]||[]).find(x=>x.fid===fid); if(!f||!e0)return;
+// Quantités toutes faites, saisie libre, ce que ça apporte, et son créneau ; Enregistrer remplace la quantité de
+// ce créneau dans le jour affiché (et le range dans le créneau choisi).
+function openQtySheet(fid,slot){
+  slot=slot||null;
+  const k=selDateStr(), f=foodById(fid), ent=(foodlog[k]||[]).find(x=>x.fid===fid); if(!f||!ent)return;
+  const e0={fid:fid,q:NUT.partOf(ent,slot)}; if(!(e0.q>0))return;
+  let to=slot;
   const a=RCP.unitAmount(f.u), shown=q=>a?frNum(Math.round(q*a.per*10)/10):frNum(q);
   const node=document.createElement('div'); node.className='sheet tr-sheet qt-sheet';
   node.innerHTML='<div class="sheeth"><span class="st">'+esc(f.n)+'</span><button type="button" aria-label="Fermer" data-k="x">✕</button></div>'+
@@ -145,6 +183,7 @@ function openQtySheet(fid){
     '<div class="sr-q"><label for="qtIn">Quantité</label><div class="sr-qi"><input id="qtIn" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="'+shown(e0.q)+'"><span>'+(a?a.unit:'portion(s)')+'</span></div></div>'+
     '<div class="sr-chips" role="group" aria-label="Quantités toutes faites">'+NUT.qtyChips(f.u).map(c=>'<button type="button" data-q="'+c.q+'">'+esc(c.label)+'</button>').join('')+'</div>'+
     '<div class="sr-tot" aria-live="polite"><b class="num" data-v="k">0</b> kcal <span class="sr-tm num">P <i data-v="p">0</i> · G <i data-v="g">–</i> · L <i data-v="l">–</i></span></div>'+
+    '<p class="qt-sl-t" id="qtSlT">Repas</p><div class="qt-slots" role="radiogroup" aria-labelledby="qtSlT">'+NUT.SLOTS.map(x=>'<button type="button" role="radio" aria-checked="'+(slot===x.id)+'" data-slot="'+x.id+'" aria-label="'+esc(x.n)+'">'+esc(x.c)+'</button>').join('')+'</div>'+
     '<p class="qt-err" hidden>Tape une quantité, par exemple '+(a?'150':'1,5')+'.</p>'+
     '<button type="button" class="sr-add" data-k="ok">Enregistrer</button>';
   const inp=node.querySelector('#qtIn'), err=node.querySelector('.qt-err');
@@ -158,11 +197,12 @@ function openQtySheet(fid){
   inp.addEventListener('keydown',ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); node.querySelector('[data-k="ok"]').click(); } });
   node.addEventListener('click',ev=>{
     const c=ev.target.closest('[data-q]'); if(c){ inp.value=shown(+c.dataset.q); upd(); return; }
+    const sl=ev.target.closest('[data-slot]'); if(sl){ to=sl.dataset.slot; node.querySelectorAll('.qt-slots [data-slot]').forEach(x=>x.setAttribute('aria-checked',String(x===sl))); return; }
     const b=ev.target.closest('[data-k]'); if(!b)return;
     if(b.dataset.k==='x'){ close(); return; }
     const q=cur(); if(q==null){ err.hidden=false; inp.focus(); return; }
-    const arr=(foodlog[k]||[]).slice(), j=arr.findIndex(x=>x.fid===fid);
-    if(j>=0){ arr[j]={...arr[j],q:Math.round(q*10000)/10000}; foodlog[k]=arr; saveFoodlog(); }
+    const arr=foodlog[k]||[];
+    if(arr.some(x=>x.fid===fid)){ foodlog[k]=NUT.setPart(arr,fid,slot,q,to); saveFoodlog(); }
     close(); renderMeals();
   });
   upd();

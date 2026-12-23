@@ -66,7 +66,7 @@ test('scanner : code lu, valeurs pour 100 g avec glucides et lipides, ajout pour
   expect(prod).toHaveLength(1);
   expect(prod[0]).toMatchObject({ n: 'Pâte à tartiner', u: '100 g', k: 539, p: 6.3, g: 57.5, l: 30.9, fav: 1 });
   const day = JSON.parse(kv.find((r) => r.k === 'foodlog').v)['2026-10-21'];
-  expect(day).toContainEqual({ fid: prod[0].id, q: 0.4 });
+  expect(day).toContainEqual({ fid: prod[0].id, q: 0.4, s: { pdj: 0.4 } });
   expect(errors).toEqual([]);
   await context.close();
 });

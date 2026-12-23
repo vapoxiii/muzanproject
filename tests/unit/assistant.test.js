@@ -59,6 +59,18 @@ describe('répondre sans IA quand la réponse est sur le téléphone', () => {
     expect(A.foodAnswer('Combien de protéines dans 100 g de quinoa ?', LIB)).toBeNull();          // pas dans Mes aliments
     expect(A.foodAnswer('Combien de protéines me reste-t-il ?', LIB)).toBeNull();
   });
+  it('par repas : un créneau, la répartition du jour', () => {
+    const c = A.dayContext({ date: DAY, foodlib: LIB, calbase: 2350, protGoal: 155, dayact: {},
+      foodlog: { [DAY]: [{ fid: 'f8', q: 1, s: { pdj: 1 } }, { fid: 'f12', q: 2, s: { pdj: 1, col: 1 } }, { fid: 'c1', q: 1, s: { din: 1 } }] } });
+    expect(c.slots.map((x) => [x.s, x.k])).toEqual([['pdj', 270], ['dej', 0], ['col', 120], ['din', 620]]);
+    expect(A.localAnswer('Combien de calories au dîner ?', c).text).toBe('Au dîner : 620 kcal et 45 g de protéines, 61 % de ce que tu as mangé aujourd’hui.');
+    expect(A.localAnswer('Combien j’ai mangé au petit-déjeuner ?', c).intent).toBe('creneau');
+    expect(A.localAnswer('Combien de calories au déjeuner ?', c).text).toBe('Rien de noté au déjeuner aujourd’hui.');
+    expect(A.localAnswer('Comment se répartissent mes repas ?', c).text).toBe('Aujourd’hui : petit-déjeuner 270 kcal, déjeuner 0 kcal, collation 120 kcal, dîner 620 kcal.');
+    expect(A.localAnswer('Combien de calories me reste-t-il pour le dîner ?', c).intent).toBe('reste_kcal');
+    // noté avant les créneaux : « sans créneau »
+    expect(A.localAnswer('Comment se répartissent mes repas ?', ctx()).text).toBe('Aujourd’hui : petit-déjeuner 0 kcal, déjeuner 0 kcal, collation 0 kcal, dîner 0 kcal, sans créneau 890 kcal.');
+  });
   it('ce qui demande l’IA n’a pas de réponse locale', () => {
     for (const q of ['Propose-moi un dîner adapté à mes objectifs.', 'Que puis-je cuisiner avec les aliments de mon réfrigérateur ?',
       'Prépare-moi trois jours de repas.', 'Pourquoi est-ce que je dépasse souvent mes calories le soir ?', '']) expect(A.localAnswer(q, ctx())).toBeNull();

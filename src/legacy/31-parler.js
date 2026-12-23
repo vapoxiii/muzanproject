@@ -9,7 +9,7 @@ function renChatCtx(){
   return {
     coach:renCoach,
     face:()=>{ try{ return coachFace(renCoach().id)||''; }catch(e){ return ''; } },
-    day:()=>({ date:todayStr(), foodlog:foodlog, foodlib:foodlib, dayact:dayact, calbase:calbase, protGoal:PROT_GOAL }),
+    day:()=>({ date:todayStr(), slot:NUT.slotOfTime(new Date()), foodlog:foodlog, foodlib:foodlib, dayact:dayact, calbase:calbase, protGoal:PROT_GOAL }),
     use:()=>{ try{ return FRG.usages(foodlog,foodlib,new Date()); }catch(e){ return {}; } },
     add:(plan)=>{ const nx=REN.applyPlan(foodlog,plan); foodlog[plan.date]=nx[plan.date]; saveFoodlog(); renderMeals(); try{ renderNutritionHub(); }catch(e){} },
     analyse:(t)=>{ aiOpen(); const a=document.getElementById('aitext'); a.value=t; a.dispatchEvent(new Event('input',{bubbles:true})); },
