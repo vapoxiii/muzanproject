@@ -64,7 +64,7 @@ test('quantité précise, aliment retiré, aliment ajouté deux fois : en ligne 
   await p.click('#pickclose');
 
   await expect.poll(async () => ((await online('foodlog')) || {})[dayStr(0)], POLL)
-    .toEqual([{ fid: 'f8', q: 1.375 }, { fid: 'f12', q: 1 }, { fid: 'c1760000000001', q: 1 }, { fid: 'f1', q: 2 }]);
+    .toEqual([{ fid: 'f8', q: 1.375 }, { fid: 'f12', q: 1 }, { fid: 'c1760000000001', q: 1 }, { fid: 'f1', q: 2, s: { pdj: 2 } }]);   // au petit-déjeuner (10 h)
   await expect.poll(async () => ((await online('foodlib')) || []).find((f) => f.id === 'f4'), POLL).toMatchObject({ old: 1 });
   expect((await online('foodlog'))[dayStr(-1)]).toContainEqual({ fid: 'f4', q: 2 });
 
