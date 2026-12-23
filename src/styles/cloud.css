@@ -22,6 +22,8 @@
 
 .ms-banner{position:fixed; left:12px; right:12px; top:calc(10px + env(safe-area-inset-top)); z-index:80; display:flex; align-items:center; gap:10px; max-width:520px; margin:0 auto; padding:10px 8px 10px 16px; border:1px solid rgba(197,163,255,.25); border-radius:18px; background:var(--card); box-shadow:0 10px 30px rgba(70,46,150,0.144); font-size:13.5px; font-weight:600; color:var(--txt)}
 .ms-banner[hidden]{display:none}
+/* (lot 4, étape 5) au-dessus d'un écran plein écran, le bandeau passe sous sa barre du haut (son Retour reste visible) */
+html:has(body > .tr-full:not(.out)) .ms-banner{top:calc(66px + env(safe-area-inset-top))}
 .ms-banner span{flex:1; line-height:1.35}
 .ms-banner button{flex:none; min-height:36px; padding:0 14px; border:0; border-radius:999px; background:var(--hot1); color:#fff; font-family:inherit; font-size:13px; font-weight:650; cursor:pointer}
 .ms-banner .ms-banner-x{min-width:36px; padding:0; border:0; background:none; color:var(--muted); font-size:15px}

@@ -124,7 +124,9 @@ function openAccount(opts) {
   if (auth.user) refreshAccount().then(renderModal).catch(() => {});
   setTimeout(() => { const f = $('accEmail') || $('accCode'); if (f && !('ontouchstart' in window)) f.focus(); }, 80);
 }
-function closeAccount() { const m = $('accmodal'); if (m) m.hidden = true; }
+// (lot 4, étape 5) la fenêtre refermée après une connexion : des données reçues entre-temps s'annoncent tout de
+// suite, sans attendre le prochain lancement
+function closeAccount() { const m = $('accmodal'); if (m) m.hidden = true; if (modalStep === 'done') { modalStep = auth.user ? 'manage' : 'email'; if (sync.remoteChanged.length) onSync(); } }
 
 function setMsg(t, err) { const m = $('accMsg'); if (!m) return; m.textContent = t || ''; m.classList.toggle('err', !!err); }
 
