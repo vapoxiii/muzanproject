@@ -77,13 +77,19 @@ const FZ = { el: null, isOpen: false, etat: null, places: [], debord: [], sansIm
 function fzEtat() { if (!FZ.etat) FZ.etat = FRG.normaliser(sget('frigo')); return FZ.etat; }
 function fzSave(e) { FZ.etat = e; try { sset('frigo', JSON.stringify(e)); } catch (x) {} }
 
+// La mémoire alimentaire de Ren (31-parler.js, src/nutrition/memoire.js) : ce qui est dit chez soi, avec son statut
+function fzChez() { try { return REN.MEM.chezSoi(renMemo(), foodlib, Date.now()); } catch (x) { return []; } }
+function fzStock(fid) { const f = foodById(fid); if (!f) return null; const m = renMemo(), d = REN.MEM.dispoDe(m, f); return d ? { d, statut: REN.MEM.statut(d, Date.now()) } : null; }
+
 // Qui est dans le frigo, et où (places gardées d'une fois sur l'autre)
 function fzCompute() {
   let e = fzEtat();
   const clean = FRG.nettoyer(e, foodlib);
   if (clean !== e) { e = clean; fzSave(e); }
   FZ.use = FRG.usages(foodlog, foodlib, new Date());
-  const c = FRG.candidats(foodlib, FZ.use, e);
+  // ce qui est dit chez soi à Ren (mémoire alimentaire) entre aussi dans le frigo
+  const chez = new Set(fzChez().filter((x) => x.food && REN.MEM.DISPONIBLE.has(x.statut)).map((x) => x.food.id));
+  const c = FRG.candidats(foodlib, FZ.use, e, chez);
   const r = FRG.ranger(c.liste, e);
   if (JSON.stringify(r.pos) !== JSON.stringify(e.pos)) fzSave({ ...e, pos: r.pos });
   FZ.places = r.places; FZ.debord = r.debord; FZ.sansImage = c.sansImage;
@@ -292,10 +298,13 @@ function fzWhen(j) {
 function fzCard(fid) {
   const p = FZ.places.find((x) => x.fid === fid), f = foodById(fid);
   if (!p || !f) return;
-  const im = FRG.image(p.img), u = FZ.use[fid] || { n30: 0, jours: Infinity };
+  const im = FRG.image(p.img), u = FZ.use[fid] || { n30: 0, jours: Infinity }, stock = fzStock(fid);
+  // rangé par toi : compté chez toi, sauf s'il est dit épuisé (une déclaration trop ancienne n'y change rien)
+  const dispo = stock && (stock.statut !== 'expire' || !fzEtat().pin[fid]) ? REN.MEM.DISPONIBLE.has(stock.statut) : !!fzEtat().pin[fid];
   const tags = [
     f.fav ? '<span class="fz-tag">' + FZ_ICON.star + 'Favori</span>' : '',
     fzEtat().pin[fid] ? '<span class="fz-tag g">Ajouté par toi</span>' : '',
+    stock ? '<span class="fz-tag g fz-chez ' + (REN.MEM.DISPONIBLE.has(stock.statut) ? 'on' : 'off') + '">' + esc(REN.MEM.etiquette(stock.d, stock.statut, Date.now())) + '</span>' : '',
     u.n30 ? '<span class="fz-tag g">' + frNum(u.n30) + ' fois en 30 jours</span>' : '',
     isFinite(u.jours) && u.jours <= 14 ? '<span class="fz-tag g">' + fzWhen(u.jours) + '</span>' : '',
     p.approx ? '<span class="fz-tag g fz-approx">Image approchante</span>' : '',
@@ -311,6 +320,8 @@ function fzCard(fid) {
       '<button type="button" class="tr-btn ghost" data-k="fav">' + (f.fav ? FZ_ICON.star + 'Retirer des favoris' : FZ_ICON.starO + 'Mettre en favori') + '</button>' +
       '<button type="button" class="tr-btn ghost" data-k="move">' + FZ_ICON.move + 'Changer de place</button>' +
       '<button type="button" class="tr-btn ghost" data-k="img">' + FZ_ICON.img + (p.approx ? 'Choisir une image plus juste' : 'Changer l’image') + '</button>' +
+      // chez soi (mémoire de Ren) : épuisé, ou de nouveau là
+      (dispo ? '<button type="button" class="tr-btn ghost" data-k="fini">' + FZ_ICON.out + 'Épuisé</button>' : '<button type="button" class="tr-btn ghost" data-k="chez">' + FZ_ICON.check + 'J’en ai</button>') +
       '<button type="button" class="tr-btn ghost" data-k="out">' + FZ_ICON.out + 'Retirer du frigo</button>' +
     '</div>';
   const it = FZ.el.querySelector('.fz-it[data-fid="' + CSS.escape(fid) + '"]');
@@ -336,6 +347,11 @@ function fzCard(fid) {
       fzSave(FRG.retirer(fzEtat(), fid));
       fzRefresh();
       TRUI.toast('Retiré du frigo. Le + le remet.');
+    } else if (k === 'fini' || k === 'chez') {
+      const m = renMemo(), now = Date.now(), st0 = fzStock(fid), item = { n: f.n, fid: f.id, ...(st0 ? { id: st0.d.id } : {}) };
+      renSetMemo(k === 'fini' ? REN.MEM.epuiser(m, [item], now) : REN.MEM.declarer(m, [item], now));
+      fzRefresh();
+      TRUI.toast(k === 'fini' ? f.n + ' : épuisé. Ren ne compte plus dessus.' : f.n + ' : chez toi. Ren s’en sert pour ses idées de repas.');
     }
   });
 }

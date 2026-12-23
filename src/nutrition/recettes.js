@@ -2,13 +2,14 @@
 // Importé par le code d'origine sous le nom RCP (voir vite.config.js) ; l'interface est dans
 // src/legacy/20-recettes.js.
 //
-// Une recette { id, n, parts, items, prep, fid, at } :
+// Une recette { id, n, parts, items, prep, min?, fid, at } :
 //   n      son nom (« Bolo maison »)
 //   parts  le nombre de parts qu'elle donne ; une part = ce qu'on mange en une fois
 //   items  les ingrédients { n, u, k, p, g, l, q } : valeurs d'une portion de l'aliment (u : « 100 g »,
 //          « 1 œuf »…) et nombre de portions q. Copiés à l'ajout : modifier ou supprimer un aliment de
 //          « Mes aliments » ne change pas la recette.
 //   prep   la préparation, texte libre (facultatif)
+//   min    le temps de préparation en minutes (facultatif) : Ren s'en sert pour les repas rapides
 //   fid    son aliment « 1 part » dans Mes aliments : c'est lui qu'on note dans la journée
 //   at     date de création (ms)
 // Une recette déjà notée dont les valeurs changent garde son ancien aliment (marqué old) : les jours
@@ -120,13 +121,21 @@ export function planFood(rec, foodlib, foodlog) {
   return { create: values, retire: cur.id };
 }
 
+// Un temps de préparation tapé (« 20 », « 1h » non) : des minutes entières de 1 à 600, sinon null
+export function cleanMinutes(v) {
+  const n = num(typeof v === 'string' ? v.replace(/\s*min.*$/i, '') : v);
+  return n != null && n >= 1 && n <= 600 ? Math.round(n) : null;
+}
 // Une recette relue dans le stockage : champs remis en forme, null si inutilisable
 export function cleanRecipe(r) {
   if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id) return null;
   const items = Array.isArray(r.items)
     ? r.items.filter((it) => it && typeof it === 'object').map((it) => itemFrom(it, Math.max(0, num(it.q) ?? 0)))
     : [];
-  return { ...r, n: String(r.n ?? '').trim() || 'Recette', parts: clampParts(r.parts), items, prep: typeof r.prep === 'string' ? r.prep : '' };
+  const out = { ...r, n: String(r.n ?? '').trim() || 'Recette', parts: clampParts(r.parts), items, prep: typeof r.prep === 'string' ? r.prep : '' };
+  const mn = cleanMinutes(r.min);
+  if (mn) out.min = mn; else delete out.min;
+  return out;
 }
 
 export function newId(prefix) {
@@ -134,7 +143,8 @@ export function newId(prefix) {
 }
 
 // Recherche sans accents ni majuscules, dans le nom et les ingrédients
-export const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// (« oeuf » trouve « Œuf » : œ et æ comme deux lettres, comme dans Mes aliments)
+export const fold = (s) => String(s ?? '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '');
 export function searchRecipes(list, q) {
   const f = fold(q).trim();
   if (!f) return list;

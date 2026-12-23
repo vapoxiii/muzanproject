@@ -1624,6 +1624,13 @@
   .rc-parts .qty button{width:40px; height:44px; font-size:20px}
   .rc-parts .qty span{min-width:28px; font-size:17px}
   .rc-opt{font-weight:500; color:var(--muted2)}
+  /* lot 5 bis : le temps de préparation (facultatif) */
+  .rc-min{display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:20px}
+  .rc-min-in{display:inline-flex; align-items:center; gap:6px; flex:0 0 auto; height:44px; padding:0 12px; border:1px solid var(--line2); border-radius:12px; background:var(--surf2)}
+  .rc-min-in input{width:46px; border:0; background:none; color:var(--txt); font:inherit; font-size:17px; font-weight:650; text-align:right}
+  .rc-min-in input:focus{outline:none}
+  .rc-min-in:focus-within{border-color:var(--hot1); box-shadow:0 0 0 3px var(--tint)}
+  .rc-min-in span{font-size:14px; color:var(--muted)}
   .rc-ings-ed{margin-top:8px; padding:0 10px 0 16px; border-radius:var(--r-grp); background:var(--surf); box-shadow:var(--hl)}
   .rc-ings-ed > * + *{border-top:1px solid var(--line)}
   .rc-none{margin:0; padding:16px 0; font-size:14px; font-weight:500; color:var(--muted)}

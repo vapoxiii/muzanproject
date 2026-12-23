@@ -176,3 +176,7 @@ html.fz-lock #picker, html.fz-lock .scanner{z-index:86}
 /* la quantité à noter, au-dessus des actions (lot 5) */
 .fz-eat{margin-top:14px}
 .fz-eat .tr-btn{min-height:48px; gap:6px; font-size:14.5px}
+
+/* lot 5 bis : chez soi, d'après la mémoire de Ren (déclaré, épuisé, à vérifier) */
+.fz-tag.fz-chez.on{background:var(--tint); color:var(--hot1)}
+.fz-tag.fz-chez.off{background:var(--surf2); color:var(--muted); text-decoration:none}

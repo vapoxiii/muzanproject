@@ -120,3 +120,18 @@ describe('livre', () => {
     expect(r.prep).toBe('');
   });
 });
+
+// Lot 5 bis : le temps de préparation (facultatif), dont Ren se sert pour les repas rapides
+describe('temps de préparation', () => {
+  it('des minutes entières de 1 à 600, sinon rien', () => {
+    expect(R.cleanMinutes('20')).toBe(20);
+    expect(R.cleanMinutes('25 min')).toBe(25);
+    expect(R.cleanMinutes(12.6)).toBe(13);
+    for (const v of ['', '0', '-5', '1000', 'vite', null, undefined]) expect(R.cleanMinutes(v)).toBeNull();
+  });
+  it('gardé à la relecture quand il est valable, retiré sinon', () => {
+    expect(R.cleanRecipe({ id: 'rc1', n: 'Bowl', items: [], min: 15 }).min).toBe(15);
+    expect(R.cleanRecipe({ id: 'rc1', n: 'Bowl', items: [], min: 'longtemps' })).not.toHaveProperty('min');
+    expect(R.cleanRecipe({ id: 'rc1', n: 'Bowl', items: [] })).not.toHaveProperty('min');
+  });
+});

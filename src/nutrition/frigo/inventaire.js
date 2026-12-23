@@ -4,8 +4,9 @@
 // Chaque aliment a une illustration : la sienne (reconnue par son nom ou choisie à la main), sinon une image
 // approchante du même rayon, devinée d'après ses valeurs (approchante.js).
 // Un aliment de l'utilisateur (« Mes aliments ») entre dans le frigo s'il est :
-//   ajouté à la main (toujours), favori, souvent utilisé (3 portions ou plus sur 30 jours) ou
-//   utilisé ces 7 derniers jours. Retiré des favoris, il reste s'il sert souvent.
+//   ajouté à la main (toujours), favori, souvent utilisé (3 portions ou plus sur 30 jours), utilisé ces 7 derniers
+//   jours, ou dit chez soi à Ren (mémoire alimentaire, src/nutrition/memoire.js : déclaré et pas encore périmé ni
+//   épuisé). Retiré des favoris, il reste s'il sert souvent.
 // Retiré à la main, il n'y revient plus tout seul (jusqu'à ce qu'on l'y remette).
 // Jamais deux fois le même aliment, ni deux fois la même illustration : une variante prend le relais, sinon
 // l'image la plus proche de la même famille (familles.js).
@@ -79,18 +80,19 @@ export function approchee(f, etat) {
 }
 
 // Les candidats au frigo, du plus prioritaire au moins prioritaire.
-//   foods : « Mes aliments » ; use : usages() (usage.js) ; etat : normaliser()
+//   foods : « Mes aliments » ; use : usages() (usage.js) ; etat : normaliser() ; chez : les aliments dits chez soi
+//   (un Set d'identifiants, facultatif)
 // Rend { liste, sansImage } : sansImage = ceux qui y entreraient mais n'ont pas d'illustration.
-export function candidats(foods, use, etat) {
+export function candidats(foods, use, etat, chez = null) {
   const liste = [], sansImage = [];
   for (const f of Array.isArray(foods) ? foods : []) {
     if (!f || !f.id || f.old || f.rec || etat.hide[f.id]) continue;
     const u = (use && use[f.id]) || { n30: 0, n7: 0, total: 0, jours: Infinity };
     const pin = !!etat.pin[f.id], fav = !!f.fav;
-    const frequent = u.n30 >= SEUIL_FREQUENT, recent = u.total > 0 && u.jours <= SEUIL_RECENT;
-    if (!(pin || fav || frequent || recent)) continue;
-    const score = (pin ? 1000 : 0) + (fav ? 300 : 0) + Math.min(u.n30, 20) * 10 + bonusRecence(u.jours) + Math.min(u.total, 40) * 0.5;
-    const c = { fid: f.id, f, img: illustrationDe(f, etat), approx: approchee(f, etat), score, pin, fav, frequent, recent, n30: u.n30, jours: u.jours };
+    const frequent = u.n30 >= SEUIL_FREQUENT, recent = u.total > 0 && u.jours <= SEUIL_RECENT, dit = !!(chez && chez.has(f.id));
+    if (!(pin || fav || frequent || recent || dit)) continue;
+    const score = (pin ? 1000 : 0) + (dit ? 400 : 0) + (fav ? 300 : 0) + Math.min(u.n30, 20) * 10 + bonusRecence(u.jours) + Math.min(u.total, 40) * 0.5;
+    const c = { fid: f.id, f, img: illustrationDe(f, etat), approx: approchee(f, etat), score, pin, fav, frequent, recent, n30: u.n30, jours: u.jours, chez: dit };
     (c.img ? liste : sansImage).push(c);
   }
   const ordre = (a, b) => b.score - a.score || (a.fid < b.fid ? -1 : a.fid > b.fid ? 1 : 0);

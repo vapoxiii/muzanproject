@@ -126,7 +126,7 @@ function openRecipeSheet(id) {
   let parts = 1;
   const node = document.createElement('div'); node.className = 'sheet tr-sheet rc-sheet';
   node.innerHTML = '<div class="sheeth"><span class="st">' + esc(r.n) + '</span><button type="button" data-act="close" aria-label="Fermer">' + TRUI.ICON.close + '</button></div>' +
-    '<p class="rc-sh-s">Pour ' + esc(recParts(r.parts)) + ' · <b>' + nf(pp.k) + ' kcal</b> la part</p>' +
+    '<p class="rc-sh-s">Pour ' + esc(recParts(r.parts)) + ' · <b>' + nf(pp.k) + ' kcal</b> la part' + (r.min ? ' · ' + r.min + '\u00a0min' : '') + '</p>' +
     '<p class="rc-sh-m">' + esc(recMac(pp)) + '</p>' +
     '<p class="pe-lab">Ingrédients</p>' +
     '<ul class="rc-ings">' + r.items.map((it) => '<li><span>' + esc(it.n) + '</span><b>' + esc(recQtyLabel(it)) + '</b></li>').join('') + '</ul>' +
@@ -165,13 +165,15 @@ function openRecipeEditor(id) {
       '<div class="rc-ings-ed"></div>' +
       '<button type="button" class="pe-add" data-act="add">' + TRUI.ICON.plus + '<span>Ajouter un ingrédient</span></button>' +
       '<div class="rc-tot" aria-live="polite"></div>' +
+      // le temps de préparation : Ren s'en sert pour proposer des repas rapides (lot 5 bis)
+      '<label class="rc-min"><span class="rc-parts-k">Temps de préparation <span class="rc-opt">· facultatif</span></span><span class="rc-min-in"><input type="text" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="20" aria-label="Temps de préparation, en minutes"><span>min</span></span></label>' +
       '<p class="pe-lab">Préparation <span class="rc-opt">· facultatif</span></p>' +
       '<textarea class="rc-prep-in" rows="4" maxlength="4000" placeholder="Les étapes, la cuisson, une astuce…" aria-label="Préparation"></textarea>' +
       (src ? '<button type="button" class="pe-del" data-act="del">Supprimer la recette</button>' : '') +
     '</div>';
   const nameIn = node.querySelector('.rc-name input'), partsEl = node.querySelector('.rc-parts .qty span');
-  const ings = node.querySelector('.rc-ings-ed'), tot = node.querySelector('.rc-tot'), prepIn = node.querySelector('.rc-prep-in');
-  nameIn.value = R.n; prepIn.value = R.prep;
+  const ings = node.querySelector('.rc-ings-ed'), tot = node.querySelector('.rc-tot'), prepIn = node.querySelector('.rc-prep-in'), minIn = node.querySelector('.rc-min input');
+  nameIn.value = R.n; prepIn.value = R.prep; minIn.value = R.min ? String(R.min) : '';
   const label = src ? 'Modifier la recette' : 'Nouvelle recette';
   const tryClose = async () => {
     if (dirty && !(await TRUI.ask({ title: 'Quitter sans enregistrer ?', text: 'Tes changements dans cette recette seront perdus.', ok: 'Quitter', cancel: 'Rester', danger: true }))) return;
@@ -213,6 +215,7 @@ function openRecipeEditor(id) {
       return;
     }
     R.n = n.slice(0, 60); R.prep = prepIn.value.trim().slice(0, 4000); R.parts = RCP.clampParts(R.parts);
+    const mn = RCP.cleanMinutes(minIn.value); if (mn) R.min = mn; else delete R.min;
     recFoodSync(R);
     const i = recettes.findIndex((x) => x.id === R.id);
     if (i >= 0) recettes[i] = R; else recettes.push(R);
@@ -241,6 +244,7 @@ function openRecipeEditor(id) {
   nameIn.addEventListener('input', () => { dirty = true; });
   nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nameIn.blur(); } });
   prepIn.addEventListener('input', () => { dirty = true; });
+  minIn.addEventListener('input', () => { dirty = true; });
   node.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.pd) { R.parts = RCP.clampParts(R.parts + (+b.dataset.pd)); dirty = true; drawParts(); drawTot(); return; }
