@@ -127,10 +127,24 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   prévisibles), longueurs relevées de 30 % pour son découpage en jetons. Une demande refusée par l’IA le
   dit clairement et rend la description pour la reformuler. Le secret `AI_MODEL`, s’il est défini dans
   Supabase, remplace le modèle de la fonction serveur.
+- **Repas analysé, aliment par aliment** : photo ou description, chaque aliment gardé devient sa ligne dans
+  *Mes repas*, avec sa quantité (modifiable ensuite). Un aliment de *Mes aliments* ou un produit scanné se
+  note tel quel ; une estimation de l’IA devient un aliment ponctuel, caché de *Mes aliments*. *Repas
+  habituel* (coché d’office) garde aussi le repas entier en favori, sans le recopier s’il y est déjà.
+- **Analyse inutilisable, non comptée** : une réponse de l’IA tronquée (longueur atteinte) ou refusée est
+  rendue par la fonction serveur, sans son texte partiel, 3 fois par jour au plus et pour une demande de
+  longueur normale (migration `20261223120000_ia_remboursement.sql`). L’app l’indique.
+- **Créneaux de repas** : *Mes repas* se range en petit-déjeuner, déjeuner, collation et dîner (« sans
+  créneau » pour ce qui a été noté avant). Un ajout tombe dans le créneau choisi dans *Ajouter un
+  aliment* (ou la section d’où on l’ouvre), sinon celui de l’heure ; la quantité précise range un aliment
+  dans un autre repas. Une entrée du journal garde `q` (le total) et prend `s`, ses portions par créneau :
+  rien n’est réécrit, la synchronisation fusionne toujours par aliment.
+- **Produit scanné en double** : le même code-barres scanné sur deux téléphones hors connexion ne fait
+  plus qu’un aliment après la synchronisation (l’autre est caché, ses jours gardent leurs calories).
 - **Parler à Ren** (lot 5, première version, sans IA) : dans *Nutrition*, sous la phrase du coach. Ren (ou
   Aya) répond avec la journée calculée par Grind : ce qui reste (calories, protéines, glucides, lipides),
-  le bilan, l’activité comptée, les valeurs d’un aliment de *Mes aliments* (« combien de protéines dans
-  200 g de poulet ? »). « J’ai mangé 200 g de poulet et 150 g de riz » : l’ajout est montré et chiffré,
+  le bilan, la part de chaque repas, l’activité comptée, les valeurs d’un aliment de *Mes aliments*
+  (« combien de protéines dans 200 g de poulet ? »). « J’ai mangé 200 g de poulet et 150 g de riz » : l’ajout est montré et chiffré,
   puis noté seulement après *Ajouter*. Un aliment inconnu se crée, ou se décrit à l’analyse IA
   existante. Aucun appel à l’IA ; l’historique (20 messages) reste sur le téléphone, sans synchronisation.
 - **Jamais envoyé** au serveur ni mis dans les sauvegardes : la clé IA personnelle.
