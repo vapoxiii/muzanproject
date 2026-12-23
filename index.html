@@ -135,7 +135,7 @@ setTimeout(function(){document.documentElement.classList.remove("boot");var s=do
             <div class="th-acts"><button type="button" class="th-prog" id="chronoOpen" aria-label="Chrono et minuteur"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M10 3h4M18.5 6.5l1.5-1.5"/></svg><span>Chrono</span></button>
             <button type="button" class="th-prog" id="progOpen" aria-label="Modifier mon programme"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg><span>Programme</span></button></div>
           </div>
-          <p class="th-date" id="thDate"></p>
+          <div class="th-row2"><p class="th-date" id="thDate"></p><div class="th-acts th-acts2"><button type="button" class="th-prog" id="spOpen" aria-label="Mes sports"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M5 8.5c3 .5 5 2 6.5 4.5M19 15.5c-3-.5-5-2-6.5-4.5M8.5 4.5c1.5 3.5 1 7.5-1.5 11M15.5 19.5c-1.5-3.5-1-7.5 1.5-11"/></svg><span>Sports</span></button><button type="button" class="th-prog" id="runOpen" aria-label="Démarrer une course"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14.5" cy="4.5" r="1.8"/><path d="M9 21l2.5-5.5 3 2.5V22M6.5 12l2-4.5 4-1 3 3.5 3 1M11.5 15.5 13 10"/></svg><span>Course</span></button></div></div>
           <p class="th-wk"><span class="th-pips" id="thPips" aria-hidden="true"></span><span id="trmeta"></span></p>
         </header>
         <div class="th-stage">
@@ -254,6 +254,8 @@ setTimeout(function(){document.documentElement.classList.remove("boot");var s=do
     <div class="sub" role="tablist" aria-label="Catégories de la progression" data-sub="progress">
       <button type="button" role="tab" id="pt-rang" data-p="rang" aria-controls="pp-rang" aria-selected="true">Rang</button>
       <button type="button" role="tab" id="pt-semaines" data-p="semaines" aria-controls="pp-semaines" aria-selected="false" tabindex="-1">Semaines</button>
+      <button type="button" role="tab" id="pt-mesures" data-p="corps" data-go="body" aria-controls="pp-corps" aria-selected="false" tabindex="-1">Mesures</button>
+      <button type="button" role="tab" id="pt-photos" data-p="photos" data-go="body" aria-controls="pp-photos" aria-selected="false" tabindex="-1">Photos</button>
     </div>
 
     <div class="panel" id="pp-rang" role="tabpanel" aria-labelledby="pt-rang" data-panel="rang">
@@ -302,9 +304,12 @@ setTimeout(function(){document.documentElement.classList.remove("boot");var s=do
 
   </section>
 
-  <section class="view" id="v-body" data-view="body" aria-label="Corps" hidden>
-    <header class="vh"><h1 class="vh-t" tabindex="-1">Corps</h1><p class="vh-s" id="bdSub"></p></header>
-    <div class="sub" role="tablist" aria-label="Catégories du corps" data-sub="body">
+  <!-- Corps, rattaché à Progression (lot 4, étape 3) : mêmes quatre onglets ; Rang et Semaines y ramènent -->
+  <section class="view" id="v-body" data-view="body" aria-label="Progression : mesures et photos" hidden>
+    <header class="vh"><h1 class="vh-t" tabindex="-1">Progression</h1><p class="vh-s" id="bdSub"></p></header>
+    <div class="sub" role="tablist" aria-label="Catégories de la progression" data-sub="body">
+      <button type="button" role="tab" id="bt-rang" data-p="rang" data-go="progress" aria-controls="pp-rang" aria-selected="false" tabindex="-1">Rang</button>
+      <button type="button" role="tab" id="bt-semaines" data-p="semaines" data-go="progress" aria-controls="pp-semaines" aria-selected="false" tabindex="-1">Semaines</button>
       <button type="button" role="tab" id="bt-corps" data-p="corps" aria-controls="pp-corps" aria-selected="true">Mesures</button>
       <button type="button" role="tab" id="bt-photos" data-p="photos" aria-controls="pp-photos" aria-selected="false" tabindex="-1">Photos</button>
     </div>
@@ -338,7 +343,7 @@ setTimeout(function(){document.documentElement.classList.remove("boot");var s=do
   </section>
 
   <section class="view" id="v-sports" data-view="sports" aria-label="Sports" hidden>
-    <header class="vh"><h1 class="vh-t" tabindex="-1">Sports</h1><p class="vh-s" id="spSub"></p><button type="button" class="vh-act" id="spAdd" aria-label="Ajouter un sport"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Ajouter</span></button></header>
+    <header class="vh vh-sub sp-hd"><button type="button" class="vh-back" id="spUp" aria-label="Retour"><svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="vh-tx"><h1 class="vh-t" tabindex="-1">Sports</h1><p class="vh-s" id="spSub"></p></div><button type="button" class="vh-act" id="spAdd" aria-label="Ajouter un sport"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Ajouter</span></button></header>
     <div class="sp-course" id="spCourse"></div>
     <p class="pastnote" id="spPast" hidden><span>Tu consultes une semaine passée.</span><button type="button" id="spBack">Revenir à cette semaine</button></p>
     <h2 class="grp-t first" id="spWeekT">Cette semaine</h2>

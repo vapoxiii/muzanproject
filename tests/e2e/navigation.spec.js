@@ -173,7 +173,7 @@ test('catégories d’une partie : une à la fois, au toucher et au clavier', as
   const { context, page, errors } = await open(browser);
   await showView(page, 'progress');
   const tabs = page.locator('.sub[data-sub="progress"] [role="tab"]');
-  await expect(tabs).toHaveText(['Rang', 'Semaines']);
+  await expect(tabs).toHaveText(['Rang', 'Semaines', 'Mesures', 'Photos']);   // Mesures et Photos : le Corps (lot 4, étape 3)
   await expect(page.locator('#pp-rang')).toBeVisible();
   expect(await panels(page, 'progress').evaluateAll((ps) => ps.filter((p) => !p.hidden).map((p) => p.id))).toEqual(['pp-rang']);
   await showSub(page, 'progress', 'semaines');
@@ -182,18 +182,18 @@ test('catégories d’une partie : une à la fois, au toucher et au clavier', as
   await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
   await expect(tabs.nth(0)).toHaveAttribute('tabindex', '-1');
 
-  // Corps : mesures et photos ; clavier : flèche droite, Début, flèche gauche
+  // Corps, rangé sous Progression : mêmes quatre onglets ; clavier : flèche droite, flèche gauche, Fin
   await showView(page, 'body');
   const bt = page.locator('.sub[data-sub="body"] [role="tab"]');
-  await expect(bt).toHaveText(['Mesures', 'Photos']);
+  await expect(bt).toHaveText(['Rang', 'Semaines', 'Mesures', 'Photos']);
   await expect(page.locator('#pp-corps')).toBeVisible();
-  await bt.nth(0).focus();
+  await bt.nth(2).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#pp-photos')).toBeVisible();
-  await expect(bt.nth(1)).toBeFocused();
-  await page.keyboard.press('Home');
-  await expect(page.locator('#pp-corps')).toBeVisible();
+  await expect(bt.nth(3)).toBeFocused();
   await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#pp-corps')).toBeVisible();
+  await page.keyboard.press('End');
   await expect(page.locator('#pp-photos')).toBeVisible();
 
   // la catégorie choisie reste quand on repasse par l'accueil
