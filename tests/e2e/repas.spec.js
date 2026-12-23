@@ -82,7 +82,8 @@ test('ajouter un aliment : favoris et habitudes d’abord, recherche sans accent
   data.foodlog = JSON.stringify(log);
   const { context, page, errors } = await open(browser, { data });
   await page.click('#openpick');
-  const names = () => page.locator('#foodresults .frn').evaluateAll((els) => els.map((e) => e.firstChild.textContent));
+  // (les lignes de Mes aliments ; le catalogue, dessous depuis le lot catalogue, a sa propre section : catalogue.spec.js)
+  const names = () => page.locator('#foodresults .fr:not(.fr-cat) .frn').evaluateAll((els) => els.map((e) => e.firstChild.textContent));
   // les plus notés ces 30 jours d'abord (poulet et riz, deux fois hier), puis les autres habitudes et favoris
   const first = await names();
   expect(first.slice(0, 2)).toEqual(['Blanc de poulet', 'Riz cuit']);
@@ -95,7 +96,8 @@ test('ajouter un aliment : favoris et habitudes d’abord, recherche sans accent
   await page.fill('#foodsearch', 'poulet blanc');
   await expect.poll(names).toEqual(['Blanc de poulet']);
   await page.fill('#foodsearch', 'assiette');
-  await expect(page.locator('#foodresults')).toContainText('Aucun résultat');
+  await expect(page.locator('#foodresults > .none').first()).toHaveText('Rien dans Mes aliments.');
+  await expect.poll(names).toEqual([]);
   expect(errors).toEqual([]);
   await context.close();
 });

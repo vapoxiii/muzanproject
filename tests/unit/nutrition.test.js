@@ -103,6 +103,11 @@ describe('Mes aliments : recherche, ordre, retrait', () => {
     expect(N.matches('Blanc de poulet', 'poulet blanc')).toBe(true);
     expect(N.matches('Blanc de poulet', 'poulet rôti')).toBe(false);
     expect(N.matches('Riz cuit', '')).toBe(true);
+    expect(N.matches('Sushi ou maki', 'sushis')).toBe(true);
+    expect(N.matches('Gâteau au chocolat', 'gateaux')).toBe(true);
+    expect(N.matches('Riz cuit', 'riz cuits')).toBe(true);
+    expect(N.matches('Jus d’orange', 'jus')).toBe(true);
+    expect(N.matches('Riz cuit', 'pates')).toBe(false);
   });
   it('sans recherche : favoris et habitudes d’abord, puis les recettes, puis le reste ; ni repas IA ponctuel ni ancienne version', () => {
     const use = { f4: { n30: 6, total: 20 }, f6: { n30: 1, total: 9 } };
@@ -238,6 +243,28 @@ describe('un produit scanné en double (deux téléphones hors connexion)', () =
     expect(N.mergeScanned([...LIB, A, { ...B, id: 'c9', u: '150 g' }], LOG)).toBeNull();
     expect(N.mergeScanned([...LIB, A, { ...B, old: 1 }], LOG)).toBeNull();
     expect(N.mergeScanned(LIB, LOG)).toBeNull();
+  });
+  it('un aliment du catalogue Ciqual choisi sur les deux : réuni par son code Ciqual, jamais avec un code-barres', () => {
+    const X = { id: 'c1766000000001', n: 'Riz blanc, cuit', k: 130, p: 2.7, g: 28.6, l: 0.3, u: '100 g', ciq: '9100' };
+    const Y = { ...X, id: 'c1766000000002', fav: 1 };
+    const log = { '2026-10-21': [{ fid: X.id, q: 1 }, { fid: Y.id, q: 1.5 }] };
+    const r = N.mergeScanned([...LIB, X, Y], log);
+    expect(r.foodlib.find((f) => f.id === Y.id)).toMatchObject({ old: 1, of: X.id });
+    expect(r.foodlog).toEqual({ '2026-10-21': [{ fid: X.id, q: 2.5 }] });
+    expect(N.mergeScanned([...LIB, X, { ...Y, ciq: '9101' }], log)).toBeNull();
+    expect(N.mergeScanned([...LIB, { ...X, bc: '9100' }, { ...Y, bc: undefined }], log)).toBeNull();
+  });
+});
+
+describe('un aliment du catalogue Ciqual dans Mes aliments', () => {
+  const lib = [...LIB, { id: 'c5', n: 'Riz blanc, cuit', k: 130, p: 2.7, g: 28.6, l: 0.3, u: '100 g', ciq: '9100' },
+    { id: 'c6', n: 'Saumon', k: 205, p: 24, g: 0, l: 12, u: '100 g', ciq: '26036', old: 1 }];
+  it('retrouvé par son code Ciqual (pas une ancienne version) ; ses codes écartés du catalogue', () => {
+    expect(N.byCiqual(lib, '9100').id).toBe('c5');
+    expect(N.byCiqual(lib, 9100).id).toBe('c5');
+    expect(N.byCiqual(lib, '26036')).toBeNull();
+    expect(N.byCiqual(lib, '')).toBeNull();
+    expect([...N.ciqualCodes(lib)]).toEqual(['9100']);
   });
 });
 

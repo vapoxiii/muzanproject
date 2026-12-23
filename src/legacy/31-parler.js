@@ -43,6 +43,11 @@ function renChatCtx(){
     recettes:()=>recettes,
     frigo:()=>FRG.normaliser(sget('frigo')),
     ia:renIaCtx(),
+    // le catalogue Ciqual (34-catalogue.js) : Ren IA y cherche les aliments absents de Mes aliments ; un aliment
+    // du catalogue rejoint Mes aliments seulement quand le repas proposé est noté (même aliment qu'à la recherche)
+    catalogue:()=>CAT_DATA,
+    chargerCatalogue:()=>catReady(),
+    alimentCatalogue:(a)=>scanProductFood({ ciq:a.code, name:a.n, k:a.k, p:a.p==null?0:a.p, g:a.g, l:a.l }).id,
   };
 }
 function openRenChat(){ REN.openChat(renChatCtx()); }

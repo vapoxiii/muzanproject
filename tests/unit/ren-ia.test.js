@@ -6,6 +6,11 @@ import { renContexte, renHistorique } from '../../src/nutrition/ren-contexte.js'
 import { executer, proposerRepas, proposerMemoire } from '../../src/nutrition/ren-outils.js';
 import { converser, TOURS } from '../../src/nutrition/ren-tour.js';
 import { texteIa, raisonLocale } from '../../src/nutrition/parler.js';
+import { indexer } from '../../src/nutrition/catalogue.js';
+import { readFileSync } from 'node:fs';
+
+// le catalogue Ciqual (lot catalogue) : l'échantillon d'essai des tests
+const CAT = indexer(JSON.parse(readFileSync(new URL('../fixtures/ciqual-echantillon.json', import.meta.url), 'utf8')));
 
 const LIB = [
   { id: 'f1', n: 'Skyr nature', k: 95, p: 15, g: 6, l: 0.3, u: 'pot 150g' },
@@ -220,5 +225,59 @@ describe('un message à Ren IA, face à un faux serveur', () => {
     expect(raisonLocale('quota', { used: 10, limit: 10 })).toBe('tes 10 messages IA du jour sont utilisés');
     expect(raisonLocale('offline')).toBe('pas de réseau');
     expect(raisonLocale('busy')).toBe('l’IA est indisponible pour le moment');
+  });
+});
+
+describe('le catalogue Ciqual pour Ren IA (lot catalogue)', () => {
+  const avecCat = (o = {}) => ({ ...ctxDe(), catalogue: () => CAT, ...o });
+  it('chercher_aliment : Mes aliments d’abord, puis le catalogue (ciqual:…, pour 100 g), sans ce qui est déjà dans la liste', () => {
+    const r = JSON.parse(executer('chercher_aliment', { texte: 'riz' }, avecCat(), { now: NOW }));
+    expect(r.aliments[0]).toEqual({ id: 'f6', nom: 'Riz cuit', unite: '100 g', par_unite: { kcal: 130, proteines: 2.7, glucides: 28, lipides: 0.3 } });
+    expect(r.aliments.slice(1).map((a) => a.id)).toEqual(['ciqual:9100', 'ciqual:9230', 'ciqual:9101']);
+    expect(r.aliments[1]).toEqual({ id: 'ciqual:9100', nom: 'Riz blanc, cuit', unite: '100 g', par_unite: { kcal: 130, proteines: 2.7, glucides: 28.6, lipides: 0.3 }, catalogue: true });
+    expect(r.note).toMatch(/catalogue/);
+    const lib = [...LIB, { id: 'c7', n: 'Riz blanc, cuit', k: 130, p: 2.7, g: 28.6, l: 0.3, u: '100 g', ciq: '9100' }];
+    const ctx2 = avecCat({ day: () => ({ ...ctxDe().day(), foodlib: lib }) });
+    const r2 = JSON.parse(executer('chercher_aliment', { texte: 'riz' }, ctx2, { now: NOW }));
+    expect(r2.aliments.map((a) => a.id)).toEqual(['f6', 'c7', 'ciqual:9230', 'ciqual:9101']);
+  });
+  it('introuvable partout : aucune valeur ; sans catalogue lu, Mes aliments seulement', () => {
+    expect(JSON.parse(executer('chercher_aliment', { texte: 'kombucha' }, avecCat(), { now: NOW })).note).toMatch(/ne donne aucune valeur/);
+    const sans = JSON.parse(executer('chercher_aliment', { texte: 'sushi' }, ctxDe(), { now: NOW }));
+    expect(sans.aliments).toEqual([]);
+    expect(sans.note).toMatch(/catalogue n’a pas pu être lu/);
+  });
+  it('calculer : un aliment du catalogue compte pour 100 g ; inconnu du catalogue, il est signalé', () => {
+    const r = JSON.parse(executer('calculer', { aliments: [{ id: 'ciqual:25601', quantite: 2.5 }, { id: 'f4', quantite: 1 }, { id: 'ciqual:1', quantite: 1 }] }, avecCat(), { now: NOW }));
+    expect(r.lignes[0]).toEqual({ id: 'ciqual:25601', nom: 'Sushi ou maki aux produits de la mer', quantite: '250\u00a0g', kcal: 375, proteines: 15, glucides: 67.5, lipides: 5 });
+    expect(r.total.kcal).toBe(375 + 165);
+    expect(r.erreurs).toEqual([{ id: 'ciqual:1', raison: 'aliment absent du catalogue' }]);
+  });
+  it('proposer_repas : la ligne du catalogue garde son aliment, ajouté à Mes aliments seulement à « Noter »', () => {
+    const args = { titre: 'sushis et brocoli', creneau: 'din', jour: 'aujourdhui', aliments: [{ id: 'ciqual:25601', quantite: 2 }, { id: 'b1', quantite: 1 }], remarque: null };
+    const { option, sortie } = proposerRepas(args, avecCat());
+    expect(option.lignes[0]).toMatchObject({ fid: 'ciqual:25601', n: 'Sushi ou maki aux produits de la mer', q: 2, k: 300,
+      cat: { code: '25601', n: 'Sushi ou maki aux produits de la mer', k: 150, p: 6, g: 27, l: 2 } });
+    expect(option.lignes[1].cat).toBeUndefined();
+    expect(option.tot.k).toBe(300 + 34);
+    expect(sortie.ajoutes_a_mes_aliments_si_note).toEqual(['Sushi ou maki aux produits de la mer']);
+    // déjà dans Mes aliments (même code Ciqual) : c'est celui de la liste, rien à ajouter
+    const lib = [...LIB, { id: 'c8', n: 'Sushis', k: 150, p: 6, g: 27, l: 2, u: '100 g', ciq: '25601' }];
+    const p2 = proposerRepas(args, avecCat({ day: () => ({ ...ctxDe().day(), foodlib: lib }) }));
+    expect(p2.option.lignes[0]).toMatchObject({ fid: 'c8', n: 'Sushis' });
+    expect(p2.option.lignes[0].cat).toBeUndefined();
+    expect(p2.sortie.ajoutes_a_mes_aliments_si_note).toBeUndefined();
+  });
+  it('le catalogue est lu avant les outils qui s’en servent, une fois par aller-retour', async () => {
+    let lu = 0;
+    const ctx = avecCat({ chargerCatalogue: async () => { lu++; return CAT; } });
+    const appel1 = { ok: true, texte: '', tour: 'T1', quota: null, stop: null, appels: [{ id: 'c1', nom: 'chercher_aliment', args: { texte: 'sushi' } }],
+      suite: [{ type: 'function_call', call_id: 'c1', name: 'chercher_aliment', arguments: '{"texte":"sushi"}' }] };
+    const bodies = [];
+    const reps = [appel1, { ok: true, texte: 'Les sushis du catalogue : 150 kcal pour 100 g.', appels: [], suite: [], tour: 'T1', quota: null, stop: null }];
+    const r = await converser('Des sushis ce soir ?', ctx, { appel: async (b) => { bodies.push(b); return reps.shift(); }, now: NOW });
+    expect(r.texte).toMatch(/sushis/);
+    expect(lu).toBe(1);
+    expect(JSON.parse(bodies[1].etapes[1].output).aliments[0].id).toBe('ciqual:25601');
   });
 });

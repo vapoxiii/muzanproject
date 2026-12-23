@@ -40,6 +40,7 @@ export async function offlineThirdParties(context, baseUrl, { intro = false } = 
   await context.route('https://fonts.gstatic.com/**', (r) => r.abort());
   await context.route('https://cdn.jsdelivr.net/**', (r) => r.fulfill({ contentType: 'text/javascript', body: readFileSync(join(ROOT, 'public/vendor/quagga.min.js')) }));
   await context.route('https://world.openfoodfacts.org/**', (r) => r.abort());
+  await context.route('https://fr.openfoodfacts.org/**', (r) => r.abort());
   await context.route('https://api.anthropic.com/**', (r) => r.abort());
 }
 

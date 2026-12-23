@@ -654,9 +654,13 @@ export function openChat(ctx) {
     const m = all()[i];
     if (!m || !m.reco || m.fige || (m.reco.done && m.reco.done[j])) return;
     const o = m.reco.options[j]; if (!o) return;
+    // un aliment du catalogue Ciqual proposé par Ren IA rejoint Mes aliments maintenant, à la confirmation
+    // (le même que depuis la recherche ; déjà là, il est repris)
+    if (o.lignes.some((l) => l.cat) && !ctx.alimentCatalogue) return;
+    const items = o.lignes.map((l) => ({ fid: l.cat ? ctx.alimentCatalogue(l.cat) : l.fid, q: l.q }));
     const day = ctx.day();
     const slot = o.slot || m.reco.slot, demain = o.demain != null ? o.demain : m.reco.demain;
-    const plan = A.planAdd({ date: o.date || m.reco.date || day.date, items: o.lignes.map((l) => ({ fid: l.fid, q: l.q })), slot }, day.foodlib);
+    const plan = A.planAdd({ date: o.date || m.reco.date || day.date, items, slot }, day.foodlib);
     if (!plan.ok) return;
     ctx.add(plan);
     m.reco.done = { ...(m.reco.done || {}), [j]: true };

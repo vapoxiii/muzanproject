@@ -11,7 +11,7 @@ const aliments = {
   description: 'Aliments de Grind et leurs quantités, en unités de l’aliment (1,5 pour 150 g si l’unité est « 100 g »)',
   items: {
     type: 'object',
-    properties: { id: str('Identifiant de l’aliment dans Grind'), quantite: { type: 'number', description: 'Nombre d’unités de l’aliment' } },
+    properties: { id: str('Identifiant de l’aliment : celui de Mes aliments, ou ciqual:<code> pour un aliment du catalogue'), quantite: { type: 'number', description: 'Nombre d’unités de l’aliment' } },
     required: ['id', 'quantite'],
     additionalProperties: false,
   },
@@ -31,7 +31,7 @@ export const OUTILS = [
   },
   {
     type: 'function', name: 'chercher_aliment', strict: true,
-    description: 'Cherche dans Mes aliments : identifiant, nom, unité et valeurs par unité (kcal, protéines, glucides, lipides).',
+    description: 'Cherche dans Mes aliments, puis dans le catalogue Ciqual de l’Anses (aliments génériques, pour 100 g, identifiants ciqual:…) : identifiant, nom, unité et valeurs par unité (kcal, protéines, glucides, lipides).',
     parameters: objet({ texte: str('Le nom cherché, par exemple « poulet » ou « skyr »') }),
   },
   {
@@ -51,7 +51,7 @@ export const OUTILS = [
   },
   {
     type: 'function', name: 'proposer_repas', strict: true,
-    description: 'Montre un repas sur une carte, avec ses totaux calculés par Grind ; l’utilisateur le note dans son journal s’il le veut. Un appel par repas proposé.',
+    description: 'Montre un repas sur une carte, avec ses totaux calculés par Grind ; l’utilisateur le note dans son journal s’il le veut (un aliment du catalogue rejoint alors Mes aliments). Un appel par repas proposé.',
     parameters: objet({
       titre: str('Le nom du repas, court : « Dinde, riz et brocoli »'),
       creneau: { type: 'string', enum: ['pdj', 'dej', 'col', 'din'], description: 'Petit-déjeuner, déjeuner, collation ou dîner' },

@@ -114,12 +114,13 @@ export const isListed = (f) => !!f && !f.old && !String(f.id).startsWith('tmp');
 // Sans accents, sans majuscules, œ = oe : « oeuf » trouve « Œuf », « pates » trouve « Pâtes »
 export const fold = (s) => String(s ?? '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘ʼ`´]/g, "'");   // l’apostrophe du téléphone = '
-// Tous les mots cherchés sont dans le nom, dans n'importe quel ordre (« poulet blanc » → « Blanc de poulet »)
+// Tous les mots cherchés sont dans le nom, dans n'importe quel ordre (« poulet blanc » → « Blanc de poulet ») ;
+// un mot au pluriel trouve aussi le singulier (« sushis » → « Sushi », « gâteaux » → « Gâteau »)
 export function matches(name, query) {
   const words = fold(query).split(/[\s,;'’-]+/).filter(Boolean);
   if (!words.length) return true;
   const n = fold(name);
-  return words.every((w) => n.includes(w));
+  return words.every((w) => n.includes(w) || (w.length > 3 && /[sx]$/.test(w) && n.includes(w.slice(0, -1))));
 }
 // La liste du sélecteur. Sans recherche : favoris et habitudes d'abord (les plus notés en 30 jours, puis en tout),
 // puis les recettes, puis le reste dans l'ordre de Mes aliments. Avec une recherche : les noms qui commencent par
@@ -274,9 +275,21 @@ export function byBarcode(foodlib, code) {
   return all.slice().sort((a, b) => String(b.id).localeCompare(String(a.id)))[0];
 }
 
+// Un aliment du catalogue Ciqual déjà dans Mes aliments (son code Ciqual, ciq : src/nutrition/catalogue.js)
+export function byCiqual(foodlib, code) {
+  const c = String(code ?? '');
+  if (!c) return null;
+  return (foodlib || []).find((f) => f && !f.old && !f.rec && String(f.ciq ?? '') === c && unitAmount(f.u)) || null;
+}
+// Les codes Ciqual déjà dans Mes aliments : le catalogue ne les propose plus (ils sont dans la liste)
+export function ciqualCodes(foodlib) {
+  return new Set((foodlib || []).filter((f) => f && !f.old && f.ciq != null).map((f) => String(f.ciq)));
+}
+
 // ---- Un produit scanné en double ----
 // Le même code-barres scanné sur deux téléphones hors connexion donne deux aliments « pour 100 g » (ou
-// 100 ml), réunis par la synchronisation. Ils se fondent en un : on garde celui qui a ses glucides et
+// 100 ml), réunis par la synchronisation (de même pour un aliment du catalogue Ciqual choisi sur les deux, par
+// son code). Ils se fondent en un : on garde celui qui a ses glucides et
 // lipides, sinon le plus ancien (la même règle sur chaque téléphone, qui arrivent au même résultat).
 // L'autre est caché (old, of = celui qu'on garde), jamais effacé : ses jours gardent leurs calories ; s'il a
 // les mêmes valeurs, ses entrées passent sur celui qu'on garde (une seule ligne par jour). Favori gardé.
@@ -288,8 +301,9 @@ export function mergeScanned(foodlib, foodlog) {
   const lib = Array.isArray(foodlib) ? foodlib : [];
   const groups = new Map();
   for (const f of lib) {
-    if (!f || !isListed(f) || f.rec || !f.bc || !PER100.has(String(f.u).trim())) continue;
-    const k = String(f.bc).trim() + '|' + String(f.u).trim();
+    const src = !f ? '' : f.bc ? 'bc:' + String(f.bc).trim() : f.ciq != null && String(f.ciq).trim() ? 'ciq:' + String(f.ciq).trim() : '';
+    if (!src || !isListed(f) || f.rec || !PER100.has(String(f.u).trim())) continue;
+    const k = src + '|' + String(f.u).trim();
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(f);
   }

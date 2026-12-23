@@ -11,6 +11,7 @@ import { renContexte } from './ren-contexte.js';
 import { executer, proposerRepas, proposerMemoire, LECTURE } from './ren-outils.js';
 
 export const TOURS = 3;
+const CATALOGUE = new Set(['chercher_aliment', 'calculer', 'proposer_repas']);
 
 // deux propositions de mémoire dans la même réponse : réunies sur une seule carte
 function fusion(a, b) {
@@ -30,6 +31,8 @@ export async function converser(message, ctx, { historique = [], appel, now = Da
     if (r.texte) textes.push(r.texte);
     const appels = Array.isArray(r.appels) ? r.appels : [];
     if (!appels.length) break;
+    // le catalogue Ciqual, lu avant les outils qui s'en servent (une fois ; sans lui, Mes aliments seulement)
+    if (ctx.chargerCatalogue && appels.some((a) => CATALOGUE.has(a.nom))) { try { await ctx.chargerCatalogue(); } catch (e) { /* sans catalogue */ } }
     let lecture = false;
     const sorties = appels.map((a) => {
       let out;

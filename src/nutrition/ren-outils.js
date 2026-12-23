@@ -4,11 +4,15 @@
 //   proposition   proposer_repas → une idée de repas vérifiée par planAdd, avec les totaux de Grind, à noter
 //                 d'un geste ; proposer_memoire → ce qu'il faut retenir, préparé par la mémoire du lot 5 bis
 //                 (M.preparer) et montré sur la même carte, à confirmer
+// Le catalogue Ciqual (lot catalogue, src/nutrition/catalogue.js) : chercher_aliment y regarde après Mes aliments ;
+// ses aliments (identifiants ciqual:…) se calculent et se proposent comme les autres, pour 100 g, et ne rejoignent
+// Mes aliments que si l'utilisateur note le repas (ctx.alimentCatalogue, au moment de « Noter »).
 // Chaque outil rend aussi ce que le modèle apprend du résultat (sortie), pour la suite de sa réponse.
 
 import * as A from './assistant.js';
 import * as M from './memoire.js';
-import { SLOTS, isListed, pickerList, entryValues, qtyLabel, fold } from './journee.js';
+import { SLOTS, isListed, pickerList, entryValues, qtyLabel, fold, byCiqual, ciqualCodes } from './journee.js';
+import { chercher as chercherCatalogue } from './catalogue.js';
 import { perPart, searchRecipes, sortRecipes } from './recettes.js';
 import { nb } from './ren-contexte.js';
 
@@ -30,6 +34,26 @@ function decale(date, n) {
 const ecart = (a, b) => Math.round((Date.parse(a + 'T12:00:00') - Date.parse(b + 'T12:00:00')) / JOUR);
 const valeurs = (v) => ({ kcal: kc(v.k), proteines: Number(nb(v.p)), glucides: v.g == null ? null : Number(nb(v.g)), lipides: v.l == null ? null : Number(nb(v.l)) });
 const listed = (day) => (day.foodlib || []).filter(isListed);
+
+// ---- Le catalogue Ciqual ----
+export const CIQ = 'ciqual:';
+const catalogue = (ctx) => (ctx && ctx.catalogue ? ctx.catalogue() : null) || null;
+const virtuel = (a) => ({ id: CIQ + a.code, n: a.n, u: '100 g', k: a.k, p: a.p == null ? 0 : a.p, g: a.g, l: a.l, ciq: a.code });
+// Les aliments demandés, avec ceux du catalogue (ciqual:…) le temps du calcul ; un aliment du catalogue déjà dans
+// Mes aliments (même code Ciqual) compte pour celui de Mes aliments.
+function avecCatalogue(day, items, ctx) {
+  const lib = day.foodlib || [], cat = catalogue(ctx), extra = new Map();
+  const out = items.map((it) => {
+    const id = String((it && it.fid) || '');
+    if (!id.startsWith(CIQ)) return it;
+    const code = id.slice(CIQ.length), mine = byCiqual(lib, code);
+    if (mine) return { ...it, fid: mine.id };
+    const a = cat && cat.parCode && cat.parCode.get(code);
+    if (a) extra.set(id, virtuel(a));
+    return it;
+  });
+  return { items: out, lib: extra.size ? [...lib, ...extra.values()] : lib, extra };
+}
 
 // Les repas d'un jour, par créneau, avec les valeurs de Grind
 function repasDe(day, date) {
@@ -78,10 +102,18 @@ export function executer(nom, args, ctx, { now = Date.now() } = {}) {
       return str({ jours, frequents, note: 'Un jour à 0 kcal est un jour sans rien de noté.' });
     }
     if (nom === 'chercher_aliment') {
-      const t = net(a.texte, 60);
+      const t = net(a.texte, 60), cat = catalogue(ctx);
       const found = t ? pickerList(listed(day), t, (ctx.use && ctx.use()) || {}, 8) : [];
-      if (!found.length) return str({ aliments: [], note: 'Aucun aliment de ce nom dans Mes aliments : il ne peut pas être noté tant qu’il n’y est pas ajouté.' });
-      return str({ aliments: found.map((f) => ({ id: f.id, nom: f.n, unite: f.u || '1 portion', par_unite: valeurs(entryValues(f, 1)) })) });
+      const autres = t && cat ? chercherCatalogue(cat, t, { max: 6, exclure: ciqualCodes(day.foodlib) }) : [];
+      const aliments = [
+        ...found.map((f) => ({ id: f.id, nom: f.n, unite: f.u || '1 portion', par_unite: valeurs(entryValues(f, 1)) })),
+        ...autres.map((x) => ({ id: CIQ + x.code, nom: x.n, unite: '100 g', par_unite: valeurs(virtuel(x)), catalogue: true })),
+      ];
+      if (!aliments.length) {
+        return str({ aliments: [], note: cat ? 'Introuvable dans Mes aliments et dans le catalogue Ciqual : ne donne aucune valeur ; propose de le créer dans Mes aliments.'
+          : 'Aucun aliment de ce nom dans Mes aliments (le catalogue n’a pas pu être lu) : ne donne aucune valeur.' });
+      }
+      return str({ aliments, ...(autres.length ? { note: 'catalogue : aliment générique de la table Ciqual de l’Anses, pas encore dans Mes aliments ; il s’y ajoute si l’utilisateur note le repas.' } : {}) });
     }
     if (nom === 'chercher_recette') {
       const recs = ((ctx.recettes ? ctx.recettes() : []) || []).filter((r) => r && r.id);
@@ -109,11 +141,12 @@ export function executer(nom, args, ctx, { now = Date.now() } = {}) {
     if (nom === 'calculer') {
       const items = Array.isArray(a.aliments) ? a.aliments.slice(0, 20).map((x) => ({ fid: x && x.id, q: x && x.quantite })) : [];
       if (!items.length) return str({ erreur: 'aucun aliment' });
-      const p = A.planAdd({ date: day.date, items }, day.foodlib);
+      const x = avecCatalogue(day, items, ctx);
+      const p = A.planAdd({ date: day.date, items: x.items }, x.lib);
       return str({
         lignes: p.lines.map((l) => ({ id: l.fid, nom: l.n, quantite: l.label, kcal: l.k, proteines: l.p, glucides: l.g, lipides: l.l })),
         total: { kcal: p.totals.k, proteines: p.totals.p, glucides: p.totals.g, lipides: p.totals.l },
-        erreurs: erreursDe(p, day),
+        erreurs: erreursDe(p, day, x.lib),
       });
     }
   } catch (e) {
@@ -121,11 +154,12 @@ export function executer(nom, args, ctx, { now = Date.now() } = {}) {
   }
   return str({ erreur: 'outil inconnu' });
 }
-function erreursDe(p, day) {
+function erreursDe(p, day, lib = day.foodlib) {
   return p.errors.filter((e) => e !== 'vide').map((e) => {
-    const [k, id] = e.split(':');
-    const f = (day.foodlib || []).find((x) => x && x.id === id);
-    return { id: id || null, raison: k === 'aliment' ? 'aliment absent de Mes aliments' : k === 'quantite' ? `quantité impossible pour ${f ? f.n : id}` : 'demande invalide' };
+    const i = e.indexOf(':'), k = i < 0 ? e : e.slice(0, i), id = i < 0 ? '' : e.slice(i + 1);
+    const f = (lib || []).find((x) => x && x.id === id);
+    const absent = String(id).startsWith(CIQ) ? 'aliment absent du catalogue' : 'aliment absent de Mes aliments';
+    return { id: id || null, raison: k === 'aliment' ? absent : k === 'quantite' ? `quantité impossible pour ${f ? f.n : id}` : 'demande invalide' };
   });
 }
 
@@ -140,15 +174,19 @@ export function proposerRepas(args, ctx) {
   const date = demain ? decale(day.date, 1) : day.date;
   const items = Array.isArray(a.aliments) ? a.aliments.slice(0, 12).map((x) => ({ fid: x && x.id, q: x && x.quantite })) : [];
   if (!slot || !items.length) return { option: null, sortie: { affiche: false, erreurs: [{ raison: 'créneau et aliments attendus' }] } };
-  const p = A.planAdd({ date, items, slot }, day.foodlib);
-  if (!p.ok) return { option: null, sortie: { affiche: false, erreurs: erreursDe(p, day) } };
+  const x = avecCatalogue(day, items, ctx);
+  const p = A.planAdd({ date, items: x.items, slot }, x.lib);
+  if (!p.ok) return { option: null, sortie: { affiche: false, erreurs: erreursDe(p, day, x.lib) } };
+  // une ligne du catalogue garde son aliment : il rejoint Mes aliments au moment de « Noter »
+  const lignes = p.lines.map((l) => { const v = x.extra.get(l.fid); return v ? { ...l, cat: { code: v.ciq, n: v.n, k: v.k, p: v.p, g: v.g, l: v.l } } : l; });
+  const nouveaux = lignes.filter((l) => l.cat).map((l) => l.n);
   const option = {
-    titre: cap(net(a.titre, 70)) || 'Repas proposé', type: 'ia', lignes: p.lines,
+    titre: cap(net(a.titre, 70)) || 'Repas proposé', type: 'ia', lignes,
     tot: { ...p.totals, incomplet: p.lines.some((l) => l.g == null || l.l == null) },
     pourquoi: a.remarque ? [cap(net(a.remarque, 140))] : [], slot, date, demain,
   };
   return { option, sortie: { affiche: true, total: { kcal: p.totals.k, proteines: p.totals.p, glucides: p.totals.g, lipides: p.totals.l },
-    lignes: p.lines.map((l) => `${l.n} ${l.label}`) } };
+    lignes: p.lines.map((l) => `${l.n} ${l.label}`), ...(nouveaux.length ? { ajoutes_a_mes_aliments_si_note: nouveaux } : {}) } };
 }
 
 // ---- Ce qu'il faut retenir : dans la forme de la mémoire du lot 5 bis ----
