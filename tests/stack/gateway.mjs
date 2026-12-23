@@ -13,6 +13,8 @@ import { createAiHandler, anthropicCaller } from '../../supabase/functions/ai/ha
 import { PLATE } from '../fixtures/ai-plate.js';
 import { createAccountHandler } from '../../supabase/functions/account/handler.js';
 import { createAvatarHandler, openaiImageCaller, openaiAnalysisCaller } from '../../supabase/functions/avatar/handler.js';
+import { createRenHandler } from '../../supabase/functions/ren/handler.js';
+import { responsesCaller } from '../../supabase/functions/_shared/openai.js';
 import { readFileSync } from 'node:fs';
 import { makeDeps } from '../../supabase/functions/_shared/supabase-deps.js';
 import { freshDatabase } from './db.js';
@@ -78,7 +80,10 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
 
   const state = { outbox: new Map(), refresh: new Map(), anthropic: { mode: 'ok', calls: 0, last: null }, openai: { mode: 'ok', delay: 0, calls: 0, last: null,
     // lecture de la carrure (API Responses) : ok (corps visible), hidden (pas visible), down (erreur)
-    analysis: { mode: 'ok', calls: 0, last: null, answer: { body_visible: true, body_fat: 'some_extra_fat', muscle: 'average', features: 'narrow shoulders, belly mostly low' } } } };
+    analysis: { mode: 'ok', calls: 0, last: null, answer: { body_visible: true, body_fat: 'some_extra_fat', muscle: 'average', features: 'narrow shoulders, belly mostly low' } },
+    // Ren IA (API Responses avec outils) : une file de réponses ({ texte, appels: [{ nom, args }], erreur, incomplete }),
+    // puis la réponse par défaut ; bodies : les demandes reçues, pour vérifier ce qui part
+    ren: { queue: [], calls: 0, bodies: [], defaut: { texte: 'Réponse de test de Ren IA.' } } } };
   const anonKey = signJWT({ role: 'anon', iss: 'supabase-local', iat: 1700000000, exp: 4000000000 });
   const serviceKey = signJWT({ role: 'service_role', iss: 'supabase-local', iat: 1700000000, exp: 4000000000 });
 
@@ -126,7 +131,7 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
     const text = /OK\.?$/.test(prompt) ? 'OK' : JSON.stringify(photo ? PLATE : MEAL);
     return new Response(JSON.stringify({ content: [{ type: 'text', text }], stop_reason: 'end_turn' }), { status: 200 });
   };
-  let aiHandler, accountHandler, avatarHandler;
+  let aiHandler, accountHandler, avatarHandler, renHandler;
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -244,11 +249,11 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
       }
 
       // ---------- Fonctions ----------
-      if (p === '/functions/v1/ai' || p === '/functions/v1/account' || p === '/functions/v1/avatar') {
+      if (p === '/functions/v1/ai' || p === '/functions/v1/account' || p === '/functions/v1/avatar' || p === '/functions/v1/ren') {
         const body = await readBody(req);
         const headers = new Headers(); for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
         const fr = new Request(base + p, { method: req.method, headers, body: req.method === 'POST' ? body : undefined });
-        const r = await (p.endsWith('/ai') ? aiHandler : p.endsWith('/avatar') ? avatarHandler : accountHandler)(fr);
+        const r = await (p.endsWith('/ai') ? aiHandler : p.endsWith('/avatar') ? avatarHandler : p.endsWith('/ren') ? renHandler : accountHandler)(fr);
         const hh = {}; r.headers.forEach((v, k) => { hh[k] = v; });
         res.writeHead(r.status, hh);
         res.end(Buffer.from(await r.arrayBuffer()));
@@ -300,6 +305,22 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
   // OpenAI simulé : lit la vraie requête multipart et renvoie un dessin de test (fond transparent)
   const drawing = readFileSync(new URL('../fixtures/perso-dessin.webp', import.meta.url)).toString('base64');
   const fakeOpenAI = async (url, init) => {
+    // Ren IA : une demande avec des outils
+    if (/\/v1\/responses$/.test(url) && JSON.parse(init.body).tools) {
+      const b = JSON.parse(init.body), R = state.openai.ren;
+      R.calls++;
+      R.bodies.push({ model: b.model, store: b.store, include: b.include, effort: b.reasoning && b.reasoning.effort, tools: b.tools.map((t) => t.name),
+        safety: b.safety_identifier, roles: b.input.map((i) => i.role || i.type), consignes: String(b.input[0].content).slice(0, 60),
+        contexte: String(b.input[1].content), message: (b.input.filter((i) => i.role === 'user').pop() || {}).content,
+        sorties: b.input.filter((i) => i.type === 'function_call_output').map((i) => ({ call_id: i.call_id, output: JSON.parse(i.output) })) });
+      const rep = R.queue.length ? R.queue.shift() : R.defaut;
+      if (rep.erreur) return new Response(JSON.stringify({ error: { message: rep.erreur.message || 'erreur', code: rep.erreur.code || null } }), { status: rep.erreur.status || 500 });
+      const n = R.calls, output = [{ type: 'reasoning', id: 'rs_' + n, summary: [], encrypted_content: 'chiffre-' + n }];
+      if (rep.texte) output.push({ type: 'message', id: 'msg_' + n, content: [{ type: 'output_text', text: rep.texte }] });
+      (rep.appels || []).forEach((a, i) => output.push({ type: 'function_call', id: 'fc_' + n + '_' + i, call_id: 'call_' + n + '_' + i, name: a.nom, arguments: JSON.stringify(a.args) }));
+      return new Response(JSON.stringify({ status: rep.incomplete ? 'incomplete' : 'completed', ...(rep.incomplete ? { incomplete_details: { reason: rep.incomplete } } : {}),
+        output, usage: { input_tokens: 5000, input_tokens_details: { cached_tokens: 3000 }, output_tokens: 150, output_tokens_details: { reasoning_tokens: 50 } } }), { status: 200 });
+    }
     if (/\/v1\/responses$/.test(url)) {
       const a = state.openai.analysis, b = JSON.parse(init.body);
       a.calls++;
@@ -320,6 +341,8 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
     if (o.mode === 'down') return new Response('{}', { status: 502 });
     return new Response(JSON.stringify({ data: Array.from({ length: o.last.n }, () => ({ b64_json: drawing })) }), { status: 200 });
   };
+  renHandler = createRenHandler({ getUser: deps.getUser, consume: deps.renConsume, cont: deps.renContinue, tokens: deps.renTokens, refund: deps.renRefund,
+    refundCapped: deps.renRefundCapped, callModel: responsesCaller('cle-openai-serveur', 'http://openai.invalid', fakeOpenAI), allowedOrigins: ['*'] });
   avatarHandler = createAvatarHandler({ getUser: deps.getUser, consume: deps.avatarConsume, refund: deps.avatarRefund, callImage: openaiImageCaller('cle-openai-serveur', 'http://openai.invalid', fakeOpenAI),
     callAnalysis: openaiAnalysisCaller('cle-openai-serveur', 'http://openai.invalid', fakeOpenAI), allowedOrigins: ['*'] });
 

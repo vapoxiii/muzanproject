@@ -117,6 +117,13 @@ export function setAccountQuota(q) {
   emitInfo();
 }
 
+// Messages à Ren IA aujourd'hui (renvoyés par la fonction « ren »)
+export function setRenQuota(q) {
+  if (!q) return;
+  auth.account = { ...(auth.account || {}), plan: q.plan ?? auth.account?.plan, ren_used: q.used, ren_limit: q.limit };
+  emitInfo();
+}
+
 // Dessins du personnage ce mois-ci (renvoyés par la fonction « avatar »)
 export function setAvatarQuota(q) {
   if (!q) return;

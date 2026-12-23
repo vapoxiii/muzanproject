@@ -33,6 +33,31 @@ export function makeDeps(admin) {
       const { error } = await admin.rpc('avatar_refund', { p_user: userId, p_month: month });
       if (error) throw new Error(error.message);
     },
+    // Ren IA : messages par jour, allers-retours d'outils d'un même message, jetons, remboursements
+    async renConsume(userId) {
+      const { data, error } = await admin.rpc('ren_consume', { p_user: userId });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    async renContinue(userId, turn, max) {
+      const { data, error } = await admin.rpc('ren_continue', { p_user: userId, p_turn: turn, p_max: max });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    async renTokens(userId, day, tin, tout) {
+      const { error } = await admin.rpc('ren_tokens', { p_user: userId, p_day: day, p_in: tin, p_out: tout });
+      if (error) throw new Error(error.message);
+    },
+    async renRefund(userId, turn) {
+      const { data, error } = await admin.rpc('ren_refund', { p_user: userId, p_turn: turn });
+      if (error) throw new Error(error.message);
+      return data === true;
+    },
+    async renRefundCapped(userId, turn, cap) {
+      const { data, error } = await admin.rpc('ren_refund_capped', { p_user: userId, p_turn: turn, p_cap: cap });
+      if (error) throw new Error(error.message);
+      return data === true;
+    },
     async removeUserFiles(userId) {
       const bucket = admin.storage.from('photos');
       for (let round = 0; round < 50; round++) {

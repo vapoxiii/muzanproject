@@ -36,7 +36,9 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
 1. **Projet** : sur supabase.com, *New project*, région **Europe (Paris ou Francfort)**.
 2. **Base** : *SQL Editor* → colle le contenu de `supabase/migrations/20261026120000_comptes_synchro_ia.sql` → *Run*,
    puis, dans une nouvelle requête, celui de `supabase/migrations/20261118120000_social.sql` (le Social) → *Run*,
-   puis celui de `supabase/migrations/20261210120000_personnage.sql` (dessins du personnage) → *Run*.
+   puis celui de `supabase/migrations/20261210120000_personnage.sql` (dessins du personnage) → *Run*,
+   puis `supabase/migrations/20261223120000_ia_remboursement.sql` (analyses rendues) et
+   `supabase/migrations/20261223180000_ren_ia.sql` (Ren IA : messages par jour) → *Run*.
    Les scripts peuvent être rejoués sans risque. Le Social déjà en place avec seulement le premier script :
    lance juste le second.
 3. **Connexion par code** : *Authentication → Emails → Templates*. Dans **Magic Link** et dans
@@ -49,7 +51,7 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
    ```
 
    Garde la longueur du code à 6 chiffres (*Authentication → Providers → Email*).
-4. **Fonctions serveur** (IA des repas, suppression de compte, personnage dessiné), avec la CLI Supabase :
+4. **Fonctions serveur** (IA des repas, suppression de compte, personnage dessiné, Ren IA), avec la CLI Supabase :
 
    ```sh
    npx supabase login
@@ -63,7 +65,9 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
    un fond transparent) ; l'organisation OpenAI doit être **vérifiée** pour ses modèles d'image
    (*Settings → Organization → General*). Réglages facultatifs : `AVATAR_MODEL`, `AVATAR_QUALITY`
    (`low`, `medium` par défaut, `high`), `AVATAR_ANALYSIS_MODEL` (`gpt-6.2-sol` par défaut : lit la
-   carrure sur la photo avant le dessin).
+   carrure sur la photo avant le dessin). Ren IA (fonction `ren`) utilise la même clé `OPENAI_API_KEY` ;
+   réglages facultatifs : `REN_MODEL` (`gpt-6-luna` par défaut), `REN_EFFORT` (`low` par défaut),
+   `OPENAI_BASE_URL` (`https://eu.api.openai.com` pour un projet OpenAI en Europe).
 5. **Brancher l’app** : *Project Settings → API* → URL du projet et clé *anon* (ou *publishable*).
    Sur GitHub : *Settings → Secrets and variables → Actions → Variables* :
    `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`. Relance le workflow. Le bloc **Compte** apparaît
@@ -146,7 +150,7 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   le bilan, la part de chaque repas, l’activité comptée, les valeurs d’un aliment de *Mes aliments*
   (« combien de protéines dans 200 g de poulet ? »). « J’ai mangé 200 g de poulet et 150 g de riz » : l’ajout est montré et chiffré,
   puis noté seulement après *Ajouter*. Un aliment inconnu se crée, ou se décrit à l’analyse IA
-  existante. Aucun appel à l’IA ; l’historique (20 messages) reste sur le téléphone, sans synchronisation.
+  existante. Sans Ren IA (ci-dessous), aucun appel à l’IA ; l’historique (20 messages) reste sur le téléphone, sans synchronisation.
 - **La mémoire alimentaire de Ren** (lot 5 bis, sans IA) : « J’aime le poulet, je n’aime pas les champignons, je
   cuisine rarement plus de 20 minutes », « j’ai du riz, des œufs et du thon chez moi » : Ren montre ce qu’il a
   compris dans une carte *À retenir*, et ne l’enregistre qu’après *Retenir*. Une phrase incertaine devient une
@@ -163,6 +167,20 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   mêmes stocks (*Épuisé*, *J’en ai*) ; une recette peut avoir un temps de préparation. Clé `memoire`,
   synchronisée avec le compte ; calculs dans `src/nutrition/memoire.js` et `conseil.js`, écrans dans
   `parler.js` et `memoire-vue.js`.
+- **Ren IA** (chantier 6, lot 6.1) : avec un compte, Ren propose une fois, par téléphone, de répondre avec une IA
+  (un modèle d’OpenAI, `gpt-6-luna` ; carte de consentement : ce qui part, ce qui ne part jamais, les 30 jours de
+  conservation chez OpenAI). Activé, chaque message part à la fonction serveur `ren` avec un contexte compact de la
+  journée (objectifs, restes, repas du jour, mémoire confirmée, ce qu’il y a chez soi, 40 aliments habituels avec
+  leurs valeurs, recettes) et les 10 derniers échanges ; jamais le poids, les mesures, les photos, l’e-mail ni le
+  prénom. Les consignes de Ren et ses outils sont écrits sur le serveur. Le modèle lit les données par des outils
+  exécutés sur le téléphone (`journee`, `historique`, `chercher_aliment`, `chercher_recette`, `frigo`, `calculer`,
+  3 allers-retours au plus) et propose sur des cartes : un repas (valeurs calculées par Grind, noté d’un geste,
+  *Noter au dîner*), ce qu’il faut retenir (la carte du lot 5 bis). Rien n’est écrit sans confirmation. Quota à
+  part des analyses : 10, 50 ou 150 messages par jour (Gratuit, Pro, Pro+), 6 par minute au plus, un plafond de
+  jetons ; un message raté est rendu. Sans réseau, quota atteint ou IA en panne, Ren répond sans IA et l’écrit sous
+  la réponse (« Réponse locale, sans IA · … ») ; *Répondre sans IA*, en bas de l’écran, coupe l’IA. Le choix reste
+  sur le téléphone (clé `ren:ia`). Code : `supabase/functions/ren/` (fonction, consignes, outils),
+  `src/core/ren-ia.js` (appel), `src/nutrition/ren-contexte.js`, `ren-outils.js`, `ren-tour.js`.
 - **Jamais envoyé** au serveur ni mis dans les sauvegardes : la clé IA personnelle.
 - **Programme** : *Training → Programme* (ou *Profil → Programme → Modifier*). Séances, jours (un jour =
   une activité), exercices de la bibliothèque (recherche, y compris par portion : « longue portion » ;

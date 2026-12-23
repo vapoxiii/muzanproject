@@ -1,11 +1,14 @@
-// « Parler à Ren » : l'assistant de la Nutrition, sans IA (lot 5, puis lot 5 bis : la mémoire alimentaire).
-// Ren répond avec ce que Grind sait déjà : ce qu'il reste (calories, protéines, glucides, lipides), le bilan
-// du jour, l'activité comptée, les valeurs d'un aliment de Mes aliments. Il note ce qu'on lui dit avoir mangé,
-// une fois l'ajout confirmé. Il retient, après confirmation, les goûts, les habitudes et ce qu'il y a chez soi
-// (src/nutrition/memoire.js), et propose des repas avec (src/nutrition/conseil.js) ; dans la conversation, il
-// tient compte de ce qu'on vient de lui dire (« je n'ai pas de poulet ») sans tout recommencer.
-// Rien ne part à l'IA : un aliment qu'il ne connaît pas passe, au choix, par « Décrire un repas » (l'analyse
-// existante) ou par la création d'un aliment. Les chiffres viennent de src/nutrition/assistant.js.
+// « Parler à Ren » : l'assistant de la Nutrition. Deux façons de répondre, toujours distinguées à l'écran :
+//   Ren IA (chantier 6) : avec un compte connecté et le consentement donné, chaque message part au modèle par la
+//     fonction serveur « ren » (src/nutrition/ren-tour.js) ; le modèle lit la journée par des outils exécutés ici
+//     et propose des repas ou ce qu'il faut retenir sur des cartes, que l'utilisateur confirme ou non.
+//   Sans IA (lot 5, lot 5 bis) : Ren répond avec ce que Grind sait déjà — ce qu'il reste (calories, protéines,
+//     glucides, lipides), le bilan du jour, l'activité comptée, les valeurs d'un aliment de Mes aliments ; il note ce
+//     qu'on lui dit avoir mangé une fois l'ajout confirmé ; il retient, après confirmation, les goûts, les habitudes
+//     et ce qu'il y a chez soi (src/nutrition/memoire.js), et propose des repas avec (src/nutrition/conseil.js).
+//     C'est aussi le secours de Ren IA (hors ligne, quota atteint, panne) : chaque réponse porte alors « Réponse
+//     locale, sans IA ».
+// Les chiffres viennent toujours de Grind (src/nutrition/assistant.js), jamais du modèle.
 // L'historique (20 messages) reste sur le téléphone, sans synchronisation ; la mémoire suit le compte.
 //
 // ctx, fourni par l'app (src/legacy/31-parler.js) :
@@ -19,6 +22,8 @@
 //   load(), save(l)  → l'historique
 //   memo(), setMemo(m) → la mémoire alimentaire (clé « memoire »)
 //   recettes()       → le livre de recettes ; frigo() → l'état du frigo (FRG.normaliser)
+//   ia               → Ren IA (facultatif) : etat() local|compte|consent|off|ok, activer(), desactiver(),
+//                      appel(body) (src/core/ren-ia.js), quota() { used, limit } ou null, connecter()
 //   now()            → l'heure (facultatif ; les tests la fixent)
 
 import * as A from './assistant.js';
@@ -27,6 +32,8 @@ import * as C from './conseil.js';
 import { SLOTS, fold, slotOfTime, isListed } from './journee.js';
 import { esc, el, ICON, openLayer, REDUCED } from '../training/ui/dom.js';
 import { openMemoire } from './memoire-vue.js';
+import { converser } from './ren-tour.js';
+import { renHistorique } from './ren-contexte.js';
 
 export { applyPlan } from './assistant.js';
 export * as MEM from './memoire.js';
@@ -60,6 +67,8 @@ export const SUGGESTIONS = [
   { t: 'Comment se répartissent mes repas\u00a0?' },
   { t: 'Qu’as-tu remarqué\u00a0?' },
 ];
+// l'invitation à Ren IA, au-dessus de la carte de consentement
+const INVITE_IA = 'Envie que je te réponde avec l’IA ? Je comprendrai tes demandes librement, je raisonnerai sur ta journée et je te proposerai des repas avec tes aliments.';
 const CAN = 'Je réponds sur ta journée : ce qu’il te reste, le bilan, la part de chaque repas, l’activité comptée, les valeurs d’un aliment de ta liste. Je note ce que tu me dis avoir mangé. Dis-moi aussi ce que tu aimes et ce que tu as chez toi : je le retiens si tu me le confirmes, et je te propose des repas avec.';
 
 // ---- Ce que répond Ren : un message { t, card?, plan?, acts?, mem?, reco?, trends?, open? }, sans IA ----
@@ -375,12 +384,14 @@ function memHtml(m, i) {
 }
 // les repas proposés : chacun se note d'un geste dans le bon créneau
 function recoHtml(m, i) {
-  const r = m.reco, au = AU(r.slot, r.demain);
+  const r = m.reco;
   return r.options.map((o, j) => {
+    // une idée de Ren IA porte son propre créneau (et son jour) ; les idées sans IA, celui de la demande
+    const au = AU(o.slot || r.slot, o.demain != null ? o.demain : r.demain);
     const full = !o.tot.incomplet;
     const rows = o.lignes.map((l) => `<li><span class="rn-pn">${esc(l.n)}</span><span class="rn-pq num">${esc(l.label)}</span><span class="rn-pk num">${nf(l.k)}\u00a0kcal</span></li>`).join('');
     const why = (o.pourquoi || []).length ? `<p class="rn-why">${o.pourquoi.map((x) => esc(fr(x))).join(' · ')}</p>` : '';
-    const kind = o.type === 'recette' ? 'Recette' : o.type === 'habituel' ? 'Ton repas habituel' : 'Avec ce que tu as';
+    const kind = o.type === 'ia' ? 'Valeurs calculées par Grind' : o.type === 'recette' ? 'Recette' : o.type === 'habituel' ? 'Ton repas habituel' : 'Avec ce que tu as';
     const done = r.done && r.done[j];
     const foot = done ? `<p class="rn-pst done">Noté ${esc(au)}</p>` : m.fige ? '' : `<div class="rn-btns"><button type="button" class="tr-btn ghost" data-rc="rnote" data-i="${i}" data-o="${j}">Noter ${esc(au)}</button></div>`;
     return `<div class="rn-card rn-reco"><p class="rn-pt">Idée ${j + 1} · ${kind}</p><p class="rn-rt">${esc(o.titre)}</p><ul class="rn-pl">${rows}</ul>
@@ -395,6 +406,30 @@ function trendsHtml(m, i) {
         : x.action && x.action.reco ? `<div class="rn-btns"><button type="button" class="tr-btn ghost" data-rc="tno" data-i="${i}" data-o="${j}">Ignorer</button><button type="button" class="tr-btn" data-rc="treco" data-i="${i}" data-o="${j}">Me proposer un repas</button></div>` : '';
     return `<div class="rn-card rn-tend"><p class="rn-pt">Observé dans ton journal</p><p class="rn-tt">${esc(fr(x.texte))}</p>${x.propose ? `<p class="rn-why">${esc(fr(x.propose))}</p>` : ''}${acts}</div>`;
   }).join('');
+}
+// Le texte de Ren IA : des paragraphes, des retours à la ligne, le gras du modèle ; tout le reste est échappé
+export function texteIa(t) {
+  return '<div class="rch-t">' + String(t || '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
+    .map((p) => `<p>${esc(fr(p)).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</p>`).join('') + '</div>';
+}
+// Pourquoi Ren répond sans IA alors que Ren IA est activé : une ligne sous la réponse
+export function raisonLocale(err, quota) {
+  if (err === 'quota') return quota && quota.limit ? `tes ${quota.limit} messages IA du jour sont utilisés` : 'tes messages IA du jour sont utilisés';
+  if (err === 'rate') return 'trop de messages en une minute';
+  if (err === 'tokens') return 'limite du jour atteinte';
+  if (err === 'offline') return 'pas de réseau';
+  if (err === 'timeout') return 'l’IA a mis trop de temps';
+  if (err === 'session' || err === 'compte') return 'reconnecte-toi pour retrouver l’IA';
+  return 'l’IA est indisponible pour le moment';
+}
+// La carte de consentement de Ren IA : ce qui part chez OpenAI, ce qui n'y part jamais
+function consentHtml(m, i, coach) {
+  const foot = m.cstate === 'ask' && !m.fige
+    ? `<div class="rn-btns"><button type="button" class="tr-btn ghost" data-rc="iano" data-i="${i}">Rester sans IA</button><button type="button" class="tr-btn" data-rc="iaok" data-i="${i}">Activer ${esc(coach)} IA</button></div>`
+    : `<p class="rn-pst${m.cstate === 'done' ? ' done' : ''}">${m.cstate === 'done' ? 'Activé' : 'Sans IA'}</p>`;
+  return `<div class="rn-card rn-ia"><p class="rn-pt">${esc(coach)} IA</p>
+    <p class="rn-tt">${esc(fr(`Je peux te répondre avec une IA : un modèle d’OpenAI, aux États-Unis. Pour cela, tes messages et un résumé de ta journée (objectifs, repas, préférences, ce que tu as chez toi) lui sont envoyés.`))}</p>
+    <p class="rn-why">${esc(fr('Jamais ton poids, tes mesures, tes photos ni ton e-mail. OpenAI peut garder ces échanges jusqu’à 30 jours pour lutter contre les abus ; ils ne servent pas à entraîner ses modèles. Rien n’est noté sans ton accord.'))}</p>${foot}</div>`;
 }
 const CHAT_IC = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18.5 3.5 21l4-1.4A9 9 0 1 0 5 18.5z"/></svg>';
 const SEND_IC = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>';
@@ -414,6 +449,10 @@ export function openChat(ctx) {
   const sess = [];
   const all = () => hist.concat(sess);
   const memo = () => (ctx.memo ? ctx.memo() : M.vide());
+  // Ren IA : l'état se relit à chaque fois (connexion, consentement) ; busy pendant une réponse de l'IA
+  const ia = ctx.ia || null;
+  const etat = () => { try { return ia ? ia.etat() : 'local'; } catch (e) { return 'local'; } };
+  let busy = false;
   const node = el(`<div class="pe rch">
     <div class="pe-top"><button type="button" class="pe-back" data-rc="close">${ICON.back}<span>Nutrition</span></button>
       <span class="rch-who">${face ? `<img src="${esc(face)}" alt="">` : ''}<b>${esc(coach.name)}</b></span>
@@ -422,14 +461,26 @@ export function openChat(ctx) {
     <div class="rch-foot">
       <div class="rch-sug" role="group" aria-label="Suggestions">${SUGGESTIONS.map((x, i) => `<button type="button" class="rch-chip" data-s="${i}">${esc(x.t)}</button>`).join('')}</div>
       <form class="rch-in" autocomplete="off"><label class="rch-lbl" for="rchIn">Ton message à ${esc(coach.name)}</label>
-        <input id="rchIn" type="text" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" maxlength="300" placeholder="Demande à ${esc(coach.name)}…">
+        <input id="rchIn" type="text" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" maxlength="1000" placeholder="Demande à ${esc(coach.name)}…">
         <button type="submit" class="rch-send" aria-label="Envoyer" disabled>${SEND_IC}</button></form>
-      <p class="rch-note">Sans IA : ${esc(coach.name)} répond avec ta journée et ce que tu lui as appris.</p>
+      <p class="rch-note"></p>
     </div></div>`);
   const list = node.querySelector('.rch-list'), form = node.querySelector('form'), input = node.querySelector('input'), send = node.querySelector('.rch-send');
   const badge = node.querySelector('.rch-n');
   const drawBadge = () => { const n = memCount(memo(), now()); badge.hidden = !n; badge.textContent = n; };
   drawBadge();
+  // en bas : qui répond (Ren IA ou sans IA), les messages IA du jour, et de quoi changer
+  const note = node.querySelector('.rch-note');
+  function drawNote() {
+    const e = etat(), n = esc(coach.name);
+    if (e === 'ok') {
+      const q = ia.quota ? ia.quota() : null, left = q && q.limit ? Math.max(0, q.limit - q.used) : null;
+      note.innerHTML = `${n} IA : un modèle d’OpenAI répond avec ta journée.${left != null ? ` ${left}\u00a0message${left > 1 ? 's' : ''} IA restant${left > 1 ? 's' : ''} aujourd’hui.` : ''} <button type="button" class="rch-mode" data-rc="iaoff">Répondre sans IA</button>`;
+    } else if (e === 'consent' || e === 'off') note.innerHTML = `Sans IA : ${n} répond avec ta journée et ce que tu lui as appris. <button type="button" class="rch-mode" data-rc="iaon">Activer ${n} IA</button>`;
+    else if (e === 'compte') note.innerHTML = `Sans IA : ${n} répond avec ta journée et ce que tu lui as appris. <button type="button" class="rch-mode" data-rc="iacompte">Se connecter pour ${n} IA</button>`;
+    else note.textContent = `Sans IA : ${coach.name} répond avec ta journée et ce que tu lui as appris.`;
+  }
+  drawNote();
   // le clavier du téléphone : l'écran se cale sur la partie visible, la saisie reste au-dessus du clavier
   const vv = typeof window !== 'undefined' ? window.visualViewport : null;
   const fit = () => {
@@ -446,11 +497,14 @@ export function openChat(ctx) {
   function keep() {
     const out = all().filter((m) => m.keep !== false).slice(-KEEP).map((m) => {
       const o = { who: m.who, t: m.t, at: m.at };
+      if (m.ia) o.ia = 1;
+      if (m.local) o.local = m.local;
       if (m.card) o.card = m.card;
       if (m.acts) o.acts = m.acts;
       if (m.plan) { o.plan = { slot: m.plan.slot || null, lines: m.plan.lines.map((l) => ({ n: l.n, label: l.label, k: l.k, g: l.g, l: l.l })), totals: m.plan.totals }; o.state = m.state; }
       if (m.mem) { o.mem = { titre: m.mem.titre, lignes: m.mem.lignes, question: !!m.mem.question, tout: !!m.mem.tout, forget: !!m.mem.forget }; o.mstate = m.mstate; }
-      if (m.reco) o.reco = { slot: m.reco.slot, demain: m.reco.demain, done: m.reco.done, options: m.reco.options.map((x) => ({ titre: x.titre, type: x.type, lignes: x.lignes.map((l) => ({ n: l.n, label: l.label, k: l.k })), tot: x.tot, pourquoi: x.pourquoi, min: x.min })) };
+      if (m.reco) o.reco = { slot: m.reco.slot, demain: m.reco.demain, done: m.reco.done, options: m.reco.options.map((x) => ({ titre: x.titre, type: x.type, lignes: x.lignes.map((l) => ({ n: l.n, label: l.label, k: l.k })), tot: x.tot, pourquoi: x.pourquoi, min: x.min,
+        ...(x.slot ? { slot: x.slot, demain: !!x.demain } : {}) })) };
       if (m.trends) o.trends = m.trends.map((x) => ({ texte: x.texte, propose: x.propose, state: x.state === 'ask' ? 'seen' : x.state, action: x.action ? (x.action.fait ? { fait: 1 } : { reco: 1 }) : null }));
       return o;
     });
@@ -459,8 +513,11 @@ export function openChat(ctx) {
   function msgHtml(m, i) {
     if (m.who === 'me') return `<div class="rch-m me" data-mi="${i}"><p>${esc(fr(m.t))}</p></div>`;
     const open = m.open === 'mem' && !m.fige ? `<div class="rn-btns"><button type="button" class="tr-btn ghost" data-rc="mem" data-i="${i}">Voir ce que je sais</button></div>` : '';
-    return `<div class="rch-m ren" data-mi="${i}">${face ? `<img class="rch-f" src="${esc(face)}" alt="">` : `<span class="rch-f" aria-hidden="true">${esc(coach.name.charAt(0))}</span>`}
-      <div class="rch-b"><p>${esc(fr(m.t))}</p>${cardHtml(m.card)}${m.plan ? planHtml(m, i) : ''}${m.acts ? actsHtml(m.acts, i) : ''}${m.reco ? recoHtml(m, i) : ''}${m.trends ? trendsHtml(m, i) : ''}${m.mem ? memHtml(m, i) : ''}${open}</div></div>`;
+    // Ren IA écrit en paragraphes ; une réponse sans IA, quand l'IA est activée, le dit sous la bulle
+    const body = m.ia ? texteIa(m.t) : `<p>${esc(fr(m.t))}</p>`;
+    const local = m.local ? `<p class="rn-local">Réponse locale, sans IA · ${esc(m.local)}</p>` : '';
+    return `<div class="rch-m ren${m.ia ? ' ia' : ''}" data-mi="${i}">${face ? `<img class="rch-f" src="${esc(face)}" alt="">` : `<span class="rch-f" aria-hidden="true">${esc(coach.name.charAt(0))}</span>`}
+      <div class="rch-b">${body}${local}${m.consent ? consentHtml(m, i, coach.name) : ''}${cardHtml(m.card)}${m.plan ? planHtml(m, i) : ''}${m.acts ? actsHtml(m.acts, i) : ''}${m.reco ? recoHtml(m, i) : ''}${m.trends ? trendsHtml(m, i) : ''}${m.mem ? memHtml(m, i) : ''}${open}</div></div>`;
   }
   // dessiner les messages à partir de from (les précédents ne bougent pas : un lecteur d'écran n'annonce
   // que les nouveaux) ; un jour nouveau a son intertitre
@@ -482,18 +539,85 @@ export function openChat(ctx) {
   function push(m) { sess.push(m); keep(); }
   function reply(r) {
     const m = { who: 'ren', t: r.t, at: now() };
-    for (const k of ['card', 'acts', 'reco', 'trends', 'open']) if (r[k]) m[k] = r[k];
+    for (const k of ['card', 'acts', 'reco', 'trends', 'open', 'ia', 'local']) if (r[k]) m[k] = r[k];
     if (r.plan) { m.plan = r.plan; m.state = r.state; m.keep = false; }
     if (r.mem) { m.mem = r.mem; m.mstate = r.mstate || 'ask'; m.keep = false; }
     push(m);
   }
-  function ask(text) {
-    const t = String(text || '').trim().slice(0, 300);
-    if (!t) return;
+  // Ren IA écrit : trois points dans la conversation, la saisie attend
+  function setBusy(on) {
+    busy = on;
+    input.disabled = on; send.disabled = on || !input.value.trim();
+    const old = list.querySelector('.rch-typing'); if (old) old.remove();
+    if (on) {
+      list.insertAdjacentHTML('beforeend', `<div class="rch-m ren rch-typing" role="status" aria-label="${esc(coach.name)} écrit…"><span class="rch-f" aria-hidden="true">${esc(coach.name.charAt(0))}</span><div class="rch-b"><span class="rch-dots" aria-hidden="true"><i></i><i></i><i></i></span></div></div>`);
+      list.scrollTop = list.scrollHeight;
+    }
+  }
+  // la carte de consentement, une fois par ouverture
+  let consentShown = false;
+  function showConsent() {
+    if (consentShown && sess.some((m) => m.consent && m.cstate === 'ask')) return;
+    consentShown = true;
+    const from = all().length;
+    push({ who: 'ren', t: INVITE_IA, consent: true, cstate: 'ask', at: now(), keep: false });
+    drawFrom(from, true);
+  }
+  // la réponse de Ren IA : son texte, ses idées de repas (à noter), ce qu'il propose de retenir (à confirmer)
+  function replyIa(r) {
+    const m = { who: 'ren', t: r.texte, ia: true, at: now() };
+    if (r.repas.length) {
+      const o0 = r.repas[0];
+      m.reco = { slot: o0.slot, demain: o0.demain, date: o0.date, options: r.repas, done: {} };
+    }
+    if (r.memU) {
+      const mm = memMessage(memo(), r.memU, now());
+      if (mm && mm.mem) { m.mem = mm.mem; m.mstate = 'ask'; m.keep = false; if (!m.t) m.t = mm.t; }
+      else if (mm && !m.t) m.t = mm.t;
+    }
+    if (!m.t) m.t = m.reco ? 'Voilà ce que je te propose.' : 'D’accord.';
+    push(m);
+  }
+  async function ask(text) {
+    const e = etat();
+    const t = String(text || '').trim().slice(0, e === 'ok' ? 1000 : 300);
+    if (!t || busy) return;
     const from = all().length;
     push({ who: 'me', t, at: now() });
-    reply(answer(t, ctx, conv));
+    if (e !== 'ok') {
+      reply(answer(t, ctx, conv));
+      drawFrom(from, true);
+      return;
+    }
     drawFrom(from, true);
+    const historique = renHistorique(all().slice(0, -1));
+    setBusy(true);
+    let r;
+    try { r = await converser(t, ctx, { historique, appel: ia.appel, now: now(), coach: coach.name }); } catch (x) { r = { ok: false, err: 'busy' }; }
+    setBusy(false);
+    const from2 = all().length;
+    if (r.ok) replyIa(r);
+    else {
+      // le secours : Ren sans IA répond, et le dit
+      const loc = answer(t, ctx, conv);
+      reply({ ...loc, local: raisonLocale(r.err, r.quota || (ia.quota && ia.quota())) });
+      if (r.err === 'consent') { ia.desactiver(); showConsent(); }
+    }
+    drawFrom(from2, true);
+    drawNote();
+    try { input.focus({ preventScroll: true }); } catch (x) { /* rien */ }
+  }
+  // le consentement : activé, ou Ren reste sans IA
+  function settleConsent(i, ok) {
+    const m = all()[i];
+    if (!m || !m.consent || m.cstate !== 'ask') return;
+    m.cstate = ok ? 'done' : 'no';
+    if (ok) ia.activer(); else ia.desactiver();
+    redraw(i);
+    const from = all().length;
+    push({ who: 'ren', t: ok ? 'C’est activé : je te réponds maintenant avec l’IA. Tu peux revenir sans IA en bas de l’écran.' : 'D’accord, je reste sans IA. Tu peux m’activer en bas de l’écran.', at: now(), keep: false });
+    drawFrom(from, true);
+    drawNote();
   }
   // un ajout tranché : il rejoint l'historique, suivi du mot de Ren
   function settle(i, ok) {
@@ -531,7 +655,8 @@ export function openChat(ctx) {
     if (!m || !m.reco || m.fige || (m.reco.done && m.reco.done[j])) return;
     const o = m.reco.options[j]; if (!o) return;
     const day = ctx.day();
-    const plan = A.planAdd({ date: m.reco.date || day.date, items: o.lignes.map((l) => ({ fid: l.fid, q: l.q })), slot: m.reco.slot }, day.foodlib);
+    const slot = o.slot || m.reco.slot, demain = o.demain != null ? o.demain : m.reco.demain;
+    const plan = A.planAdd({ date: o.date || m.reco.date || day.date, items: o.lignes.map((l) => ({ fid: l.fid, q: l.q })), slot }, day.foodlib);
     if (!plan.ok) return;
     ctx.add(plan);
     m.reco.done = { ...(m.reco.done || {}), [j]: true };
@@ -539,8 +664,8 @@ export function openChat(ctx) {
     keep();
     const from = all().length;
     const c = A.dayContext(ctx.day());
-    const left = m.reco.demain ? '' : ' ' + (c.left >= 0 ? `Il te reste ${nf(c.left)} kcal.` : `Tu es ${nf(-c.left)} kcal au-dessus de ton objectif.`);
-    push({ who: 'ren', t: `C’est noté ${AU(m.reco.slot, m.reco.demain)} : ${nf(plan.totals.k)} kcal.${left}`, at: now() });
+    const left = demain ? '' : ' ' + (c.left >= 0 ? `Il te reste ${nf(c.left)} kcal.` : `Tu es ${nf(-c.left)} kcal au-dessus de ton objectif.`);
+    push({ who: 'ren', t: `C’est noté ${AU(slot, demain)} : ${nf(plan.totals.k)} kcal.${left}`, at: now() });
     drawFrom(from, true);
   }
   function settleTrend(i, j, act) {
@@ -575,7 +700,11 @@ export function openChat(ctx) {
     const act = b.dataset.rc, i = +b.dataset.i, m = all()[i];
     if (act === 'close') { close(); return; }
     if (act === 'mem') { openMemoire(ctx, { coach, onChange: drawBadge }); return; }
+    if (act === 'iaon') { showConsent(); return; }
+    if (act === 'iaoff') { ia.desactiver(); drawNote(); const from = all().length; push({ who: 'ren', t: 'D’accord : je te réponds sans IA à partir de maintenant.', at: now(), keep: false }); drawFrom(from, true); return; }
+    if (act === 'iacompte') { close(); ia.connecter(); return; }
     if (!m) return;
+    if (act === 'iaok' || act === 'iano') { settleConsent(i, act === 'iaok'); return; }
     if (act === 'ok' || act === 'no') { settle(i, act === 'ok'); return; }
     if (act === 'mok' || act === 'mno') { settleMem(i, act === 'mok'); return; }
     if (act === 'rnote') { noteReco(i, +b.dataset.o); return; }
@@ -583,11 +712,13 @@ export function openChat(ctx) {
     if (act === 'create' && m.acts) { close(); ctx.create(m.acts.names[0]); return; }
     if (act === 'ai' && m.acts) { close(); ctx.analyse(m.acts.text); }
   });
-  input.addEventListener('input', () => { send.disabled = !input.value.trim(); });
-  form.addEventListener('submit', (e) => { e.preventDefault(); const v = input.value; input.value = ''; send.disabled = true; ask(v); });
+  input.addEventListener('input', () => { send.disabled = busy || !input.value.trim(); });
+  form.addEventListener('submit', (e) => { e.preventDefault(); if (busy) return; const v = input.value; input.value = ''; send.disabled = true; ask(v); });
 
-  // à l'ouverture : la journée en une phrase (non gardée : elle change d'une ouverture à l'autre)
-  sess.push({ who: 'ren', t: greeting(ctx), at: now(), keep: false });
+  // à l'ouverture : la journée en une phrase (non gardée : elle change d'une ouverture à l'autre), puis, la première
+  // fois avec un compte, la proposition de Ren IA
+  sess.push({ who: 'ren', t: greeting(ctx), at: now(), keep: false, accueil: true });
+  if (etat() === 'consent') { consentShown = true; sess.push({ who: 'ren', t: INVITE_IA, consent: true, cstate: 'ask', at: now(), keep: false }); }
   drawFrom(0, false);
   return close;
 }

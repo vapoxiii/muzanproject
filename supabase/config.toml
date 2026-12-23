@@ -13,3 +13,7 @@ verify_jwt = false
 [functions.avatar]
 # le personnage dessiné par l'IA (OpenAI) : même vérification du jeton dans la fonction
 verify_jwt = false
+
+[functions.ren]
+# Ren IA (chantier 6) : la conversation avec le modèle d'OpenAI ; même vérification du jeton dans la fonction
+verify_jwt = false

@@ -1,15 +1,31 @@
-// ---- « Parler à Ren » : l'assistant de la Nutrition, première version sans IA ----
+// ---- « Parler à Ren » : l'assistant de la Nutrition, sans IA ou avec Ren IA (chantier 6) ----
 // L'écran est dans src/nutrition/parler.js (REN) ; ici, ce que l'app lui donne : le coach choisi, la journée
 // d'aujourd'hui (même calcul que l'accueil et la Nutrition), l'ajout confirmé, les deux sorties vers l'existant
 // pour un aliment inconnu (« Décrire un repas », la création d'un aliment), la mémoire alimentaire, les recettes et
 // le frigo (lot 5 bis). L'historique, les 20 derniers messages, reste sur le téléphone (clé ren:chat, jamais
-// synchronisée) ; la mémoire (clé memoire) suit le compte.
+// synchronisée) ; la mémoire (clé memoire) suit le compte. Ren IA passe par MS.ren (src/core/ren-ia.js).
 const RENK='ren:chat';
 // La mémoire alimentaire de Ren (src/nutrition/memoire.js) : lue à chaque fois (la synchronisation peut l'avoir
 // changée), écrite en entier ; le frigo (22-frigo.js) lit et modifie les mêmes disponibilités
 function renMemo(){ return REN.MEM.lire(sget(REN.MEM.KEY)); }
 function renSetMemo(m){ try{ sset(REN.MEM.KEY,REN.MEM.ecrire(m)); }catch(e){} }
 function renCoach(){ const co=coachSaved(), id=co&&co.id==='aya'?'aya':'ren'; return { id:id, name:id==='aya'?'Aya':'Ren' }; }
+// Ren IA (chantier 6) : la conversation passe par la fonction serveur « ren » (MS.ren) quand un compte est connecté
+// et que le consentement est donné. Le choix (activé ou non, et la version du texte accepté) reste sur le téléphone
+// (clé ren:ia, jamais synchronisée).
+const RENIA='ren:ia';
+function renIaPref(){ try{ const v=JSON.parse(sget(RENIA)||'null'); return v&&typeof v==='object'?v:null; }catch(e){ return null; } }
+function renIaCtx(){
+  return {
+    // local : app sans serveur · compte : à connecter · consent : à accepter · off : refusé · ok : Ren IA répond
+    etat:()=>{ if(!MS.ren.cloud)return 'local'; if(!MS.ren.ready())return 'compte'; const p=renIaPref(); if(!p||p.v!==MS.ren.consent)return 'consent'; return p.on?'ok':'off'; },
+    activer:()=>{ try{ sset(RENIA,JSON.stringify({ v:MS.ren.consent, on:true, at:Date.now() })); }catch(e){} },
+    desactiver:()=>{ try{ sset(RENIA,JSON.stringify({ v:MS.ren.consent, on:false, at:Date.now() })); }catch(e){} },
+    appel:(b)=>MS.ren.call(b),
+    quota:()=>MS.ren.quota(),
+    connecter:()=>MS.openAccount(),
+  };
+}
 function renChatCtx(){
   return {
     coach:renCoach,
@@ -26,6 +42,7 @@ function renChatCtx(){
     setMemo:renSetMemo,
     recettes:()=>recettes,
     frigo:()=>FRG.normaliser(sget('frigo')),
+    ia:renIaCtx(),
   };
 }
 function openRenChat(){ REN.openChat(renChatCtx()); }

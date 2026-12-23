@@ -7,6 +7,8 @@ import { photosAll, addPhoto, removePhoto } from './photos.js';
 import { buildBackup, parseBackup, restoreBackup, downloadJSON } from './backup.js';
 import { loadQuagga } from './quagga.js';
 import { social } from '../social/api.js';
+import { renIaReady, renCall, REN_CONSENT } from './ren-ia.js';
+import { auth } from './auth.js';
 import { persoOptions, persoReady, persoQuota, persoRefreshQuota, preparePhoto, persoGenerate, persoEdit, faceCrop } from './perso.js';
 
 const hooks = { openAccount: null };
@@ -16,6 +18,15 @@ export const MS = {
   ai: {
     call: (prompt, maxTokens, key, image) => aiCall(prompt, maxTokens, key, image),
     accountReady: () => accountAiReady(),
+  },
+  // Ren IA : la conversation avec le modèle, par la fonction serveur « ren » (src/core/ren-ia.js)
+  ren: {
+    cloud: CLOUD_ENABLED,
+    ready: () => renIaReady(),
+    call: (body) => renCall(body),
+    consent: REN_CONSENT,
+    // messages du jour ({ used, limit }), connus après un échange ou la lecture du compte
+    quota: () => (auth.account && auth.account.ren_limit != null ? { used: auth.account.ren_used || 0, limit: auth.account.ren_limit } : null),
   },
   photos: {
     all: () => photosAll(),

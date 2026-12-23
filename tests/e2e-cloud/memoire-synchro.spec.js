@@ -70,7 +70,11 @@ test('ce que Ren a retenu suit le compte : sur un second téléphone, et effacé
   await showView(q, 'nutrition');
   await q.click('#nhTalk');
   await expect(q.locator('.rch .rch-n')).toHaveText('4');
-  await expect(q.locator('.rch .rch-m')).toHaveCount(1);                 // pas l'historique de l'autre téléphone
+  // pas l'historique de l'autre téléphone : le mot d'accueil, puis (chantier 6) la proposition de Ren IA, que le
+  // consentement se donne sur chaque téléphone
+  await expect(q.locator('.rch .rch-m')).toHaveCount(2);
+  await expect(q.locator('.rch .rch-m.me')).toHaveCount(0);
+  await expect(q.locator('.rch .rch-m').nth(1).locator('.rn-ia')).toBeVisible();
   await q.locator('.rch-mem').click();
   const prefs = q.locator('.rmem .rmem-s').nth(0).locator('.rmem-row');
   await expect(prefs.locator('.rmem-v')).toHaveText(['Poulet', 'Champignons']);
