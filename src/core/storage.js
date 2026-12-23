@@ -24,9 +24,10 @@ import { merge3 } from './merge.js';
 const NOT_APP = /^(sb-|ms-auth|__)/;
 // Clés partagées entre appareils. Le reste (clé IA perso, brouillon d'onboarding, course en cours
 // « course-live », données d'Apple Santé « sante* », clés inconnues d'autres pages du même site)
-// reste sur ce téléphone. Une course enregistrée : une clé « course:<id> ».
+// reste sur ce téléphone. Une course enregistrée : une clé « course:<id> ». La mémoire alimentaire de Ren (« memoire »)
+// suit le compte ; l'historique de la conversation (« ren:chat ») reste sur le téléphone.
 const SYNC_EXACT = new Set(['bodylog', 'foodlib', 'foodlog', 'dayact', 'calbase', 'profile', 'avatar:config',
-  'avatar:inv', 'coach', 'coach:event', 'ui:hero', 'onb:done', 'cloud:photos', 'program', 'calcheck', 'recettes', 'frigo']);
+  'avatar:inv', 'coach', 'coach:event', 'ui:hero', 'onb:done', 'cloud:photos', 'program', 'calcheck', 'recettes', 'frigo', 'memoire']);
 export function isSyncable(k) { return k.startsWith('fitweek:') || k.startsWith('course:') || SYNC_EXACT.has(k); }
 export function isAppKey(k) { return !NOT_APP.test(k); }
 

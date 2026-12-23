@@ -70,3 +70,61 @@ html[data-theme="dark"] .nh-talk{background:rgba(28,25,36,.9); color:#F2EFF8; bo
 .rch-send{flex:0 0 46px; width:46px; height:46px; display:grid; place-items:center; border:0; border-radius:50%; background:var(--hot1); color:#FFFFFF; cursor:pointer}
 .rch-send:disabled{opacity:.4; cursor:default}
 .rch-note{margin:7px 16px 0; font-size:11.5px; line-height:1.35; text-align:center; color:var(--muted)}
+
+/* ===== Lot 5 bis : la mémoire alimentaire ===== */
+/* l'en-tête : « Ce que je sais », avec le nombre d'informations gardées */
+.rch-mem{display:inline-flex; align-items:center; justify-content:flex-end; gap:5px; min-height:40px; padding:0 6px; border:0; background:none; color:var(--hot1); font-size:12.5px; font-weight:750; white-space:nowrap; cursor:pointer}
+.rch-mem svg{flex:0 0 auto}
+.rch-n{min-width:19px; height:19px; padding:0 5px; border-radius:999px; background:var(--hot1); color:#FFFFFF; font-size:11px; font-weight:800; line-height:19px; text-align:center}
+.rch-mem:focus-visible{outline:2px solid var(--hot1); outline-offset:2px; border-radius:10px}
+/* très petit écran : le mot reste pour les lecteurs d'écran, seule l'icône et le nombre se voient */
+@media (max-width:360px){ .rch-mem-t{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap} .rch .pe-back{min-width:84px} }
+
+/* à retenir, corriger, oublier : la carte à confirmer */
+.rn-ml{display:flex; flex-direction:column; gap:8px; margin:0; padding:0; list-style:none}
+.rn-ml li{display:grid; grid-template-columns:minmax(92px,auto) minmax(0,1fr); align-items:baseline; gap:4px 10px; font-size:14.5px}
+.rn-mk{font-size:12px; font-weight:750; letter-spacing:.02em; color:var(--muted)}
+.rn-mv{min-width:0; font-weight:650; color:var(--txt); overflow-wrap:anywhere}
+
+/* les repas proposés */
+.rn-reco{gap:9px}
+.rn-rt{margin:-2px 0 0; font-size:16px; font-weight:800; line-height:1.3; color:var(--head); overflow-wrap:anywhere}
+.rn-why{margin:0; font-size:13px; line-height:1.4; color:var(--muted)}
+.rn-reco .rn-btns .tr-btn{min-height:42px}
+/* ce que Ren remarque */
+.rn-tt{margin:0; font-size:14.5px; line-height:1.4; font-weight:600; color:var(--txt)}
+
+/* « Ce que je sais » : la mémoire, à consulter et corriger */
+.tr-full:has(> .rmem){background:var(--bg)}
+.rmem .pe-top{flex:0 0 auto}
+.rmem .pe-back{min-width:84px}
+.rmem .pe-tt{font-size:15.5px; font-weight:800; color:var(--head)}
+.rmem .rch-sp{min-width:84px}
+.rmem-lead{margin:0; font-size:14px; line-height:1.5; color:var(--muted)}
+.rmem-s{margin-top:6px}
+.rmem-s .pe-lab{margin-top:22px; font-size:12.5px; font-weight:750; letter-spacing:.04em; text-transform:uppercase}
+.rmem-row{display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 10px; min-height:52px; padding:9px 0; border-bottom:1px solid var(--line)}
+.rmem-k{grid-column:1; font-size:12px; font-weight:700; color:var(--muted)}
+.rmem-v{grid-column:1; min-width:0; font-size:15px; font-weight:650; color:var(--txt); overflow-wrap:anywhere}
+.rmem-a{grid-column:2; grid-row:1 / span 2; display:inline-flex; align-items:center; gap:6px}
+.rmem-row.stock .rmem-k{font-size:15px; font-weight:650; color:var(--txt)}
+.rmem-row.stock .rmem-v{display:flex; flex-wrap:wrap; gap:4px 8px; font-size:12.5px; font-weight:600}
+.rmem-row.warn .rmem-k{color:#C2413B}
+.rmem-st{display:inline-flex; align-items:center; padding:2px 9px; border-radius:999px; background:var(--tint); color:var(--hot1); font-weight:700}
+.rmem-st.o{background:rgba(214,140,30,.14); color:#9A5B06}
+.rmem-st.r{background:var(--surf2); color:var(--muted)}
+.rmem-nv{color:var(--muted)}
+.rmem-b{min-height:36px; padding:0 12px; border:1px solid var(--line2); border-radius:999px; background:var(--surf); color:var(--txt); font-size:13px; font-weight:650; white-space:nowrap; cursor:pointer}
+.rmem-b:active{background:var(--tint)}
+.rmem-x{display:grid; place-items:center; width:36px; height:36px; border:0; border-radius:50%; background:none; color:var(--muted); cursor:pointer}
+.rmem-x:active{background:var(--surf2)}
+.rmem-none,.rmem-note{margin:10px 0 0; font-size:13.5px; line-height:1.45; color:var(--muted)}
+.rmem-sub{margin:16px 0 4px; font-size:12px; font-weight:750; color:var(--muted)}
+.rmem-obs{display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; padding:10px 12px; margin-top:8px; border:1px dashed var(--line2); border-radius:var(--radius)}
+.rmem-obs p{margin:0; font-size:14px; line-height:1.4; color:var(--txt)}
+.rmem-obs .rmem-a{grid-row:auto}
+.rmem-sync{margin:26px 0 0; font-size:12.5px; line-height:1.45; text-align:center; color:var(--muted)}
+html[data-theme="dark"] .rmem-st.o{background:rgba(214,140,30,.2); color:#F2C27A}
+html[data-theme="dark"] .rmem-row.warn .rmem-k{color:#FF9C95}
+.rmem .pe-del{color:#B4372F}
+html[data-theme="dark"] .rmem .pe-del{color:#FF8F8F}

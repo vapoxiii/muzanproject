@@ -51,10 +51,10 @@ test('les réponses de la journée, sans IA : ce qui reste, le bilan, les valeur
   await expect(ren(page).last()).toHaveText('Riz cuit, 150\u00a0g\u00a0: 195 kcal, 4,1\u00a0g de protéines, 42\u00a0g de glucides et 0,5\u00a0g de lipides.');
   await expect(page.locator('#rchIn')).toHaveValue('');
 
-  // ce qu'il ne sait pas faire, il le dit : aucune IA
+  // un repas à proposer sans rien savoir de ce qu'il y a chez soi : Ren le demande (lot 5 bis), aucune IA
   await page.fill('#rchIn', 'Propose-moi un dîner');
   await page.click('.rch-send');
-  await expect(ren(page).last()).toContainText('Pour l’instant, je réponds sur ta journée');
+  await expect(ren(page).last()).toContainText('Pour te proposer un repas, dis-moi ce que tu as chez toi');
   expect(calls).toEqual([]);
   // le retour du téléphone ferme l'écran
   await page.goBack();
