@@ -1,7 +1,7 @@
 // ---- Barre « mes habitudes » : repas les plus utilisés, 1 tap ----
 function topFoods(){
-  // une ancienne version d'une recette compte pour sa version actuelle (recettes : 20-recettes.js)
-  const cur=id=>{ const f=foodById(id); if(!f)return null; if(!f.old)return id; const n=f.rec&&foodlib.find(x=>x.rec===f.rec&&!x.old); return n?n.id:null; };
+  // une ancienne version (d'une recette, ou d'un aliment modifié à partir d'aujourd'hui) compte pour sa version actuelle
+  const seen={}, cur=id=>(id in seen)?seen[id]:(seen[id]=NUT.currentId(id,foodlib));
   const count={}; Object.keys(foodlog).forEach(d=>(foodlog[d]||[]).forEach(e=>{ const id=cur(e.fid); if(id)count[id]=(count[id]||0)+e.q; }));
   const ids=Object.keys(count).sort((a,b)=>count[b]-count[a]);
   const favs=foodlib.filter(f=>f.fav).map(f=>f.id);

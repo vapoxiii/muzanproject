@@ -173,7 +173,18 @@ function startEdit(id){ const f=foodById(id); if(!f)return; editFid=id;
   document.getElementById('nf_save').textContent='Enregistrer les modifs';
   document.getElementById('nf_n').scrollIntoView({behavior:'smooth',block:'center'});
 }
-function saveNewFood(){
+// Modifier un aliment déjà noté avant aujourd'hui, ses valeurs ou sa portion : on demande si ces jours suivent.
+// Oui : tout est recalculé. Non : ces jours gardent l'ancienne version (src/nutrition/journee.js, splitHistory).
+// Annuler : rien n'est enregistré, le formulaire reste ouvert.
+async function askPastDays(f,next){
+  const past=NUT.valuesChanged(f,next)?NUT.pastDays(f.id,foodlog,todayStr()):[];
+  if(!past.length)return 'all';
+  return TRUI.askChoice({ title:'Corriger aussi les jours passés ?',
+    text:'Cet aliment est déjà noté sur '+(past.length===1?'un jour passé':past.length+' jours passés')+'.',
+    options:[{ value:'all', label:'Oui, corriger aussi ces jours', note:'Leurs calories sont recalculées avec les nouvelles valeurs.' },
+             { value:'from', label:'Non, à partir d’aujourd’hui', note:'Ces jours gardent les anciennes valeurs.' }] });
+}
+async function saveNewFood(){
   const n=document.getElementById('nf_n').value.trim();
   const k=parseNum(document.getElementById('nf_k').value);
   const p=parseNum(document.getElementById('nf_p').value);
@@ -181,7 +192,13 @@ function saveNewFood(){
   const u=document.getElementById('nf_u').value.trim()||'1 portion';
   if(!n||k==null)return;
   // glucides et lipides : facultatifs ; laissés vides, ils restent « à compléter »
-  if(editFid){ const f=foodById(editFid); if(f){ f.n=n; f.k=Math.round(k); f.p=(p==null?0:p); f.g=g; f.l=l; f.u=u; } editFid=null; document.getElementById('nf_save').textContent='Ajouter à ma liste'; saveFoodlib(); }
+  if(editFid){ const f=foodById(editFid);
+    if(f){ const next={n:n,k:Math.round(k),p:(p==null?0:p),g:g,l:l,u:u};
+      const how=await askPastDays(f,next); if(!how)return;
+      if(how==='from'){ const sp=NUT.splitHistory(f,foodlog,todayStr(),'c'+Date.now()); foodlib.push(sp.snap); Object.assign(foodlog,sp.days); saveFoodlog(); }
+      Object.assign(f,next);
+      if(how==='from')TRUI.toast('Nouvelles valeurs à partir d’aujourd’hui ; les jours passés gardent les anciennes.'); }
+    editFid=null; document.getElementById('nf_save').textContent='Ajouter à ma liste'; saveFoodlib(); }
   else { const id='c'+Date.now(); foodlib.push({id:id,n:n,k:Math.round(k),p:(p==null?0:p),g:g,l:l,u:u}); saveFoodlib(); logFood(id); }
   ['nf_n','nf_k','nf_p','nf_g','nf_l','nf_u'].forEach(x=>{ document.getElementById(x).value=''; });
   document.getElementById('newfoodform').hidden=true;

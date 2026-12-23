@@ -2,7 +2,10 @@
 //
 // foodlog : { 'AAAA-MM-JJ': [{ fid, q }] } (04-aliments.js) ; un aliment est favori quand il porte
 // fav (04-aliments.js, 07-scanner.js, 09-ia-repas.js, et l'étoile du frigo).
-// Une ancienne version d'une recette compte pour sa version actuelle, comme dans « Mes habitudes ».
+// Une ancienne version d'une recette, ou d'un aliment modifié « à partir d'aujourd'hui », compte pour sa
+// version actuelle, comme dans « Mes habitudes » (currentId, src/nutrition/journee.js).
+
+import { currentId } from '../journee.js';
 
 const DAY = 86_400_000;
 function dayNumber(d) { return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); }
@@ -17,14 +20,8 @@ export function estFavori(f) { return !!(f && f.fav); }
 // depuis la dernière fois (0 = aujourd'hui). Les jours à venir (semaine préparée) ne comptent pas.
 export function usages(foodlog, foodlib, now = new Date()) {
   const lib = Array.isArray(foodlib) ? foodlib : [];
-  const byId = new Map(lib.map((f) => [f.id, f]));
-  const current = (id) => {
-    const f = byId.get(id);
-    if (!f) return null;
-    if (!f.old) return id;
-    const n = f.rec && lib.find((x) => x.rec === f.rec && !x.old);
-    return n ? n.id : null;
-  };
+  const seen = new Map();
+  const current = (id) => { if (!seen.has(id)) seen.set(id, currentId(id, lib)); return seen.get(id); };
   const today = dayNumber(now), out = {};
   for (const [k, list] of Object.entries(foodlog || {})) {
     const dn = keyDayNumber(k);

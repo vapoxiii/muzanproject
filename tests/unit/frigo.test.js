@@ -221,6 +221,12 @@ describe('usages', () => {
     expect(u.r2.total).toBe(1);
     expect(u.r1).toBeUndefined();
   });
+  it('un aliment modifié « à partir d’aujourd’hui » garde sa fréquence : son ancienne version compte pour lui', () => {
+    const foods = [food('a', 'Skyr'), { id: 'c9', n: 'Skyr', k: 95, old: 1, of: 'a' }];
+    const u = usages({ [day(0)]: [{ fid: 'a', q: 1 }], [day(2)]: [{ fid: 'c9', q: 2 }] }, foods, NOW);
+    expect(u.a).toEqual({ n30: 3, n7: 3, total: 3, jours: 0 });
+    expect(u.c9).toBeUndefined();
+  });
 });
 
 describe('inventaire', () => {

@@ -5,8 +5,9 @@
 // Un seul calcul : l'accueil, la Nutrition, l'ajustement de la semaine et l'assistant (src/nutrition/
 // assistant.js) lisent tous la journée ici.
 //
-// Un aliment { id, n, k, p, g, l, u, fav?, bc?, rec?, old? } : valeurs d'UNE portion u (« 100 g », « 1 œuf »),
-// g et l à null quand on ne les connaît pas (« à compléter »).
+// Un aliment { id, n, k, p, g, l, u, fav?, bc?, rec?, old?, of? } : valeurs d'UNE portion u (« 100 g », « 1 œuf »),
+// g et l à null quand on ne les connaît pas (« à compléter »). old : caché de Mes aliments, gardé pour les jours
+// où il a été noté ; of : ancienne version de l'aliment of, gardée pour les jours passés (splitHistory).
 // Le journal { 'AAAA-MM-JJ': [{ fid, q }] } : q portions de l'aliment fid.
 // L'activité d'un jour { m, mk, b, n, sp: { idSport: kcal }, spn, run, hk } (05-calories.js).
 
@@ -152,6 +153,39 @@ export function suggestFromText(foodlib, text, use = {}, max = 3) {
 // Retirer un aliment de Mes aliments : noté au moins un jour, il reste caché (old) pour que ces jours gardent
 // leurs calories ; jamais noté, il part
 export function removalPlan(fid, foodlog) { return usedIn(foodlog, fid) ? 'hide' : 'delete'; }
+
+// ---- Modifier un aliment déjà noté ----
+// Ce qui change le calcul d'une journée : les valeurs et la portion (q portions de u). Le nom, non.
+export function valuesChanged(a, b) {
+  const v = (x) => (x === undefined ? null : x);
+  return ['k', 'p', 'g', 'l', 'u'].some((x) => v(a && a[x]) !== v(b && b[x]));
+}
+// Les jours d'avant today ('AAAA-MM-JJ') où l'aliment est noté, du plus ancien au plus récent
+export function pastDays(fid, foodlog, today) {
+  return Object.keys(foodlog || {}).filter((d) => d < today && Array.isArray(foodlog[d]) && foodlog[d].some((e) => e && e.fid === fid)).sort();
+}
+// « Seulement à partir d'aujourd'hui » : les jours d'avant today gardent l'ancienne version. Elle devient un
+// aliment caché (old, of = l'aliment), vers lequel pointent leurs entrées ; l'aliment garde son id (favori,
+// frigo, recettes, code-barres) et prend les nouvelles valeurs. Rend { snap, days: { jour: entrées } } :
+// la copie à ajouter à Mes aliments et les jours à réécrire ; rien n'est modifié ici.
+export function splitHistory(food, foodlog, today, newId) {
+  const snap = { ...food, id: newId, old: 1, of: food.id };
+  delete snap.fav;
+  const days = {};
+  for (const d of pastDays(food.id, foodlog, today)) days[d] = foodlog[d].map((e) => (e && e.fid === food.id ? { ...e, fid: newId } : e));
+  return { snap, days };
+}
+// L'aliment qui compte à la place d'une ancienne version (habitudes, fréquence) : la version actuelle d'une
+// recette (même rec), l'aliment d'une version gardée pour l'historique (of) ; null si plus rien ne la remplace.
+export function currentId(id, foodlib) {
+  const lib = Array.isArray(foodlib) ? foodlib : [];
+  const f = lib.find((x) => x && x.id === id);
+  if (!f) return null;
+  if (!f.old) return id;
+  if (f.of) { const g = lib.find((x) => x && x.id === f.of); return g && !g.old ? g.id : null; }
+  const n = f.rec && lib.find((x) => x.rec === f.rec && !x.old);
+  return n ? n.id : null;
+}
 
 // ---- Code-barres déjà connu ----
 // Valeurs pour 100 g (ou 100 ml) d'un aliment à portion mesurable ; null sinon

@@ -128,6 +128,74 @@ test('retirer un aliment de sa liste : les jours où il a été mangé gardent l
   await context.close();
 });
 
+test('modifier un aliment déjà noté : corriger aussi les jours passés, ou seulement à partir d’aujourd’hui', async ({ browser }) => {
+  const { context, page, errors } = await open(browser);
+  const mg = (n) => page.locator('#managelist .mgr', { hasText: n });
+  const ask = page.locator('.tr-choice');
+  // le poulet, noté hier (2 × 100 g), est noté aussi aujourd'hui
+  await page.click('#openpick');
+  await page.fill('#foodsearch', 'blanc de poulet');
+  await page.locator('#foodresults .fr', { hasText: 'Blanc de poulet' }).click();
+  await page.click('#managetgl');
+
+  // le nom seul : pas de question
+  await mg('Blanc de poulet').locator('[aria-label="Modifier"]').click();
+  await page.fill('#nf_n', 'Blanc de poulet grillé');
+  await page.click('#nf_save');
+  await expect(ask).toHaveCount(0);
+  await expect.poll(async () => (await stored(page, 'foodlib')).find((f) => f.id === 'f4').n).toBe('Blanc de poulet grillé');
+
+  // les calories : la question ; Annuler ne change rien, le formulaire reste ouvert
+  await mg('Blanc de poulet grillé').locator('[aria-label="Modifier"]').click();
+  await page.fill('#nf_k', '120');
+  await page.click('#nf_save');
+  await expect(ask.locator('.ask-t')).toHaveText('Corriger aussi les jours passés ?');
+  await expect(ask.locator('.ask-p')).toHaveText('Cet aliment est déjà noté sur un jour passé.');
+  await expect(ask.locator('[data-a="1"]')).toBeDisabled();                  // pas de choix par défaut
+  await ask.locator('[data-a="0"]').click();
+  await expect(ask).toHaveCount(0);
+  await expect(page.locator('#nf_k')).toHaveValue('120');
+  expect((await stored(page, 'foodlib')).find((f) => f.id === 'f4').k).toBe(165);
+
+  // « Non, à partir d'aujourd'hui » : hier garde 165 kcal pour 100 g, aujourd'hui passe à 120
+  await page.click('#nf_save');
+  await ask.locator('.ch-o', { hasText: 'Non, à partir d’aujourd’hui' }).click();
+  await ask.locator('[data-a="1"]').click();
+  await expect(page.locator('#trToast')).toContainText('les jours passés gardent les anciennes');
+  await page.click('#pickclose');
+  await expect(row(page, 'Blanc de poulet grillé').locator('.mk')).toHaveText('120 kcal');
+  const lib = await stored(page, 'foodlib'), log = await stored(page, 'foodlog');
+  const snap = lib.find((f) => f.of === 'f4');
+  expect(snap).toMatchObject({ n: 'Blanc de poulet grillé', k: 165, u: '100 g', old: 1 });
+  expect(lib.find((f) => f.id === 'f4')).toMatchObject({ k: 120 });
+  expect(log[YESTERDAY]).toContainEqual({ fid: snap.id, q: 2 });
+  expect(log[TODAY]).toContainEqual({ fid: 'f4', q: 1 });
+  await page.locator('#daypills .pill').nth(1).click();                      // mardi, hier
+  await expect(row(page, 'Blanc de poulet grillé').locator('.mk')).toHaveText('330 kcal');
+  await expect(page.locator('#dtot')).toContainText('710 kcal');
+  // l'ancienne version n'est pas proposée ; le poulet reste en tête des aliments fréquents
+  await page.click('#openpick');
+  await page.fill('#foodsearch', 'poulet grille');
+  await expect(page.locator('#foodresults .frn')).toHaveCount(1);
+  await expect(page.locator('#quickrow .qchip', { hasText: 'Blanc de poulet grillé' })).toHaveCount(1);
+
+  // le riz, noté hier seulement : « Oui, corriger aussi ces jours »
+  await page.fill('#foodsearch', '');
+  await page.click('#managetgl');
+  await expect(page.locator('#managelist')).toBeVisible();
+  await mg('Riz cuit').locator('[aria-label="Modifier"]').click();
+  await page.fill('#nf_k', '140');
+  await page.click('#nf_save');
+  await ask.locator('.ch-o', { hasText: 'Oui, corriger aussi ces jours' }).click();
+  await ask.locator('[data-a="1"]').click();
+  await expect(ask).toHaveCount(0);
+  await page.click('#pickclose');
+  await expect(row(page, 'Riz cuit').locator('.mk')).toHaveText('280 kcal');
+  expect((await stored(page, 'foodlib')).filter((f) => f.of === 'f6')).toEqual([]);
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
 test('minuit, l’app ouverte : Mes repas passe au nouveau jour ; un autre jour choisi reste choisi', async ({ browser }) => {
   const { context, page, errors } = await open(browser, { now: new Date('2026-10-21T23:58:00+02:00') });
   await expect(page.locator('#mealday')).toHaveText('Repas d’aujourd’hui');

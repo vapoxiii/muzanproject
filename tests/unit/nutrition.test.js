@@ -128,6 +128,42 @@ describe('Mes aliments : recherche, ordre, retrait', () => {
   });
 });
 
+describe('modifier un aliment déjà noté', () => {
+  const LOG = { '2026-10-19': [{ fid: 'f4', q: 1 }], '2026-10-20': [{ fid: 'f4', q: 2 }, { fid: 'f6', q: 2 }], '2026-10-21': [{ fid: 'f4', q: 1 }], '2026-10-22': [{ fid: 'f4', q: 1 }] };
+  it('seules les valeurs et la portion comptent, pas le nom', () => {
+    const f = LIB.find((x) => x.id === 'f4');
+    expect(N.valuesChanged(f, { ...f, n: 'Poulet' })).toBe(false);
+    expect(N.valuesChanged(f, { ...f, k: 120 })).toBe(true);
+    expect(N.valuesChanged(f, { ...f, u: '150 g' })).toBe(true);
+    expect(N.valuesChanged({ ...f, g: undefined }, { ...f, g: null })).toBe(false);   // « à compléter » des deux côtés
+  });
+  it('les jours passés où il est noté (pas aujourd’hui, pas les jours à venir)', () => {
+    expect(N.pastDays('f4', LOG, '2026-10-21')).toEqual(['2026-10-19', '2026-10-20']);
+    expect(N.pastDays('f6', LOG, '2026-10-20')).toEqual([]);
+    expect(N.pastDays('f4', {}, '2026-10-21')).toEqual([]);
+  });
+  it('« à partir d’aujourd’hui » : les jours passés gardent l’ancienne version, l’aliment garde son id', () => {
+    const f = { ...LIB.find((x) => x.id === 'f4'), fav: 1, bc: '3000000000001' };
+    const sp = N.splitHistory(f, LOG, '2026-10-21', 'c9');
+    expect(sp.snap).toEqual({ id: 'c9', n: 'Blanc de poulet', k: 165, p: 31, g: 0, l: 3.6, u: '100 g', bc: '3000000000001', old: 1, of: 'f4' });
+    expect(sp.days).toEqual({ '2026-10-19': [{ fid: 'c9', q: 1 }], '2026-10-20': [{ fid: 'c9', q: 2 }, { fid: 'f6', q: 2 }] });
+    expect(LOG['2026-10-20'][0].fid).toBe('f4');                       // rien n'est modifié sur place
+    // les jours passés, recalculés avec la copie : mêmes calories qu'avant
+    const lib = [...LIB.map((x) => (x.id === 'f4' ? { ...x, k: 120 } : x)), sp.snap];
+    const byId = (id) => lib.find((x) => x.id === id);
+    expect(N.totals(sp.days['2026-10-20'], byId).k).toBe(590);         // 2 × 165 + 2 × 130
+    expect(N.totals(LOG['2026-10-21'], byId).k).toBe(120);             // aujourd'hui : la nouvelle valeur
+  });
+  it('une ancienne version compte pour l’aliment actuel (habitudes, fréquence)', () => {
+    const lib = [{ id: 'f4', n: 'Poulet', k: 120 }, { id: 'c9', n: 'Poulet', k: 165, old: 1, of: 'f4' }, { id: 'r1', rec: 'R', old: 1 }, { id: 'r2', rec: 'R' }, { id: 'c8', old: 1, of: 'gone' }];
+    expect(N.currentId('f4', lib)).toBe('f4');
+    expect(N.currentId('c9', lib)).toBe('f4');
+    expect(N.currentId('r1', lib)).toBe('r2');
+    expect(N.currentId('c8', lib)).toBe(null);
+    expect(N.currentId('inconnu', lib)).toBe(null);
+  });
+});
+
 describe('code-barres déjà connu', () => {
   it('valeurs pour 100 g d’après la portion', () => {
     expect(N.per100(byId('c2'))).toEqual({ k: 540, p: 6.25, g: 57.5, l: 31, unit: 'g' });
