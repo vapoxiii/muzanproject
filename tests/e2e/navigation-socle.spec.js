@@ -568,8 +568,10 @@ test('anciens accès : chaque entrée mène où elle menait, et chaque Retour de
   await shown('#nutHub');
   await at(page, 'nutrition');
   await back(page);
-  await shown('#uvCar');                                                     // Mon univers repart de la voiture, comme avant
+  await shown('#uvHouse');                                                   // Mon univers reprend là où on l'avait laissé (lot 4, étape 4)
   await at(page, 'univers');
+  await back(page);                                                          // la maison, puis la voiture
+  await shown('#uvCar');
   await back(page);
   await at(page, 'home', 0);
   // le Profil → sa Progression

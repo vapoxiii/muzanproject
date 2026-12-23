@@ -64,14 +64,14 @@
 
   /* le départ : D, le compteur monte, la voiture prend la sortie, le panneau passe au-dessus de nous */
   .uv[data-state] .uv-sign{pointer-events:none}
-  .uv[data-state="go"] .uv-road{animation:uvDrive 1.6s cubic-bezier(.5,0,.85,.4) forwards}
+  .uv[data-state="go"] .uv-road{animation:uvDrive var(--uv-trip, 1.6s) cubic-bezier(.5,0,.85,.4) forwards}   /* 0,8 s après le premier trajet */
   .uv[data-state="go"][data-to="maison"] .uv-road{animation-name:uvDriveL}
   .uv[data-state="go"][data-to="salle"] .uv-road{animation-name:uvDriveR}
-  .uv[data-state="go"] .uv-streaks{animation:uvStreaks 1.6s ease-in forwards}
-  .uv[data-state="go"] .uv-flash{animation:uvFlash 1.6s ease-in forwards}
+  .uv[data-state="go"] .uv-streaks{animation:uvStreaks var(--uv-trip, 1.6s) ease-in forwards}
+  .uv[data-state="go"] .uv-flash{animation:uvFlash var(--uv-trip, 1.6s) ease-in forwards}
   .uv[data-state="go"] .uv-car, .uv[data-state="go"] .uv-cluster{animation:uvShake .1s linear .2s infinite}
   .uv[data-state="go"] .uv-hud{animation:uvUiOut .35s ease forwards}
-  .uv[data-state="go"] .uv-sign[data-pick]{animation:uvPass 1.1s cubic-bezier(.45,0,.75,.35) forwards; box-shadow:inset 0 0 0 1.5px #C3A6FF, 0 16px 32px rgba(0,0,0,.5), 0 0 40px rgba(155,107,255,.65)}
+  .uv[data-state="go"] .uv-sign[data-pick]{animation:uvPass calc(var(--uv-trip, 1.6s) * .69) cubic-bezier(.45,0,.75,.35) forwards; box-shadow:inset 0 0 0 1.5px #C3A6FF, 0 16px 32px rgba(0,0,0,.5), 0 0 40px rgba(155,107,255,.65)}
   .uv[data-state="go"] .uv-sign:not([data-pick]){animation:uvAway .45s ease forwards}
 
   /* ---- les scènes d'arrivée ---- */
@@ -155,7 +155,7 @@
 
   /* l'arrivée : on sort du noir ; à la maison, les étages s'allument du bas vers le haut */
   .uv-fade{position:absolute; inset:0; z-index:8; background:#0E0C14; opacity:0; pointer-events:none}
-  .uv[data-state="go"] .uv-fade{animation:uvFade 1.6s ease-in forwards}
+  .uv[data-state="go"] .uv-fade{animation:uvFade var(--uv-trip, 1.6s) ease-in forwards}
   .uv[data-state="quick"] .uv-fade{animation:uvFadeQ .26s ease forwards}
   .uv[data-state="arrive"] .uv-fade{animation:uvFadeOut .55s ease forwards}
   .uv[data-state="arrive"] .uv-floor{animation:uvFloorIn .7s var(--ease) both}

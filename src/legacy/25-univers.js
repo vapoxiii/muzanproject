@@ -4,7 +4,8 @@
 // chambre, rooftop, vestiaire : styles/sombre.css) et la cuisine et la salle restent de nuit.
 // Mon univers (styles/univers.css) : on est au volant, de nuit. Deux panneaux au-dessus de la route,
 // la Maison et la Salle de sport. On en touche un : la voiture passe en D, accélère et prend la sortie
-// (1,6 s, raccourci si les animations sont réduites ; un toucher pendant le trajet arrive tout de suite).
+// (1,6 s la première fois, 0,8 s ensuite, raccourci si les animations sont réduites ; un toucher pendant le
+// trajet arrive tout de suite). Mon univers reprend sur la dernière scène (lot 4, étape 4).
 // La Maison s'ouvre en coupe, du rooftop à la cuisine : on touche la pièce et on y entre.
 // La Salle de sport s'ouvre toujours sur le vestiaire (ton perso, ton profil), puis la porte mène à la salle.
 
@@ -20,6 +21,12 @@ const UV_ROOMS = [
   ['cuisine', 'Cuisine', 'Repas', 'nutrition'],
 ];
 const UV = { t: [], raf: 0, going: null, busy: false };
+// (lot 4, étape 4) Mon univers reprend là où on l'a laissé : la voiture, la maison ou le vestiaire, même
+// après une relance (clé ui:uv, sur ce téléphone). Le premier trajet prend son temps (1,6 s) ; les suivants
+// sont raccourcis (0,8 s). Un toucher pendant le trajet arrive tout de suite, comme avant.
+const UV_TRIP = 1600, UV_TRIP_FAST = 800;
+function uvMem() { try { const m = JSON.parse(sget('ui:uv') || '{}'); return m && typeof m === 'object' ? m : {}; } catch (e) { return {}; } }
+function uvKeep(patch) { try { sset('ui:uv', JSON.stringify(Object.assign(uvMem(), patch))); } catch (e) { /* rien */ } }
 const UV_SVG = (d, w) => '<svg viewBox="0 0 24 24" width="' + (w || 18) + '" height="' + (w || 18) + '" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
 const UV_ICON = {
   l: UV_SVG('<path d="M17 17 7.5 7.5M7 15V7h8"/>'),
@@ -110,9 +117,10 @@ function uvClick(e) {
 }
 function uvFocus(id) { const t = document.getElementById(id); if (t) try { t.focus({ preventScroll: true }); } catch (e) { /* rien */ } }
 // une scène à la fois : la voiture, la maison ou le vestiaire
-function uvScene(name) {
+function uvScene(name, keep) {
   const box = document.getElementById('uv'); if (!box) return;
   box.setAttribute('data-scene', name);
+  if (keep !== false) uvKeep({ scene: name });
   document.getElementById('uvCar').hidden = name !== 'car';
   document.getElementById('uvHouse').hidden = name !== 'house';
   document.getElementById('uvGym').hidden = name !== 'gym';
@@ -139,7 +147,7 @@ function uvReset() {
   box.removeAttribute('data-state'); box.removeAttribute('data-to');
   box.querySelectorAll('[data-pick]').forEach(s => s.removeAttribute('data-pick'));
   const sp = document.getElementById('uvSpeed'); if (sp) sp.textContent = '0';
-  uvScene('car');
+  uvScene('car', false);
 }
 function uvGo(id) {
   const p = UV_PLACES[id]; if (!p) return;
@@ -148,18 +156,19 @@ function uvGo(id) {
   box.setAttribute('data-to', id);
   const s = box.querySelector('.uv-sign[data-to="' + id + '"]'); if (s) s.setAttribute('data-pick', '');
   if (navigator.vibrate) try { navigator.vibrate(18); } catch (e) { /* rien */ }
-  const quick = REDUCED;
+  const quick = REDUCED, dur = (uvMem().trips || 0) > 0 ? UV_TRIP_FAST : UV_TRIP;
+  box.style.setProperty('--uv-trip', dur + 'ms');
   box.setAttribute('data-state', quick ? 'quick' : 'go');
   if (!quick) {
     const t0 = performance.now(), sp = document.getElementById('uvSpeed');
     const tick = now => {
-      const k = Math.min(1, Math.max(0, (now - t0 - 180) / 1250));
+      const k = Math.min(1, Math.max(0, (now - t0 - dur * 0.11) / (dur * 0.78)));
       sp.textContent = String(Math.round(128 * k * k * (3 - 2 * k)));
       if (k < 1 && UV.going) UV.raf = requestAnimationFrame(tick);
     };
     UV.raf = requestAnimationFrame(tick);
   }
-  UV.t.push(setTimeout(uvArrive, quick ? 260 : 1600));
+  UV.t.push(setTimeout(uvArrive, quick ? 260 : dur));
 }
 function uvArrive() {
   const id = UV.going; if (!id) return;
@@ -169,6 +178,7 @@ function uvArrive() {
   box.removeAttribute('data-to');
   document.getElementById('uvSpeed').textContent = '0';
   uvScene(UV_PLACES[id].scene);
+  uvKeep({ trips: (uvMem().trips || 0) + 1 });
   box.setAttribute('data-state', 'arrive');
   uvFocus(id === 'maison' ? 'uvHouseT' : 'uvGymT');
   UV.t.push(setTimeout(() => { if (box.getAttribute('data-state') === 'arrive') box.removeAttribute('data-state'); }, 900));
@@ -203,7 +213,12 @@ function uvEnterGym() {
 }
 const _showViewUv = showView;
 showView = function (v, sub, focus) {
-  if (v === 'univers') { uvBuild(); uvReset(); }
+  if (v === 'univers') {
+    uvBuild(); uvReset();
+    // là où on l'avait laissé : la maison ou le vestiaire (sinon la voiture)
+    const last = uvMem().scene;
+    if (last === 'house' || last === 'gym') { uvScene(last, false); setTimeout(() => { if (curView === 'univers') uvFocus(last === 'house' ? 'uvHouseT' : 'uvGymT'); }, 0); }
+  }
   else if (curView === 'univers') UV.t.push(setTimeout(() => { if (curView !== 'univers') uvReset(); }, 420));
   return _showViewUv(v, sub, focus);
 };
