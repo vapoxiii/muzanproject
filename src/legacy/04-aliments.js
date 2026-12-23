@@ -31,6 +31,8 @@ function loadFood(){
   if(!Array.isArray(foodlib)||!foodlib.length){ foodlib=FOOD_SEED.slice(); saveFoodlib(); }
   else { let ch=false; foodlib.forEach(f=>{ const s0=FOOD_SEED.find(x=>x.id===f.id); if(s0&&f.g==null&&f.l==null&&f.k===s0.k&&f.n===s0.n){ f.g=s0.g; f.l=s0.l; ch=true; } }); if(ch)saveFoodlib(); }
   let l=sget('foodlog'); try{ foodlog=l?JSON.parse(l):{}; }catch(e){ foodlog={}; } if(!foodlog||typeof foodlog!=='object')foodlog={};
+  // un produit scanné sur deux téléphones hors connexion, réuni par la synchro : un seul aliment (journee.js)
+  const dd=NUT.mergeScanned(foodlib,foodlog); if(dd){ foodlib=dd.foodlib; foodlog=dd.foodlog; saveFoodlib(); saveFoodlog(); }
 }
 function saveFoodlib(){ try{ sset('foodlib',JSON.stringify(foodlib)); }catch(e){} }
 function saveFoodlog(){ try{ sset('foodlog',JSON.stringify(foodlog)); }catch(e){} }

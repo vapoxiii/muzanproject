@@ -177,6 +177,33 @@ describe('code-barres déjà connu', () => {
   });
 });
 
+describe('un produit scanné en double (deux téléphones hors connexion)', () => {
+  const A = { id: 'c1765000000001', n: 'Skyr', k: 59, p: 10, g: 3.6, l: 0.2, u: '100 g', bc: '3033490004743' };
+  const B = { id: 'c1765000000002', n: 'Skyr nature', k: 59, p: 10, g: 3.6, l: 0.2, u: '100 g', bc: '3033490004743', fav: 1 };
+  const LOG = { '2026-10-20': [{ fid: A.id, q: 1.5 }, { fid: B.id, q: 1 }], '2026-10-21': [{ fid: B.id, q: 2 }, { fid: 'f4', q: 1 }] };
+  it('mêmes valeurs : un seul aliment, ses entrées réunies, le favori gardé, l’autre caché', () => {
+    const r = N.mergeScanned([...LIB, A, B], LOG);
+    expect(r.foodlib.find((f) => f.id === A.id)).toMatchObject({ fav: 1 });
+    expect(r.foodlib.find((f) => f.id === B.id)).toMatchObject({ old: 1, of: A.id });
+    expect(r.foodlib.find((f) => f.id === B.id).fav).toBeUndefined();
+    expect(r.foodlog).toEqual({ '2026-10-20': [{ fid: A.id, q: 2.5 }], '2026-10-21': [{ fid: A.id, q: 2 }, { fid: 'f4', q: 1 }] });
+    expect(LOG['2026-10-20']).toHaveLength(2);                                // rien n'est modifié sur place
+    expect(N.mergeScanned(r.foodlib, r.foodlog)).toBeNull();                 // une seule fois
+  });
+  it('valeurs différentes : celui qui a ses macros est gardé, l’autre caché avec ses jours intacts', () => {
+    const manual = { id: 'c1764000000000', n: 'Skyr (saisi)', k: 60, p: 10, u: '100 g', bc: '3033490004743' };
+    const r = N.mergeScanned([...LIB, manual, B], LOG);
+    expect(r.foodlib.find((f) => f.id === manual.id)).toMatchObject({ old: 1, of: B.id });
+    expect(r.foodlog).toEqual(LOG);
+  });
+  it('rien à fusionner : codes différents, ancienne portion (« · 150 g »), ancienne version, recette', () => {
+    expect(N.mergeScanned([...LIB, A, { ...B, bc: '3000000000001' }], LOG)).toBeNull();
+    expect(N.mergeScanned([...LIB, A, { ...B, id: 'c9', u: '150 g' }], LOG)).toBeNull();
+    expect(N.mergeScanned([...LIB, A, { ...B, old: 1 }], LOG)).toBeNull();
+    expect(N.mergeScanned(LIB, LOG)).toBeNull();
+  });
+});
+
 describe('la réponse de l’IA à revoir', () => {
   it('une description lue aliment par aliment : quantités données ou estimées', () => {
     const rv = N.aiReview({ nom: 'Riz poulet', aliments: [

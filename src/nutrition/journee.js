@@ -207,6 +207,58 @@ export function byBarcode(foodlib, code) {
   return all.slice().sort((a, b) => String(b.id).localeCompare(String(a.id)))[0];
 }
 
+// ---- Un produit scanné en double ----
+// Le même code-barres scanné sur deux téléphones hors connexion donne deux aliments « pour 100 g » (ou
+// 100 ml), réunis par la synchronisation. Ils se fondent en un : on garde celui qui a ses glucides et
+// lipides, sinon le plus ancien (la même règle sur chaque téléphone, qui arrivent au même résultat).
+// L'autre est caché (old, of = celui qu'on garde), jamais effacé : ses jours gardent leurs calories ; s'il a
+// les mêmes valeurs, ses entrées passent sur celui qu'on garde (une seule ligne par jour). Favori gardé.
+// Rend { foodlib, foodlog } (nouveaux objets) quand il y a eu une fusion, null sinon.
+const PER100 = new Set(['100 g', '100 ml']);
+const idAge = (id) => { const m = /^c(\d+)$/.exec(String(id)); return m ? Number(m[1]) : Infinity; };
+const sameValues = (a, b) => ['k', 'p', 'g', 'l', 'u'].every((x) => (a[x] ?? null) === (b[x] ?? null));
+export function mergeScanned(foodlib, foodlog) {
+  const lib = Array.isArray(foodlib) ? foodlib : [];
+  const groups = new Map();
+  for (const f of lib) {
+    if (!f || !isListed(f) || f.rec || !f.bc || !PER100.has(String(f.u).trim())) continue;
+    const k = String(f.bc).trim() + '|' + String(f.u).trim();
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(f);
+  }
+  const hide = new Map(), move = new Map(), fav = new Set();
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    g.sort((a, b) => (hasMacros(b) - hasMacros(a)) || (idAge(a.id) - idAge(b.id)) || String(a.id).localeCompare(String(b.id)));
+    const keep = g[0];
+    for (const d of g.slice(1)) {
+      hide.set(d.id, keep.id);
+      if (sameValues(d, keep)) move.set(d.id, keep.id);
+      if (d.fav) fav.add(keep.id);
+    }
+  }
+  if (!hide.size) return null;
+  const outLib = lib.map((f) => {
+    if (!f) return f;
+    if (hide.has(f.id)) { const c = { ...f, old: 1, of: hide.get(f.id) }; delete c.fav; return c; }
+    if (fav.has(f.id) && !f.fav) return { ...f, fav: 1 };
+    return f;
+  });
+  const outLog = {};
+  for (const [d, list] of Object.entries(foodlog || {})) {
+    if (!Array.isArray(list) || !list.some((e) => e && move.has(e.fid))) { outLog[d] = list; continue; }
+    const day = [];
+    for (const e of list) {
+      const fid = e && move.has(e.fid) ? move.get(e.fid) : e && e.fid;
+      const same = e && day.find((x) => x && x.fid === fid);
+      if (same) same.q = Math.round((same.q + e.q) * 10000) / 10000;
+      else day.push(e && fid !== e.fid ? { ...e, fid } : e);
+    }
+    outLog[d] = day;
+  }
+  return { foodlib: outLib, foodlog: outLog };
+}
+
 // ---- La réponse de l'IA à revoir (photo ou description) ----
 // Deux formats :
 //   { nom, aliments: [{ n, sur, donne?, q, options: [{ l, k, p, gluc, lip }], slider? }] }   (photo, description)

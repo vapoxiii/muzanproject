@@ -48,3 +48,37 @@ test('un produit déjà scanné : sans réseau, sans doublon, la quantité chois
   expect(errors).toEqual([]);
   await context.close();
 });
+
+test('le même produit scanné sur deux téléphones hors connexion : un seul aliment après la synchro', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await offlineThirdParties(context, srv.url);
+  const data = buildData();
+  // ce que la synchro réunit : un aliment « pour 100 g » de chaque téléphone, même code, mêmes valeurs
+  const lib = JSON.parse(data.foodlib), log = JSON.parse(data.foodlog);
+  const A = { id: 'c1765000000001', n: 'Skyr vanille', k: 72, p: 9, g: 8.1, l: 0.2, u: '100 g', bc: '3033490004750' };
+  lib.push(A, { ...A, id: 'c1765000000002', fav: 1 });
+  log['2026-10-20'].push({ fid: A.id, q: 1.5 }, { fid: 'c1765000000002', q: 1 });
+  data.foodlib = JSON.stringify(lib); data.foodlog = JSON.stringify(log);
+  await seedLocalStorage(context, data);
+  const page = await context.newPage();
+  await page.clock.setFixedTime(FIXED_NOW);
+  const errors = collectErrors(page);
+  await page.goto(srv.url + '/index.html');
+  await settle(page, 1200);
+  await showView(page, 'nutrition');
+  await showSub(page, 'nutrition', 'repas');
+  await page.click('#openpick');
+  await page.fill('#foodsearch', 'skyr vanille');
+  await expect(page.locator('#foodresults .frn')).toHaveCount(1);
+  await page.click('#pickclose');
+  await page.locator('#daypills .pill').nth(1).click();                      // hier : une seule ligne, 250 g
+  const row = page.locator('#meallog .ml', { hasText: 'Skyr vanille' });
+  await expect(row).toHaveCount(1);
+  await expect(row.locator('.mq')).toHaveText('250\u00a0g');
+  await expect(row.locator('.mk')).toHaveText('180 kcal');
+  const kv = (await readIDB(page)).kv, lib2 = JSON.parse(kv.find((r) => r.k === 'foodlib').v);
+  expect(lib2.find((f) => f.id === A.id)).toMatchObject({ fav: 1 });
+  expect(lib2.find((f) => f.id === 'c1765000000002')).toMatchObject({ old: 1, of: A.id });
+  expect(errors).toEqual([]);
+  await context.close();
+});
