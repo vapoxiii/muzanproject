@@ -147,6 +147,22 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   (« combien de protéines dans 200 g de poulet ? »). « J’ai mangé 200 g de poulet et 150 g de riz » : l’ajout est montré et chiffré,
   puis noté seulement après *Ajouter*. Un aliment inconnu se crée, ou se décrit à l’analyse IA
   existante. Aucun appel à l’IA ; l’historique (20 messages) reste sur le téléphone, sans synchronisation.
+- **La mémoire alimentaire de Ren** (lot 5 bis, sans IA) : « J’aime le poulet, je n’aime pas les champignons, je
+  cuisine rarement plus de 20 minutes », « j’ai du riz, des œufs et du thon chez moi » : Ren montre ce qu’il a
+  compris dans une carte *À retenir*, et ne l’enregistre qu’après *Retenir*. Une phrase incertaine devient une
+  question ; une hypothèse (« si j’aimais… »), une question ou une phrase sur quelqu’un d’autre ne sont jamais
+  retenues ; « ce soir » ne vaut que pour la soirée. Corriger (« en fait j’aime… ») et oublier (« oublie… »)
+  passent par la même confirmation. *Ce que je sais* (en haut de la conversation) montre tout : préférences,
+  habitudes (et ce qui est seulement observé dans le journal), aliments habituels, aliments disponibles avec
+  leur statut (chez toi, sans doute encore là, à vérifier, épuisé) ; chaque ligne se corrige ou s’efface.
+  « Qu’est-ce que je peux manger ce soir ? » : deux ou trois idées calculées par Grind (recette du livre, repas
+  habituel ou assiette composée) avec ce qu’il y a chez soi, les goûts, le régime et le temps de cuisine ; sans
+  stocks connus, Ren demande. « Je n’ai pas de thon », « autre chose », « plus rapide » adaptent les idées sans
+  tout recommencer ; une idée se note d’un geste au bon créneau. « Qu’as-tu remarqué ? » : ce qui se répète dans
+  le journal (14 jours, 5 jours notés au moins), sans jugement ni conclusion médicale. Le frigo montre les
+  mêmes stocks (*Épuisé*, *J’en ai*) ; une recette peut avoir un temps de préparation. Clé `memoire`,
+  synchronisée avec le compte ; calculs dans `src/nutrition/memoire.js` et `conseil.js`, écrans dans
+  `parler.js` et `memoire-vue.js`.
 - **Jamais envoyé** au serveur ni mis dans les sauvegardes : la clé IA personnelle.
 - **Programme** : *Training → Programme* (ou *Profil → Programme → Modifier*). Séances, jours (un jour =
   une activité), exercices de la bibliothèque (recherche, y compris par portion : « longue portion » ;
@@ -414,7 +430,7 @@ Structure :
 |---|---|
 | `index.html` | balisage de l’app (l’accueil du personnage, les parties et leurs catégories, la maison) |
 | `src/main.js` | démarrage : stockage, reprise, compte, puis l’app |
-| `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social, frigo, salle de Training, Mon univers, personnage, course GPS, Apple Santé, lancement et moments, fiche « Mon profil », navigation, « Parler à Ren »). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes), `FRG` (frigo), `SOC` (cartes du Social), `RUN` et `RUNUI` (course GPS), `HEALTH` (Apple Santé), `LCH` (lancement et moments), `PRF` (fiche « Mon profil »), `NAV` (navigation) et `REN` (« Parler à Ren »). |
+| `src/legacy/NN-*.js` | code d’origine découpé par domaine (programme, séance et séries, semaine, mesures, aliments, calories, photos, scanner, historique, IA, habitudes, accueil, Training du jour, sauvegarde, avatar, profil, onboarding, master avatar, compte, cuisine, recettes, Social, frigo, salle de Training, Mon univers, personnage, course GPS, Apple Santé, lancement et moments, fiche « Mon profil », navigation, « Parler à Ren »). Les fichiers partagent une seule portée et sont mis bout à bout dans l’ordre des noms (greffon dans `vite.config.js`), précédés des imports `TR` (entraînement), `TRUI` (son interface), `TB` (tendance du poids), `HOME` (roue de l’accueil), `KIT` (cuisine de la Nutrition), `BRAND` (logo), `RCP` (recettes), `FRG` (frigo), `SOC` (cartes du Social), `RUN` et `RUNUI` (course GPS), `HEALTH` (Apple Santé), `LCH` (lancement et moments), `PRF` (fiche « Mon profil »), `NAV` (navigation) et `REN` (« Parler à Ren », avec sa mémoire alimentaire `REN.MEM`). |
 | `src/training/` | bibliothèque d’exercices et leurs cibles (portion, fonction : `exercises.js`), programme (`program.js`), programme du coach : types, séances par cible, dosage, remplaçants de la même cible (`coach.js`), semaine enregistrée avec l’instantané de son programme (`week.js`), le jour d’entraînement : ce qui est prévu, proposé et fait aujourd’hui, lu par l’accueil, la salle et la course (`day.js`), séries, conseil de charge et records (`log.js`), catalogue des sports et leur dépense (`sports.js`), minuteur de repos (`rest.js`) ; `ui/` : constructeur, catalogue et réglages des sports, questions du coach, curseurs, fenêtres, écran de repos (`rest.js` ; ses huit éléments — salle, Ren, boîtier, écran de la montre, décompte, commandes, avancée, carte de la suite — se règlent chacun dans `training.css`, « Écran de repos ») |
 | `src/core/` | stockage (`storage.js`), fusion (`merge.js`), photos, sauvegarde, compte (`auth.js`), synchronisation (`sync.js`, `remote.js`, `cloud.js`), IA (`ai.js`), service worker (`pwa.js`), scanner (`quagga.js`) |
 | `src/nutrition/` | la journée (`journee.js`, `NUT` : totaux, objectif et activité, quantités, recherche, code-barres connu, réponse de l’IA à revoir), recettes (`recettes.js`, `RCP`), cuisine (`kitchen.js`), l’assistant « Parler à Ren » (`assistant.js` : réponses et ajouts sans IA ; `parler.js`, `REN` : son écran) |
