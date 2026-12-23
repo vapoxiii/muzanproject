@@ -1,11 +1,13 @@
-// L'assistant nutritionnel « Parler à Ren » : ce qui ne demande jamais l'IA (préparation, lot 5).
-// Rien n'est branché à l'écran : l'étude du lot 5 propose l'interface et l'architecture, à valider.
+// L'assistant nutritionnel « Parler à Ren » : ce qui ne demande jamais l'IA (lot 5). L'écran est dans
+// src/nutrition/parler.js (première version, sans IA, architecture validée).
 //
 //   dayContext   la journée telle que Grind la calcule (objectif, mangé, reste, macros, repas, activité) ;
 //                c'est la seule source des chiffres de l'assistant, même quand l'IA rédige la réponse
 //   localAnswer  les questions dont la réponse est déjà sur le téléphone (ce qui reste en kcal ou en
 //                protéines, le bilan du jour, l'activité comptée) : aucun appel, aucune analyse du quota
+//   foodAnswer   « combien de protéines dans 200 g de poulet ? » : les valeurs d'un aliment de Mes aliments
 //   parseAdd     « Ajoute 200 g de poulet et 150 g de riz » → des aliments de Mes aliments et leurs quantités
+//   originalOf   les mots tapés d'un aliment non trouvé, avec leurs accents
 //   planAdd      une action préparée et vérifiée, à montrer avant confirmation (rien n'est écrit ici)
 //   applyPlan    le journal après confirmation (un nouvel objet ; l'app l'enregistre comme d'habitude)
 //   aiContext    ce qui partirait à l'IA quand elle est nécessaire : le strict utile du jour, jamais le
@@ -84,9 +86,33 @@ function bestFood(foodlib, name, use, unit) {
   const pick = (arr) => arr.sort((a, b) => score(b) - score(a) || String(a.n).length - String(b.n).length)[0] || null;
   return pick(list.filter((f) => N.matches(f.n, name))) || pick(list.filter((f) => N.fold(f.n).length >= 3 && N.matches(name, f.n)));
 }
+export { bestFood as findFood };
+
+// « Combien de protéines dans 200 g de poulet ? », « … dans mon bowl ? » : les valeurs d'un aliment de
+// Mes aliments, calculées par Grind. null si la question ne porte pas sur un aliment connu.
+const g1 = (x) => (Math.round(x * 10) / 10).toLocaleString('fr-FR');
+export function foodAnswer(question, foodlib, use = {}) {
+  const t = N.fold(question).replace(/[?.!]+$/, '').trim();
+  const m = t.match(/\b(?:dans|pour|en)\s+(?:(\d+(?:[.,]\d+)?|un|une|deux|trois|quatre|cinq|demi|demie)\s*(kg|g|gr|grammes?|ml|cl|l)?\s+(?:de |d'|des |du )?|(?:mon |ma |mes |le |la |les |l'))(.+)$/);
+  if (!m) return null;
+  let n = m[1] ? (WORDS[m[1]] ?? parseFloat(m[1].replace(',', '.'))) : 1;
+  let unit = m[2] ? m[2].toLowerCase() : null;
+  if (unit === 'kg') { n *= 1000; unit = 'g'; } else if (unit && unit.startsWith('g')) unit = 'g';
+  else if (unit === 'cl') { n *= 10; unit = 'ml'; } else if (unit === 'l') { n *= 1000; unit = 'ml'; }
+  const f = bestFood(foodlib, m[3].replace(/^(?:de |d'|des |du |la |le |l')/, '').trim(), use, unit);
+  if (!f || !(n > 0)) return null;
+  const a = unitAmount(f.u);
+  if (unit && (!a || a.unit !== unit)) return null;
+  const q = unit ? n / a.per : n, v = N.entryValues(f, q);
+  const macs = v.g != null && v.l != null ? `${g1(v.p)} g de protéines, ${g1(v.g)} g de glucides et ${g1(v.l)} g de lipides` : `${g1(v.p)} g de protéines (glucides et lipides à compléter)`;
+  return { intent: 'valeurs', text: `${f.n}, ${N.qtyLabel(f.u, q)} : ${nf(v.k)} kcal, ${macs}.`, card: null, fid: f.id };
+}
+
 export function parseAdd(text, foodlib, use = {}) {
   let t = N.fold(text).replace(/[.!?]+$/, '').trim();
-  const m0 = t.match(/^(?:peux-tu |tu peux )?(ajoute|ajouter|note|noter|mets|mettre|enregistre|enregistrer|j'?ai mange)\s+(.*)$/);
+  // (« ok, », « alors » en tête ne changent rien ; « j'ai pris », « je viens de boire » valent « j'ai mangé »)
+  t = t.replace(/^(?:(?:ok|oui|bon|alors|et|stp|d'accord|s'il te plait)[\s,!.]+)+/, '');
+  const m0 = t.match(/^(?:peux-tu |tu peux )?(ajoute|ajouter|note|noter|mets|mettre|enregistre|enregistrer|j'?ai (?:mange|pris|bu)|je viens de (?:manger|prendre|boire))\s+(.*)$/);
   if (!m0) return null;
   t = m0[2];
   let slot = null;
@@ -111,6 +137,19 @@ export function parseAdd(text, foodlib, use = {}) {
     items.push({ said: part, fid: f.id, n: f.n, q: Math.round(q * 10000) / 10000 });
   }
   return { items, unknown, slot };
+}
+
+// Le morceau du texte tapé qui correspond à une partie repliée (fold : sans accents ni majuscules), pour
+// reprendre les mots de la personne : « crème brûlée », pas « creme brulee ». La partie elle-même sinon.
+export function originalOf(text, part) {
+  const s = String(text || ''), want = String(part || '');
+  if (!want) return '';
+  for (let i = 0; i < s.length; i++) {
+    let j = i, acc = '';
+    while (j < s.length && acc.length < want.length) acc = N.fold(s.slice(i, ++j));
+    if (acc === want) return s.slice(i, j).trim();
+  }
+  return want;
 }
 
 // ---- Une action préparée : vérifiée, montrée, puis confirmée ----

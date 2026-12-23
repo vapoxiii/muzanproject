@@ -36,6 +36,7 @@ function legacyApp() {
           "import * as RCP from '/src/nutrition/recettes.js';\n" +
           "import * as FRG from '/src/nutrition/frigo/index.js';\n" +
           "import * as NUT from '/src/nutrition/journee.js';\n" +
+          "import * as REN from '/src/nutrition/parler.js';\n" +
           "import * as SOC from '/src/social/cards.js';\n" +
           "import * as RUN from '/src/run/index.js';\n" +
           "import * as RUNUI from '/src/run/ui.js';\n" +

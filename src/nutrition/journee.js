@@ -113,7 +113,7 @@ export function qtyChips(u) {
 export const isListed = (f) => !!f && !f.old && !String(f.id).startsWith('tmp');
 // Sans accents, sans majuscules, œ = oe : « oeuf » trouve « Œuf », « pates » trouve « Pâtes »
 export const fold = (s) => String(s ?? '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae')
-  .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘ʼ`´]/g, "'");   // l’apostrophe du téléphone = '
 // Tous les mots cherchés sont dans le nom, dans n'importe quel ordre (« poulet blanc » → « Blanc de poulet »)
 export function matches(name, query) {
   const words = fold(query).split(/[\s,;'’-]+/).filter(Boolean);

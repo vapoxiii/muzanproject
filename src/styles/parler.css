@@ -1,0 +1,72 @@
+/* ===== « Parler à Ren » : l'assistant de la Nutrition (src/nutrition/parler.js) =====
+   Plein écran, comme Mon programme : l'en-tête et son retour, la conversation, puis les suggestions et la
+   saisie en bas. Les couleurs viennent des jetons du thème (clair dans app.css, sombre dans sombre.css). */
+
+/* l'entrée, sous la phrase de Ren dans la cuisine */
+.nh-talk{position:relative; align-self:flex-start; display:inline-flex; align-items:center; gap:7px; margin:10px 0 0 14px; min-height:38px; padding:0 15px 0 12px; border:0; border-radius:999px; background:rgba(255,255,255,.94); box-shadow:0 8px 20px rgba(70,46,150,.18); color:var(--hot1); font-size:13px; font-weight:750; line-height:1; white-space:nowrap; cursor:pointer; transition:transform .14s var(--ease)}
+.nh-talk::after{content:''; position:absolute; inset:-4px -2px}   /* zone de toucher de 46 px */
+.nh-talk:active{transform:scale(.96)}
+.nh-talk:focus-visible{outline:none; box-shadow:0 0 0 2px var(--hot1), 0 8px 20px rgba(70,46,150,.18)}
+.ph:not(.kz-on) .nh-talk{margin-left:0}
+.ph.enter .nh-talk{animation:upIn .45s var(--ease) both; animation-delay:.08s}
+@media (max-height:700px){ #nutHub.kz-on .nh-talk{margin-top:6px; min-height:34px} }
+html[data-theme="dark"] .nh-talk{background:rgba(28,25,36,.9); color:#F2EFF8; box-shadow:0 8px 20px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.1)}
+
+/* l'écran */
+.tr-full:has(> .rch){background:var(--bg)}
+.rch .pe-top{flex:0 0 auto}
+.rch .pe-back{min-width:104px}
+.rch-sp{min-width:104px}
+.rch-who{display:inline-flex; align-items:center; gap:8px; min-width:0; font-size:15.5px; font-weight:800; color:var(--head)}
+.rch-who img{width:30px; height:30px; border-radius:50%; object-fit:cover; object-position:center 6%; background:var(--surf2); box-shadow:0 0 0 1.5px rgba(124,77,235,.35)}
+
+.rch-list{flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; display:flex; flex-direction:column; gap:10px; padding:14px 16px 16px}
+.rch-day{align-self:center; margin:6px 0 2px; padding:3px 11px; border-radius:999px; background:var(--surf2); color:var(--muted); font-size:11.5px; font-weight:700; letter-spacing:.02em}
+.rch-m{display:flex; gap:8px; min-width:0}
+.rch-m.me{justify-content:flex-end}
+.rch-m.me p{margin:0; max-width:80%; padding:10px 14px; border-radius:18px 18px 6px 18px; background:#6A3FD8; color:#FFFFFF; font-size:15px; line-height:1.4; overflow-wrap:anywhere}
+.rch-m.ren{align-items:flex-start}
+.rch-f{flex:0 0 28px; width:28px; height:28px; margin-top:2px; border-radius:50%; object-fit:cover; object-position:center 6%; background:var(--surf2); display:grid; place-items:center; font-size:13px; font-weight:800; color:var(--hot1)}
+.rch-b{min-width:0; max-width:calc(100% - 36px); display:flex; flex-direction:column; gap:8px}
+.rch-b > p{align-self:flex-start; margin:0; padding:10px 14px; border-radius:6px 18px 18px 18px; background:var(--surf); box-shadow:var(--hl); color:var(--txt); font-size:15px; line-height:1.45; overflow-wrap:anywhere}
+@media (prefers-reduced-motion:no-preference){ .rch-m{animation:rchIn .22s var(--ease) both} }
+@keyframes rchIn{from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none}}
+
+/* les cartes : ce qui reste, le bilan, l'ajout à confirmer */
+.rn-card{display:flex; flex-direction:column; gap:11px; padding:13px 14px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surf); box-shadow:var(--hl)}
+.rn-g{display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:6px 10px}
+.rn-gk{font-size:12px; font-weight:750; letter-spacing:.04em; text-transform:uppercase; color:var(--muted)}
+.rn-gv{font-size:13.5px; font-weight:600; color:var(--muted); white-space:nowrap}
+.rn-gv b{font-size:16px; font-weight:800; color:var(--txt)}
+.rn-bar{grid-column:1 / -1; height:6px; border-radius:3px; background:var(--surf3); overflow:hidden}
+.rn-bar i{display:block; height:100%; border-radius:3px; background:var(--grad)}
+.rn-g.over .rn-bar i{background:#E2557B}
+.rn-pt{margin:0; font-size:12px; font-weight:750; letter-spacing:.04em; text-transform:uppercase; color:var(--muted)}
+.rn-pl{display:flex; flex-direction:column; gap:7px; margin:0; padding:0; list-style:none}
+.rn-pl li{display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:baseline; gap:10px; font-size:14.5px}
+.rn-pn{min-width:0; font-weight:650; color:var(--txt); overflow-wrap:anywhere}
+.rn-pq{font-size:13.5px; color:var(--muted); white-space:nowrap}
+.rn-pk{font-weight:750; color:var(--txt); white-space:nowrap}
+.rn-ptot{margin:0; padding-top:9px; border-top:1px solid var(--line); font-size:13.5px; color:var(--muted)}
+.rn-ptot b{color:var(--txt)}
+.rn-pst{margin:0; font-size:13.5px; font-weight:750; color:var(--muted)}
+.rn-pst.done{color:var(--hot1)}
+.rn-btns{display:flex; gap:8px}
+.rn-btns .tr-btn{flex:1 1 0; min-height:44px; padding:0 12px; font-size:14px}
+.rn-acts{flex-wrap:wrap}
+.rn-acts .tr-btn{flex:1 1 auto; min-height:42px; font-size:13.5px}
+
+/* en bas : suggestions, saisie */
+.rch-foot{flex:0 0 auto; padding:8px 0 calc(8px + var(--sab)); border-top:1px solid var(--line); background:var(--bg)}
+.rch-sug{display:flex; gap:8px; overflow-x:auto; padding:2px 16px 9px; scrollbar-width:none}
+.rch-sug::-webkit-scrollbar{display:none}
+.rch-chip{flex:0 0 auto; min-height:40px; padding:0 14px; border:1px solid var(--line2); border-radius:999px; background:var(--surf); color:var(--txt); font-size:13.5px; font-weight:650; white-space:nowrap; cursor:pointer}
+.rch-chip:active{background:var(--tint)}
+.rch-in{display:flex; align-items:center; gap:8px; padding:0 16px}
+.rch-lbl{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+.rch-in input{flex:1; min-width:0; height:46px; padding:0 16px; border:1px solid var(--line2); border-radius:999px; background:var(--surf2); color:var(--txt); font:inherit; font-size:16px}
+.rch-in input::placeholder{color:var(--muted); opacity:1}
+.rch-in input:focus{outline:none; border-color:var(--hot1); box-shadow:0 0 0 3px var(--tint)}
+.rch-send{flex:0 0 46px; width:46px; height:46px; display:grid; place-items:center; border:0; border-radius:50%; background:var(--hot1); color:#FFFFFF; cursor:pointer}
+.rch-send:disabled{opacity:.4; cursor:default}
+.rch-note{margin:7px 16px 0; font-size:11.5px; line-height:1.35; text-align:center; color:var(--muted)}

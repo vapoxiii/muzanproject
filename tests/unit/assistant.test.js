@@ -51,6 +51,14 @@ describe('répondre sans IA quand la réponse est sur le téléphone', () => {
   it('l’activité comptée', () => {
     expect(A.localAnswer('Quelle activité est prise en compte ?', ctx()).text).toBe('Ton activité ajoute 250 kcal à ton objectif aujourd’hui.');
   });
+  it('les valeurs d’un aliment de Mes aliments : « combien de protéines dans 200 g de poulet ? »', () => {
+    expect(A.foodAnswer('Combien de protéines dans 200 g de poulet ?', LIB).text).toBe('Blanc de poulet, 200\u00a0g : 330 kcal, 62 g de protéines, 0 g de glucides et 7,2 g de lipides.');
+    expect(A.foodAnswer('Et dans mon bowl ?', LIB).text).toBe('Bowl poulet riz, 1 portion : 620 kcal, 45 g de protéines (glucides et lipides à compléter).');
+    expect(A.foodAnswer('Combien de calories dans 2 oeufs', LIB).text).toMatch(/^Œuf, 2 × 1 œuf : 156 kcal/);
+    expect(A.foodAnswer('Combien de calories me reste-t-il pour le dîner ?', LIB)).toBeNull();   // pas un aliment
+    expect(A.foodAnswer('Combien de protéines dans 100 g de quinoa ?', LIB)).toBeNull();          // pas dans Mes aliments
+    expect(A.foodAnswer('Combien de protéines me reste-t-il ?', LIB)).toBeNull();
+  });
   it('ce qui demande l’IA n’a pas de réponse locale', () => {
     for (const q of ['Propose-moi un dîner adapté à mes objectifs.', 'Que puis-je cuisiner avec les aliments de mon réfrigérateur ?',
       'Prépare-moi trois jours de repas.', 'Pourquoi est-ce que je dépasse souvent mes calories le soir ?', '']) expect(A.localAnswer(q, ctx())).toBeNull();
@@ -76,6 +84,24 @@ describe('« Ajoute 200 g de poulet et 150 g de riz à mon déjeuner »', () => 
   });
   it('ce n’est pas une commande d’ajout', () => {
     expect(A.parseAdd('Combien de protéines me reste-t-il ?', LIB)).toBeNull();
+  });
+  it('« j’ai pris », « je viens de boire », « ok, ajoute… »', () => {
+    expect(A.parseAdd('J’ai pris 2 doses de whey', LIB).items.map((x) => [x.fid, x.q])).toEqual([['f12', 2]]);
+    expect(A.parseAdd('Je viens de boire 300 ml de lait', LIB).items.map((x) => [x.fid, x.q])).toEqual([['f16', 1.5]]);
+    expect(A.parseAdd('Ok, alors ajoute 100 g de riz', LIB).items.map((x) => [x.fid, x.q])).toEqual([['f6', 1]]);
+    expect(A.parseAdd('ok', LIB)).toBeNull();
+  });
+  it('l’apostrophe du téléphone (’) vaut l’apostrophe droite', () => {
+    expect(A.parseAdd('J’ai mangé 150 g de riz', LIB).items.map((x) => [x.fid, x.q])).toEqual([['f6', 1.5]]);
+    expect(A.localAnswer('Aujourd’hui, fais-moi un résumé', ctx()).intent).toBe('bilan');
+  });
+  it('un aliment non trouvé, avec les mots tapés', () => {
+    const txt = 'J’ai mangé une crème brûlée et 150 g de riz';
+    const r = A.parseAdd(txt, LIB);
+    expect(r.unknown).toEqual(['une creme brulee']);
+    expect(A.originalOf(txt, r.unknown[0])).toBe('une crème brûlée');
+    expect(A.originalOf('Deux Œufs brouillés', 'deux oeufs brouilles')).toBe('Deux Œufs brouillés');
+    expect(A.originalOf('rien à voir', 'quinoa')).toBe('quinoa');
   });
 });
 
