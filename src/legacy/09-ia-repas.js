@@ -32,6 +32,7 @@ function aiErrMsg(e){
     case 'rate': return 'Trop de demandes. Réessaie dans quelques secondes.';
     case 'busy': return 'Le service est saturé. Réessaie dans un instant.';
     case 'trunc': case 'parse': return 'L’IA a donné une réponse incomplète. Réessaie.';
+    case 'refusal': return 'L’IA n’a pas pu traiter cette demande. Reformule-la, ou ajoute l’aliment à la main.';
     case 'quota': return 'Tu as utilisé tes '+((e.quota&&e.quota.limit)||3)+' analyses IA du jour. Elles reviennent demain.';
     case 'session': return 'Ta connexion au compte a expiré. Reconnecte-toi pour continuer.';
     default: return 'L’IA a répondu par une erreur'+(e&&e.status?' ('+e.status+')':'')+'.';
@@ -65,6 +66,10 @@ function aiFail(txt,e){
   if(e&&e.code==='auth'){ aiKeepPending(txt); items.push({cls:'aibtn',t:'Vérifier ma clé',fn:openKey}); }
   else if(e&&e.code==='session'){ aiKeepPending(txt); items.push({cls:'aibtn',t:'Me reconnecter',fn:()=>MS.openAccount({from:'ai'})}); }
   else if(e&&e.code==='quota'){ items.push({cls:'aibtn',t:'Ajouter un aliment à la main',fn:()=>{ aiClose(); const b=document.getElementById('openpick'); if(b)b.click(); }}); if(!aiKey())items.push({cls:'aisec',t:'Utiliser ma propre clé',fn:()=>{ aiKeepPending(txt); openKey(); }}); }
+  else if(e&&e.code==='refusal'){
+    if(aiMode==='photo'||!txt)items.push({cls:'aibtn',t:'Ajouter un aliment à la main',fn:()=>{ aiClose(); const b=document.getElementById('openpick'); if(b)b.click(); }});
+    else items.push({cls:'aibtn',t:'Modifier ma description',fn:()=>{ aiReset(); const t=document.getElementById('aitext'); t.value=txt; t.focus(); }});
+  }
   else if(aiMode==='photo'&&aiImg){ const im=aiImg, nt=aiNote; items.push({cls:'aibtn',t:'Réessayer',fn:()=>{ aiReset(); aiAnalyzePhoto(im,nt); }}); }
   else items.push({cls:'aibtn',t:'Réessayer',fn:()=>{ aiReset(); document.getElementById('aitext').value=txt; aiAnalyze(); }});
   items.push({cls:'aisec',t:'Scanner un produit',fn:()=>{ aiClose(); scanOpen('meal'); }});
@@ -98,14 +103,14 @@ document.getElementById('keyin').addEventListener('keydown',e=>{ if(e.key==='Ent
 renderAiStatus();
 
 // Une demande à l'IA. La même photo ou la même description dans les 30 minutes : l'analyse déjà faite revient,
-// sans nouvel appel (ni analyse du quota). Réponse tronquée ou illisible : erreur, rien n'est gardé.
+// sans nouvel appel (ni analyse du quota). Réponse tronquée, refusée ou illisible : erreur, rien n'est gardé.
 const AI_CACHE=new Map(), AI_CACHE_MS=30*60*1000;
 function aiHash(t){ let h=2166136261>>>0; for(let i=0;i<t.length;i++){ h^=t.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h.toString(36)+'.'+t.length; }
 async function aiAsk(key,prompt,maxTokens,image){
   const c=AI_CACHE.get(key);
   if(c&&Date.now()-c.at<AI_CACHE_MS)return JSON.parse(JSON.stringify(c.v));
   const res=await aiCall(prompt,maxTokens,null,image||null);
-  if(res.stop==='max_tokens'){ const er=new Error('trunc'); er.code='trunc'; throw er; }
+  if(res.stop==='max_tokens'||res.stop==='refusal'){ const er=new Error(res.stop); er.code=res.stop==='refusal'?'refusal':'trunc'; throw er; }
   let t=String(res.text||'').replace(/```json|```/g,'').trim();
   const a=t.indexOf('{'), b=t.lastIndexOf('}'); if(a>=0&&b>a)t=t.slice(a,b+1);
   let parsed; try{ parsed=JSON.parse(t); }catch(pe){ const er=new Error('parse'); er.code='parse'; throw er; }
@@ -139,7 +144,7 @@ async function aiAnalyze(){
   const s2=document.getElementById('aistep2'); s2.hidden=false;
   s2.innerHTML='<div class="spin"><i></i> Analyse du repas…</div>';
   try{
-    const rv=NUT.aiReview(await aiAsk('t:'+aiHash(NUT.fold(txt).replace(/\s+/g,' ')),aiTextPrompt(txt),1800));
+    const rv=NUT.aiReview(await aiAsk('t:'+aiHash(NUT.fold(txt).replace(/\s+/g,' ')),aiTextPrompt(txt),2400));
     if(!rv.items.length&&!rv.base.k){ aiNoText(txt); return; }
     aiSetData(rv,'text');
     renderQuestions();
@@ -188,7 +193,7 @@ async function aiAnalyzePhoto(img,note){
   const s2=document.getElementById('aistep2'); s2.hidden=false;
   s2.innerHTML='<div class="plate-wait"><img src="'+img.url+'" alt="Ta photo"><div class="spin"><i></i> L’IA regarde ton assiette…</div></div>';
   try{
-    const rv=NUT.aiReview(await aiAsk('p:'+aiHash(img.data)+':'+aiHash(aiNote),aiPhotoPrompt(aiNote),2000,img));
+    const rv=NUT.aiReview(await aiAsk('p:'+aiHash(img.data)+':'+aiHash(aiNote),aiPhotoPrompt(aiNote),2600,img));
     if(!rv.items.length){ aiNoFood(); return; }
     aiSetData(rv,'photo'); aiData.nom=aiData.nom||'Mon assiette'; aiData.base_gluc=0; aiData.base_lip=0;
     renderQuestions();

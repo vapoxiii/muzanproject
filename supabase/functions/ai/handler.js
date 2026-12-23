@@ -4,11 +4,15 @@
 // Une demande peut porter une photo (repas pris en photo) : { prompt, image: { media_type, data } },
 // data en base64 ; la photo n'est ni gardée ni journalisée.
 //
+// Modèle : Claude Haiku 5.5, réflexion coupée (sans consigne, il réfléchit avant de répondre et cette
+// réflexion compte dans max_tokens). Plafond de longueur relevé de 30 % : le même texte compte environ
+// 30 % de jetons de plus qu'avec Haiku 4.5.
+//
 // Indépendant de l'environnement : index.ts le branche sur Deno et Supabase, les tests sur Node.
 
 import { corsHeaders, json, bearer, originAllowed } from '../_shared/http.js';
 
-export const DEFAULTS = { model: 'claude-haiku-4-5-20251001', maxTokens: 2000, maxPromptChars: 12000, maxImageChars: 2800000 };
+export const DEFAULTS = { model: 'claude-haiku-5-5', thinking: { type: 'disabled' }, maxTokens: 2600, maxPromptChars: 12000, maxImageChars: 2800000 };
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 // Appel à l'API Anthropic (Messages). Renvoie { ok, status, data, message }.
@@ -24,7 +28,7 @@ export function anthropicCaller(apiKey, baseUrl = 'https://api.anthropic.com', f
   };
 }
 
-export function createAiHandler({ getUser, consume, refund, callModel, allowedOrigins = ['*'], model = DEFAULTS.model,
+export function createAiHandler({ getUser, consume, refund, callModel, allowedOrigins = ['*'], model = DEFAULTS.model, thinking = DEFAULTS.thinking,
   maxTokens = DEFAULTS.maxTokens, maxPromptChars = DEFAULTS.maxPromptChars, maxImageChars = DEFAULTS.maxImageChars, log = () => {} }) {
   return async function handle(req) {
     const origin = req.headers.get('origin') || '';
@@ -64,7 +68,7 @@ export function createAiHandler({ getUser, consume, refund, callModel, allowedOr
     };
     let r;
     try {
-      r = await callModel({ model, max_tokens: tokens, messages: [{ role: 'user', content: message }] });
+      r = await callModel({ model, max_tokens: tokens, thinking, messages: [{ role: 'user', content: message }] });
     } catch (e) {
       await giveBack();
       log('IA injoignable', e && e.message);
@@ -80,7 +84,7 @@ export function createAiHandler({ getUser, consume, refund, callModel, allowedOr
     }
     const content = (r.data && r.data.content) || [];
     const text = content.filter((x) => x && x.type === 'text').map((x) => x.text).join('\n');
-    log('ok', user.id, quota.used + '/' + (quota.limit ?? '∞'));
+    log('ok', model, user.id, quota.used + '/' + (quota.limit ?? '∞'));
     return json({ text, stop: (r.data && r.data.stop_reason) || null, quota }, 200, cors);
   };
 }

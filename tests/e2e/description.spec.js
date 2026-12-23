@@ -23,6 +23,7 @@ async function open(browser) {
   const st = { asked: [], reply: RIZ_POULET };
   await context.route('https://api.anthropic.com/v1/messages', (r) => {
     st.asked.push(JSON.parse(r.request().postData()));
+    if (st.refuse) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ content: [], stop_reason: 'refusal' }) });
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify(st.reply) }], stop_reason: 'end_turn' }) });
   });
   const data = buildData();
@@ -46,7 +47,8 @@ test('chaque aliment et sa quantité ; corriger ; mon aliment ; un oubli ; l’e
   await page.click('#aigo');
   await expect(page.locator('.plate-t')).toHaveText('3 aliments compris');
   expect(st.asked).toHaveLength(1);
-  expect(st.asked[0].max_tokens).toBe(1800);
+  // Claude Haiku 5.5, sans réflexion préalable ; longueur relevée de 30 % (le même texte compte plus de jetons)
+  expect(st.asked[0]).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 2400, thinking: { type: 'disabled' } });
   const prompt = st.asked[0].messages[0].content;
   expect(prompt).toContain(TXT);
   expect(prompt).toContain('"donne"');
@@ -124,6 +126,26 @@ test('rien de reconnu : un message clair, réécrire ou ajouter à la main', asy
   await expect(page.locator('#aistep2')).toContainText('Je n’ai pas reconnu de repas dans ce texte');
   await page.locator('#aistep2 .aibtn', { hasText: 'Réécrire' }).click();
   await expect(page.locator('#aitext')).toHaveValue('bonne journée');
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('demande refusée par l’IA : un message clair, la description revient pour la reformuler', async ({ browser }) => {
+  const { context, page, errors, st } = await open(browser);
+  st.refuse = true;
+  await page.click('#aibtn');
+  await page.fill('#aitext', TXT);
+  await page.click('#aigo');
+  await expect(page.locator('#aistep2 .ai-err .err')).toHaveText('L’IA n’a pas pu traiter cette demande. Reformule-la, ou ajoute l’aliment à la main.');
+  await page.locator('#aistep2 .ai-err .aibtn', { hasText: 'Modifier ma description' }).click();
+  await expect(page.locator('#aistep1')).toBeVisible();
+  await expect(page.locator('#aitext')).toHaveValue(TXT);
+  expect(st.asked).toHaveLength(1);
+  // le refus n'est pas gardé : la même description repart à l'IA
+  st.refuse = false;
+  await page.click('#aigo');
+  await expect(page.locator('.plate-t')).toHaveText('3 aliments compris');
+  expect(st.asked).toHaveLength(2);
   expect(errors).toEqual([]);
   await context.close();
 });

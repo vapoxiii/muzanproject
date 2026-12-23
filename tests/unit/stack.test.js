@@ -79,7 +79,7 @@ describe.skipIf(!ON)('serveur local complet', () => {
     const d1 = await r1.json();
     expect(JSON.parse(d1.text).nom).toBe('Pâtes bolognaise');
     expect(d1.quota).toEqual({ plan: 'free', limit: 3, used: 1 });
-    expect(stack.state.anthropic.last.model).toBe('claude-haiku-4-5-20251001');
+    expect(stack.state.anthropic.last).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 1800, thinking: { type: 'disabled' } });
     stack.state.anthropic.mode = 'overloaded';
     const r2 = await call();
     expect(r2.status).toBe(503);

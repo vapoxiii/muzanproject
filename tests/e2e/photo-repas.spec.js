@@ -49,7 +49,7 @@ test('photo du plat : liste des aliments vus, quantités, ajout à la journée',
   expect(content[0].source.data.length).toBeGreaterThan(1000);
   expect(content[1].type).toBe('text');
   expect(content[1].text).toContain('photo d\'un repas');
-  expect(asked[0].max_tokens).toBe(2000);
+  expect(asked[0]).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 2600, thinking: { type: 'disabled' } });
 
   // ce que l'IA voit : à cocher ; l'huile, devinée, n'est pas comptée d'office
   const items = page.locator('#aistep2 .pi');

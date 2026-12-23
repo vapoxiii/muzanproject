@@ -49,7 +49,7 @@ describe('fonction « ai »', () => {
     expect(r.status).toBe(200);
     const d = await r.json();
     expect(d).toEqual({ text: '{"nom":"Pâtes"}', stop: 'end_turn', quota: { plan: 'free', limit: 3, used: 1 } });
-    expect(calls.model[0]).toEqual({ model: 'claude-haiku-4-5-20251001', max_tokens: 2000, messages: [{ role: 'user', content: 'pâtes bolo' }] });
+    expect(calls.model[0]).toEqual({ model: 'claude-haiku-5-5', max_tokens: 2600, thinking: { type: 'disabled' }, messages: [{ role: 'user', content: 'pâtes bolo' }] });
   });
 
   it('photo du repas : envoyée au modèle avec la demande ; type, format et taille vérifiés', async () => {

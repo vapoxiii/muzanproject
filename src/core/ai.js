@@ -9,7 +9,11 @@
 import { CLOUD_ENABLED, SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { auth, accessToken, setAccountQuota } from './auth.js';
 
-export const AI_MODEL = 'claude-haiku-4-5-20251001';
+// Claude Haiku 5.5. Sans consigne, ce modèle réfléchit avant de répondre, et cette réflexion compte
+// dans max_tokens : on la coupe, comme avec Haiku 4.5 qui répondait sans réfléchir (même comportement,
+// coût et délai prévisibles). La fonction serveur fait de même (supabase/functions/ai/handler.js).
+export const AI_MODEL = 'claude-haiku-5-5';
+export const AI_THINKING = { type: 'disabled' };
 
 function fail(code, msg, extra) { const e = new Error(msg || code); e.code = code; return Object.assign(e, extra || {}); }
 
@@ -27,7 +31,7 @@ async function direct(prompt, maxTokens, key, image) {
     r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: AI_MODEL, max_tokens: maxTokens, messages: [{ role: 'user', content: messageContent(prompt, image) }] }),
+      body: JSON.stringify({ model: AI_MODEL, max_tokens: maxTokens, thinking: AI_THINKING, messages: [{ role: 'user', content: messageContent(prompt, image) }] }),
     });
   } catch (e) { throw fail('network'); }
   let d = null; try { d = await r.json(); } catch (e) { /* réponse vide */ }
