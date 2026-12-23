@@ -161,20 +161,25 @@ function scanManual(code,pre){
   };
   setTimeout(()=>{ const i=document.getElementById(pre.name?'smK':'smN'); if(i)try{ i.focus({preventScroll:true}); }catch(e){} },60);
 }
+// L'aliment d'un produit scanné : un seul par produit, pour 100 g (comme dans les recettes) ; la quantité mangée
+// devient des portions. Déjà dans Mes aliments (même un ancien « Produit · 40 g ») : on le reprend, sans doublon.
+function scanProductFood(P){
+  const short=P.name.length>38?P.name.slice(0,36)+'…':P.name;
+  let f=P.fid?foodById(P.fid):null; if(!f||f.old)f=NUT.byBarcode(foodlib,P.code);
+  const rv=x=>x==null?null:Math.round(x*10)/10;
+  if(!f){ f={id:'c'+Date.now(),n:short,k:Math.round(P.k),p:rv(P.p),g:rv(P.g),l:rv(P.l),u:'100 '+(P.unit||'g'),fav:1,bc:P.code}; foodlib.push(f); saveFoodlib(); }
+  else if(!P.local&&f.g==null&&f.l==null&&(P.g!=null||P.l!=null)){ const a0=RCP.unitAmount(f.u), m=a0?a0.per/100:1; f.g=P.g==null?null:rv(P.g*m); f.l=P.l==null?null:rv(P.l*m); saveFoodlib(); }
+  return f;
+}
 function scanConfirm(qty){
   const P=scanProd; if(!P)return;
   const r1=x=>x==null?null:Math.round(x*qty/100*10)/10;
   const kcal=Math.round(P.k*qty/100), prot=Math.round(P.p*qty/100*10)/10, gluc=r1(P.g), lip=r1(P.l), short=P.name.length>38?P.name.slice(0,36)+'…':P.name;
   if(scanMode==='question'&&scanCurQ&&aiData){
-    aiSlider[scanCurQ]={val:qty,kcal:kcal,prot:prot,gluc:gluc,lip:lip,name:short}; aiAnswers[scanCurQ]=-1; renderQuestions(); scanStop(); return;
+    // (le produit rejoint Mes aliments quand le repas est ajouté : 09-ia-repas.js, aiConfirm)
+    aiSlider[scanCurQ]={val:qty,kcal:kcal,prot:prot,gluc:gluc,lip:lip,name:short,prod:P}; aiAnswers[scanCurQ]=-1; renderQuestions(); scanStop(); return;
   }
-  // un seul aliment par produit, pour 100 g (comme dans les recettes) : la quantité mangée devient des portions.
-  // Déjà dans Mes aliments (même un ancien « Produit · 40 g ») : on le reprend, sans doublon.
-  let f=P.fid?foodById(P.fid):null; if(!f||f.old)f=NUT.byBarcode(foodlib,P.code);
-  const rv=x=>x==null?null:Math.round(x*10)/10;
-  if(!f){ f={id:'c'+Date.now(),n:short,k:Math.round(P.k),p:rv(P.p),g:rv(P.g),l:rv(P.l),u:'100 '+(P.unit||'g'),fav:1,bc:P.code}; foodlib.push(f); saveFoodlib(); }
-  else if(!P.local&&f.g==null&&f.l==null&&(P.g!=null||P.l!=null)){ const a0=RCP.unitAmount(f.u), m=a0?a0.per/100:1; f.g=P.g==null?null:rv(P.g*m); f.l=P.l==null?null:rv(P.l*m); saveFoodlib(); }
-  const am=RCP.unitAmount(f.u); logFoodQ(f.id,am?qty/am.per:1);
+  const f=scanProductFood(P), am=RCP.unitAmount(f.u); logFoodQ(f.id,am?qty/am.per:1);
   scanStop(); try{ aiClose(); }catch(e){}
   const t=document.getElementById('xpToast'); if(t){ t.textContent='+'+kcal+' kcal ajoutés'; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'),1600); }
 }

@@ -72,10 +72,24 @@ test('photo du plat : liste des aliments vus, quantités, ajout à la journée',
 
   await page.locator('#aistep2 > .aibtn').click();
   await expect(page.locator('#aimodal')).toBeHidden();
-  await expect(rows).toHaveCount(before + 1);
-  const row = rows.filter({ hasText: 'Poulet, riz et brocolis' });
-  await expect(row.locator('.mk')).toHaveText('607 kcal');
-  await expect(row.locator('.mmc')).toHaveText('P 49 · G 62 · L 16');
+  await expect(page.locator('#trToast')).toContainText('Poulet, riz et brocolis : 3 aliments ajoutés, 607 kcal ; gardé dans tes repas habituels');
+  // aliment par aliment : chaque ligne garde sa quantité, modifiable ensuite ; les brocolis retirés ne sont pas notés
+  await expect(rows).toHaveCount(before + 3);
+  const riz = rows.filter({ hasText: 'Riz blanc cuit' });
+  await expect(riz.locator('.mq')).toHaveText('220 g');
+  await expect(riz.locator('.mk')).toHaveText('286 kcal');
+  await expect(rows.filter({ hasText: 'Blanc de poulet grillé' }).locator('.mk')).toHaveText('231 kcal');
+  await expect(rows.filter({ hasText: 'Huile ou beurre de cuisson' }).locator('.mmc')).toHaveText('P 0 · G 0 · L 10');
+  await expect(rows.filter({ hasText: 'Brocolis' })).toHaveCount(0);
+  await showSub(page, 'nutrition', 'repas');
+  await riz.locator('.qv').click();
+  await page.fill('#qtIn', '200');
+  await page.locator('.qt-sheet [data-k="ok"]').click();
+  await expect(riz.locator('.mk')).toHaveText('260 kcal');
+  // le repas entier, gardé pour la prochaine fois ; les lignes du jour, cachées de Mes aliments
+  const lib = JSON.parse((await readIDB(page)).kv.find((r) => r.k === 'foodlib').v);
+  expect(lib.find((f) => f.n === 'Poulet, riz et brocolis')).toMatchObject({ k: 607, p: 49, g: 62, l: 16, u: '1 portion', fav: 1 });
+  expect(lib.filter((f) => String(f.id).startsWith('tmp')).map((f) => [f.n, f.u, f.k])).toEqual([['Riz blanc cuit', '220 g', 286], ['Blanc de poulet grillé', '140 g', 231], ['Huile ou beurre de cuisson', '1 c. à soupe', 90]]);
   // la photo n'est gardée nulle part
   const idb = await readIDB(page);
   expect(JSON.stringify(idb)).not.toContain(content[0].source.data.slice(0, 200));

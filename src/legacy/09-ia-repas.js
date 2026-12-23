@@ -414,14 +414,52 @@ function aiTotals(){ const num=aiNum;
   EXTRAS.forEach(x=>{ if(aiExtras[x.id]){ k+=x.k; p+=x.p; g+=x.g; l+=x.f; } });
   return {k:Math.round(k), p:Math.round(p), g:Math.round(g), l:Math.round(l), known:known};
 }
+// Le repas analysé se note aliment par aliment : chaque ligne reste modifiable dans Mes repas (quantité précise).
+// Un aliment de Mes aliments ou un produit scanné se note tel quel. Une estimation de l'IA devient un aliment
+// ponctuel (tmp…, caché de Mes aliments), pour 100 g quand sa quantité est au curseur en grammes, sinon pour la
+// portion choisie (« 150 g », « 1 c. à soupe »). « Repas habituel » coché : le repas entier rejoint aussi Mes
+// aliments, en favori, pour le noter d'un geste la prochaine fois (le même repas déjà gardé n'est pas recopié).
+function aiNewId(pre){ let t=Date.now(), id=pre+t; while(foodById(id)){ t++; id=pre+t; } return id; }
+function aiLines(){
+  const r1=x=>(x==null||!isFinite(x))?null:Math.round(x*10)/10, lines=[];
+  const tmp=(n,u,k,p,g,l,q)=>{ if(!(k>0)||!(q>0))return; const id=aiNewId('tmp'); foodlib.push({id:id,n:String(n||'Aliment').slice(0,60),k:Math.round(k),p:r1(p)||0,g:r1(g),l:r1(l),u:u}); lines.push({fid:id,q:q}); };
+  (aiData.questions||[]).forEach(q=>{
+    if(aiOff[q.id])return;
+    const S=aiSlider[q.id];
+    if(S&&S.mine){ const f=foodById(S.mine); if(f){ const a=RCP.unitAmount(f.u); lines.push({fid:f.id,q:a?S.val/a.per:S.val}); return; } }
+    if(S&&S.prod){ const f=scanProductFood(S.prod), a=RCP.unitAmount(f.u); lines.push({fid:f.id,q:a?S.val/a.per:1}); return; }
+    if(typeof S==='number'&&q.slider){ const sl=q.slider, unit=String(sl.unit||'g'), h=x=>x==null?null:x*100;
+      if(unit==='g'||unit==='ml')tmp(q.n,'100 '+unit,aiNum(sl.k_per_unit)*100,aiNum(sl.p_per_unit)*100,h(sl.gluc_per_unit),h(sl.lip_per_unit),S/100);
+      else tmp(q.n,'1 '+unit,aiNum(sl.k_per_unit),aiNum(sl.p_per_unit),sl.gluc_per_unit,sl.lip_per_unit,S);
+      return; }
+    const op=(q.options||[])[aiAnswers[q.id]];
+    if(op)tmp(q.n,String(op.l||'1 portion'),aiNum(op.k),aiNum(op.p),op.gluc,op.lip,1);
+  });
+  EXTRAS.forEach(x=>{ if(aiExtras[x.id])tmp(x.l.replace(/^\S+\s+/,''),'1 portion',x.k,x.p,x.g,x.f,1); });
+  return lines;
+}
 function aiConfirm(){
-  const t=aiTotals(); const nom=aiData.nom||'Repas';
-  const tpl=document.getElementById('aitpl'); const keep=tpl?tpl.checked:false;
-  const id=keep?('c'+Date.now()):('tmp'+Date.now());
-  foodlib.push({id:id,n:nom,k:t.k,p:t.p,g:t.known?t.g:null,l:t.known?t.l:null,u:'1 portion',fav:keep?1:0});
-  saveFoodlib(); logFood(id);
-  if(!keep){ foodlib=foodlib.filter(f=>f.id!==id||dayEntries().some(e=>e.fid===id)); saveFoodlib(); }
+  const t=aiTotals(), nom=aiData.nom||'Repas';
+  const tpl=document.getElementById('aitpl'), keep=tpl?tpl.checked:false;
+  // le repas entier : gardé dans Mes aliments (repas habituel), sans doublon si le même y est déjà
+  const v={n:nom,k:t.k,p:t.p,g:t.known?t.g:null,l:t.known?t.l:null,u:'1 portion'};
+  const habit=()=>{ const same=foodlib.find(f=>NUT.isListed(f)&&!f.rec&&f.n===v.n&&f.k===v.k&&f.p===v.p&&f.u===v.u);
+    if(same){ same.fav=1; return { f:same, made:false }; } const f=Object.assign({id:aiNewId('c')},v,{fav:1}); foodlib.push(f); return { f:f, made:true }; };
+  // ancienne réponse de l'IA (un plat de base et des questions sans noms d'aliments) : le repas en une ligne, comme avant
+  if(+aiData.base_kcal>0||(aiData.questions||[]).some(q=>!q.n)){
+    if(!(t.k>0)){ aiClose(); TRUI.toast('Rien à ajouter : aucun aliment gardé.'); return; }
+    const f=keep?habit().f:Object.assign({id:aiNewId('tmp')},v); if(!keep)foodlib.push(f);
+    saveFoodlib(); logFood(f.id); aiClose(); return;
+  }
+  const lines=aiLines();
+  if(!lines.length){ saveFoodlib(); aiClose(); TRUI.toast('Rien à ajouter : aucun aliment gardé.'); return; }
+  const arr=dayEntries().slice();
+  lines.forEach(L=>{ const q=Math.round(L.q*10000)/10000; const e=arr.find(x=>x.fid===L.fid); if(e)e.q=Math.round((e.q+q)*10000)/10000; else arr.push({fid:L.fid,q:q}); });
+  const kept=keep?habit():null;
+  saveFoodlib(); setDayEntries(arr); renderMeals();
   aiClose();
+  const n=lines.length;
+  TRUI.toast(nom+' : '+n+' aliment'+(n>1?'s':'')+' ajouté'+(n>1?'s':'')+', '+nf(t.k)+' kcal'+(kept?(kept.made?' ; gardé dans tes repas habituels':' ; déjà dans tes repas habituels'):''));
 }
 // En décrivant : ce qui est déjà dans Mes aliments (une recette, un repas habituel) se note en un toucher, sans
 // appel à l'IA (ni analyse du quota). Les mots de l'aliment dans le texte, ou le texte dans son nom.

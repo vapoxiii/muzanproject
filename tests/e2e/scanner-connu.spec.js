@@ -82,3 +82,40 @@ test('le même produit scanné sur deux téléphones hors connexion : un seul al
   expect(errors).toEqual([]);
   await context.close();
 });
+
+test('un aliment du repas décrit, scanné : le produit se note tel quel, avec la quantité scannée', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['camera'] });
+  await offlineThirdParties(context, srv.url);
+  await context.route('https://world.openfoodfacts.org/**', (r) => r.abort());
+  const reply = { nom: 'Skyr du matin', aliments: [{ n: 'Skyr aux myrtilles', donne: true, q: 'Quelle quantité de skyr ?',
+    options: [{ l: '100 g', k: 80, p: 10, gluc: 6, lip: 0.2 }, { l: '150 g', k: 120, p: 15, gluc: 9, lip: 0.3 }, { l: '200 g', k: 160, p: 20, gluc: 12, lip: 0.4 }] }] };
+  await context.route('https://api.anthropic.com/v1/messages', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify(reply) }], stop_reason: 'end_turn' }) }));
+  const data = buildData();
+  data['ai:key'] = 'sk-ant-test';
+  await seedLocalStorage(context, data);
+  const page = await context.newPage();
+  await page.clock.setFixedTime(FIXED_NOW);
+  const errors = collectErrors(page);
+  await page.goto(srv.url + '/index.html');
+  await settle(page, 1200);
+  await showView(page, 'nutrition');
+  await showSub(page, 'nutrition', 'repas');
+  await page.click('#aibtn');
+  await page.fill('#aitext', 'un skyr aux myrtilles');
+  await page.click('#aigo');
+  await expect(page.locator('.plate-t')).toHaveText('1 aliment compris');
+  await page.locator('#aistep2 .pi .scanbtn', { hasText: 'Scanner le produit' }).click();
+  await expect(page.locator('#scanmsg')).toHaveText('Déjà dans tes aliments', { timeout: 20000 });
+  await page.fill('#scanqty', '300');
+  await page.click('#scanAdd');
+  await expect(page.locator('#aistep2 .ai-scan-n')).toHaveText('Skyr myrtilles (300 g)');
+  await page.locator('#aistep2 > .aibtn').click();
+  await expect(page.locator('#aimodal')).toBeHidden();
+  const row = page.locator('#meallog .ml', { hasText: 'Skyr myrtilles' });
+  await expect(row.locator('.mk')).toHaveText('240 kcal');
+  const kv = (await readIDB(page)).kv;
+  expect(JSON.parse(kv.find((r) => r.k === 'foodlog').v)['2026-10-21']).toContainEqual({ fid: 'c1760000000002', q: 2 });
+  expect(JSON.parse(kv.find((r) => r.k === 'foodlib').v).filter((f) => f.bc === CODE)).toHaveLength(1);   // pas de doublon
+  expect(errors).toEqual([]);
+  await context.close();
+});

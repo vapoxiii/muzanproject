@@ -89,7 +89,14 @@ test('chaque aliment et sa quantité ; corriger ; mon aliment ; un oubli ; l’e
 
   await page.locator('#aistep2 > .aibtn').click();
   await expect(page.locator('#aimodal')).toBeHidden();
-  await expect(page.locator('#meallog .ml', { hasText: 'Riz, poulet et huile' }).locator('.mk')).toHaveText('626 kcal');
+  // aliment par aliment : mes aliments (riz, poulet) et l'oubli (skyr) avec leur quantité ; l'huile retirée n'est pas notée
+  const row = (n) => page.locator('#meallog .ml', { hasText: n });
+  await expect(row('Riz cuit').locator('.mq')).toHaveText('180 g');
+  await expect(row('Riz cuit').locator('.mk')).toHaveText('234 kcal');
+  await expect(row('Blanc de poulet').locator('.mk')).toHaveText('297 kcal');
+  await expect(row('Skyr nature').locator('.mk')).toHaveText('95 kcal');
+  await expect(row('Huile')).toHaveCount(0);
+  await expect(page.locator('#dtot')).toContainText('1 516 kcal');             // 890 + 626
 
   // la même description, un peu plus tard : l'analyse revient sans nouvel appel
   await page.click('#aibtn');
