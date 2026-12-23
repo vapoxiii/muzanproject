@@ -118,6 +118,8 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
     const mode = state.anthropic.mode;
     if (mode === 'down') throw new Error('ECONNREFUSED');
     if (mode === 'overloaded') return new Response(JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }), { status: 529 });
+    if (mode === 'trunc') return new Response(JSON.stringify({ content: [{ type: 'text', text: '{"nom":"Pâtes bolo' }], stop_reason: 'max_tokens' }), { status: 200 });
+    if (mode === 'refusal') return new Response(JSON.stringify({ content: [], stop_reason: 'refusal' }), { status: 200 });
     const content = state.anthropic.last.messages[0].content;
     const photo = Array.isArray(content) && content.some((c) => c && c.type === 'image');
     const prompt = typeof content === 'string' ? content : ((Array.isArray(content) && content.find((c) => c && c.type === 'text')) || {}).text || '';
@@ -293,7 +295,7 @@ export async function startStack({ pgUrl = process.env.MS_PG, postgrest = proces
 
   const admin = createClient(base, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   deps = makeDeps(admin);
-  aiHandler = createAiHandler({ getUser: deps.getUser, consume: deps.consume, refund: deps.refund, callModel: anthropicCaller('cle-serveur', 'http://anthropic.invalid', fakeFetch), allowedOrigins: ['*'] });
+  aiHandler = createAiHandler({ getUser: deps.getUser, consume: deps.consume, refund: deps.refund, refundCapped: deps.refundCapped, callModel: anthropicCaller('cle-serveur', 'http://anthropic.invalid', fakeFetch), allowedOrigins: ['*'] });
   accountHandler = createAccountHandler({ getUser: deps.getUser, removeUserFiles: deps.removeUserFiles, deleteUser: deps.deleteUser, allowedOrigins: ['*'] });
   // OpenAI simulé : lit la vraie requête multipart et renvoie un dessin de test (fond transparent)
   const drawing = readFileSync(new URL('../fixtures/perso-dessin.webp', import.meta.url)).toString('base64');

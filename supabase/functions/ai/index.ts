@@ -15,6 +15,7 @@ const handler = createAiHandler({
   getUser: deps.getUser,
   consume: deps.consume,
   refund: deps.refund,
+  refundCapped: deps.refundCapped,
   callModel: anthropicCaller(Deno.env.get('ANTHROPIC_API_KEY') ?? '', Deno.env.get('ANTHROPIC_BASE_URL') ?? undefined),
   allowedOrigins: allowedOriginsFrom(Deno.env.get('ALLOWED_ORIGINS')),
   model: Deno.env.get('AI_MODEL') || undefined,

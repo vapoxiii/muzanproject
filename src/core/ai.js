@@ -65,7 +65,8 @@ async function viaAccount(prompt, maxTokens, image) {
     if (r.status >= 500) throw fail('busy', 'busy', { status: r.status });
     throw fail('http', (d && d.message) || ('HTTP ' + r.status), { status: r.status });
   }
-  return { text: String((d && d.text) || ''), stop: d && d.stop };
+  // refunded : réponse tronquée ou refusée, rendue par le serveur (elle ne compte pas dans le quota)
+  return { text: String((d && d.text) || ''), stop: d && d.stop, refunded: !!(d && d.refunded) };
 }
 
 export async function aiCall(prompt, maxTokens, key, image = null) {

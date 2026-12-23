@@ -1,6 +1,9 @@
 // Fonction « ai » : l'app envoie la demande, le serveur vérifie le compte, réserve une
 // analyse sur le quota du jour, appelle Claude avec la clé du serveur et renvoie la réponse.
-// Si l'IA ne répond pas, l'analyse est rendue. Le contenu des demandes n'est jamais journalisé.
+// Si l'IA ne répond pas, l'analyse est rendue. Une réponse tronquée (longueur atteinte) ou refusée par l'IA
+// est inutilisable : elle est rendue aussi, sans le texte partiel, au plus refundCap fois par jour, et pour
+// une demande de longueur normale seulement (minRefundTokens : une demande trop courte serait toujours
+// tronquée). Le contenu des demandes n'est jamais journalisé.
 // Une demande peut porter une photo (repas pris en photo) : { prompt, image: { media_type, data } },
 // data en base64 ; la photo n'est ni gardée ni journalisée.
 //
@@ -12,7 +15,8 @@
 
 import { corsHeaders, json, bearer, originAllowed } from '../_shared/http.js';
 
-export const DEFAULTS = { model: 'claude-haiku-5-5', thinking: { type: 'disabled' }, maxTokens: 2600, maxPromptChars: 12000, maxImageChars: 2800000 };
+export const DEFAULTS = { model: 'claude-haiku-5-5', thinking: { type: 'disabled' }, maxTokens: 2600, maxPromptChars: 12000, maxImageChars: 2800000,
+  refundCap: 3, minRefundTokens: 1000 };
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 // Appel à l'API Anthropic (Messages). Renvoie { ok, status, data, message }.
@@ -28,8 +32,9 @@ export function anthropicCaller(apiKey, baseUrl = 'https://api.anthropic.com', f
   };
 }
 
-export function createAiHandler({ getUser, consume, refund, callModel, allowedOrigins = ['*'], model = DEFAULTS.model, thinking = DEFAULTS.thinking,
-  maxTokens = DEFAULTS.maxTokens, maxPromptChars = DEFAULTS.maxPromptChars, maxImageChars = DEFAULTS.maxImageChars, log = () => {} }) {
+export function createAiHandler({ getUser, consume, refund, refundCapped = null, callModel, allowedOrigins = ['*'], model = DEFAULTS.model, thinking = DEFAULTS.thinking,
+  maxTokens = DEFAULTS.maxTokens, maxPromptChars = DEFAULTS.maxPromptChars, maxImageChars = DEFAULTS.maxImageChars,
+  refundCap = DEFAULTS.refundCap, minRefundTokens = DEFAULTS.minRefundTokens, log = () => {} }) {
   return async function handle(req) {
     const origin = req.headers.get('origin') || '';
     const cors = corsHeaders(origin, allowedOrigins);
@@ -82,9 +87,19 @@ export function createAiHandler({ getUser, consume, refund, callModel, allowedOr
       if (r.status >= 500) return json({ error: 'busy', quota }, 503, cors);
       return json({ error: 'upstream', message: 'requête refusée par l’IA', quota }, 502, cors);
     }
+    const stop = (r.data && r.data.stop_reason) || null;
+    if (refundCapped && ((stop === 'max_tokens' && tokens >= minRefundTokens) || stop === 'refusal')) {
+      let back = false;
+      try { back = await refundCapped(user.id, q.day, refundCap); } catch (e) { log('remboursement impossible', e && e.message); }
+      if (back) {
+        quota.used = Math.max(0, quota.used - 1);
+        log('rendue', stop, model, user.id, quota.used + '/' + (quota.limit ?? '∞'));
+        return json({ text: '', stop, quota, refunded: true }, 200, cors);
+      }
+    }
     const content = (r.data && r.data.content) || [];
     const text = content.filter((x) => x && x.type === 'text').map((x) => x.text).join('\n');
     log('ok', model, user.id, quota.used + '/' + (quota.limit ?? '∞'));
-    return json({ text, stop: (r.data && r.data.stop_reason) || null, quota }, 200, cors);
+    return json({ text, stop, quota }, 200, cors);
   };
 }

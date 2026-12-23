@@ -31,8 +31,8 @@ function aiErrMsg(e){
     case 'credit': return 'Crédit insuffisant sur ton compte Anthropic. Ajoute quelques dollars dans Billing.';
     case 'rate': return 'Trop de demandes. Réessaie dans quelques secondes.';
     case 'busy': return 'Le service est saturé. Réessaie dans un instant.';
-    case 'trunc': case 'parse': return 'L’IA a donné une réponse incomplète. Réessaie.';
-    case 'refusal': return 'L’IA n’a pas pu traiter cette demande. Reformule-la, ou ajoute l’aliment à la main.';
+    case 'trunc': case 'parse': return 'L’IA a donné une réponse incomplète. Réessaie.'+(e.refunded?' Cette analyse ne t’est pas comptée.':'');
+    case 'refusal': return 'L’IA n’a pas pu traiter cette demande. Reformule-la, ou ajoute l’aliment à la main.'+(e.refunded?' Cette analyse ne t’est pas comptée.':'');
     case 'quota': return 'Tu as utilisé tes '+((e.quota&&e.quota.limit)||3)+' analyses IA du jour. Elles reviennent demain.';
     case 'session': return 'Ta connexion au compte a expiré. Reconnecte-toi pour continuer.';
     default: return 'L’IA a répondu par une erreur'+(e&&e.status?' ('+e.status+')':'')+'.';
@@ -110,7 +110,7 @@ async function aiAsk(key,prompt,maxTokens,image){
   const c=AI_CACHE.get(key);
   if(c&&Date.now()-c.at<AI_CACHE_MS)return JSON.parse(JSON.stringify(c.v));
   const res=await aiCall(prompt,maxTokens,null,image||null);
-  if(res.stop==='max_tokens'||res.stop==='refusal'){ const er=new Error(res.stop); er.code=res.stop==='refusal'?'refusal':'trunc'; throw er; }
+  if(res.stop==='max_tokens'||res.stop==='refusal'){ const er=new Error(res.stop); er.code=res.stop==='refusal'?'refusal':'trunc'; er.refunded=!!res.refunded; throw er; }
   let t=String(res.text||'').replace(/```json|```/g,'').trim();
   const a=t.indexOf('{'), b=t.lastIndexOf('}'); if(a>=0&&b>a)t=t.slice(a,b+1);
   let parsed; try{ parsed=JSON.parse(t); }catch(pe){ const er=new Error('parse'); er.code='parse'; throw er; }

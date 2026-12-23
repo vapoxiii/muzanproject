@@ -17,6 +17,12 @@ export function makeDeps(admin) {
       const { error } = await admin.rpc('ai_refund', { p_user: userId, p_day: day });
       if (error) throw new Error(error.message);
     },
+    // réponse tronquée ou refusée : rendue dans la limite de cap par jour ; vrai si rendue
+    async refundCapped(userId, day, cap) {
+      const { data, error } = await admin.rpc('ai_refund_capped', { p_user: userId, p_day: day, p_cap: cap });
+      if (error) throw new Error(error.message);
+      return data === true;
+    },
     // dessins du personnage : quota par mois
     async avatarConsume(userId) {
       const { data, error } = await admin.rpc('avatar_consume', { p_user: userId });

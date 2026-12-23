@@ -160,6 +160,14 @@ test.describe.serial('compte et synchronisation', () => {
     const p = B.page;
     await showView(p, 'nutrition');
     await showSub(p, 'nutrition', 'repas');
+    // une réponse tronquée : rendue par le serveur, et l'app le dit
+    await api('/__test/anthropic', { method: 'POST', body: JSON.stringify({ mode: 'trunc' }) });
+    await p.click('#aibtn');
+    await p.fill('#aitext', 'un énorme buffet');
+    await p.click('#aigo');
+    await expect(p.locator('#aistep2 .ai-err .err')).toHaveText('L’IA a donné une réponse incomplète. Réessaie. Cette analyse ne t’est pas comptée.');
+    await api('/__test/anthropic', { method: 'POST', body: JSON.stringify({ mode: 'ok' }) });
+    await p.click('#aiclose');
     for (let i = 1; i <= 3; i++) {
       await p.click('#aibtn');
       await p.fill('#aitext', 'pâtes bolo avec du parmesan ' + i);

@@ -98,6 +98,24 @@ describe.skipIf(!ON)('serveur local complet', () => {
     expect(noAuth.status).toBe(401);
   });
 
+  it('IA : une réponse tronquée ou refusée est rendue, 3 fois par jour au plus (vrai SQL)', async () => {
+    const a = await signIn(stack, 'tronque@exemple.fr');
+    const call = () => fetch(`${stack.url}/functions/v1/ai`, { method: 'POST', headers: { Authorization: 'Bearer ' + a.token, apikey: stack.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: 'Repas : pâtes bolo', max_tokens: 2400 }) });
+    stack.state.anthropic.mode = 'trunc';
+    const d1 = await (await call()).json();
+    expect(d1).toEqual({ text: '', stop: 'max_tokens', quota: { plan: 'free', limit: 3, used: 0 }, refunded: true });
+    stack.state.anthropic.mode = 'refusal';
+    expect((await (await call()).json()).refunded).toBe(true);
+    stack.state.anthropic.mode = 'trunc';
+    expect((await (await call()).json()).refunded).toBe(true);
+    const d4 = await (await call()).json();                    // plafond atteint : comptée
+    expect(d4.refunded).toBeUndefined();
+    expect(d4.quota.used).toBe(1);
+    stack.state.anthropic.mode = 'ok';
+    const st = await a.c.rpc('account_status');
+    expect(st.data.ai_used).toBe(1);
+  });
+
   it('IA : la photo du repas passe par le serveur avec la demande', async () => {
     const a = await signIn(stack, 'photo@exemple.fr');
     const data = Buffer.from('photo de test').toString('base64');

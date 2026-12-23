@@ -52,6 +52,31 @@ describe('fonction « ai »', () => {
     expect(calls.model[0]).toEqual({ model: 'claude-haiku-5-5', max_tokens: 2600, thinking: { type: 'disabled' }, messages: [{ role: 'user', content: 'pâtes bolo' }] });
   });
 
+  it('réponse tronquée ou refusée : rendue sans le texte partiel, 3 fois par jour au plus, pour une demande de longueur normale', async () => {
+    let stop = 'max_tokens', refunds = 0;
+    const capped = [];
+    const { handler, calls } = setup({
+      callModel: async (b) => { calls.model.push(b); return { ok: true, status: 200, data: { content: stop === 'refusal' ? [] : [{ type: 'text', text: '{"nom":"Pât' }], stop_reason: stop } }; },
+      refundCapped: async (u, day, cap) => { capped.push([u, day, cap]); if (refunds >= cap) return false; refunds++; return true; },
+    });
+    const r1 = await handler(req({ prompt: 'pâtes bolo', max_tokens: 2400 }));
+    expect(await r1.json()).toEqual({ text: '', stop: 'max_tokens', quota: { plan: 'free', limit: 3, used: 0 }, refunded: true });
+    expect(capped[0]).toEqual(['u-1', '2026-10-26', 3]);
+    stop = 'refusal';
+    expect(await (await handler(req({ prompt: 'x', max_tokens: 2400 }))).json()).toMatchObject({ text: '', stop: 'refusal', refunded: true });
+    // une demande très courte est toujours tronquée : comptée, le texte rendu
+    stop = 'max_tokens';
+    const short = await (await handler(req({ prompt: 'x', max_tokens: 200 }))).json();
+    expect(short).toEqual({ text: '{"nom":"Pât', stop: 'max_tokens', quota: { plan: 'free', limit: 3, used: 3 } });
+    expect(capped).toHaveLength(2);
+    // le plafond du jour : la quatrième n'est plus rendue
+    await handler(req({ prompt: 'x', max_tokens: 2400 }));
+    const over = await (await handler(req({ prompt: 'x', max_tokens: 2400 }))).json();
+    expect(over.refunded).toBeUndefined();
+    expect(over.text).toBe('{"nom":"Pât');
+    expect(calls.refund).toBe(0);                                       // pas le remboursement des pannes
+  });
+
   it('photo du repas : envoyée au modèle avec la demande ; type, format et taille vérifiés', async () => {
     const { handler, calls } = setup();
     const data = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';
