@@ -21,7 +21,8 @@ const LIB = [
 ];
 const RECETTES = [{ id: 'rc1', n: 'Pâtes au thon', parts: 2, min: 15, fid: 'r1',
   items: [{ n: 'Pâtes cuites', u: '100 g', k: 158, p: 6, g: 29, l: 0.9, q: 4 }, { n: 'Thon au naturel', u: 'boîte 100g', k: 116, p: 26, g: 0, l: 0.8, q: 2 }] }];
-const DAY = '2026-10-21', NOW = new Date('2026-10-21T18:30:00+02:00').getTime();
+// 18 h 30 à l'heure du téléphone, quel que soit le fuseau de la machine qui lance les tests (UTC sur GitHub)
+const DAY = '2026-10-21', NOW = new Date(2026, 9, 21, 18, 30).getTime();
 const LOG = {
   [DAY]: [{ fid: 'f8', q: 1, s: { pdj: 1 } }, { fid: 'f4', q: 1.5, s: { dej: 1.5 } }],
   '2026-10-20': [{ fid: 'f4', q: 2, s: { din: 2 } }, { fid: 'f6', q: 2, s: { din: 2 } }],
