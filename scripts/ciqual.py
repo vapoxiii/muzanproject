@@ -5,13 +5,16 @@
     python3 scripts/ciqual.py fichier.xlsx --version 2025 --out public/data/ciqual.json
     python3 scripts/ciqual.py --self-test                                     # les contrôles de la conversion
 
-Le fichier vient de la page Ciqual de l'Anses (https://ciqual.anses.fr/, téléchargement de la table en français,
-format Excel), publiée sous Licence Ouverte (Etalab) : réutilisable en citant la source. Lire un .xls demande
-xlrd, un .xlsx openpyxl (pip install xlrd openpyxl) ; un .csv (séparateur ; ou ,) se lit sans rien.
+Le fichier vient de la page Téléchargement du site Ciqual de l'Anses (https://ciqual.anses.fr/, table en
+français, format Excel), publiée sous Licence Ouverte : réutilisable sans altérer les données ni leur sens, en
+citant la source et la version. Lire un .xls demande xlrd, un .xlsx openpyxl (pip install xlrd openpyxl) ; un
+.csv (séparateur ; ou ,) se lit sans rien.
 
 Pour chaque aliment, l'app garde : code Ciqual, nom, sous-groupe, énergie (kcal, règlement UE 1169/2011),
 protéines (facteur de Jones), glucides et lipides, pour 100 g. Les aliments infantiles sont laissés de côté.
 Dans la table, « - » veut dire « pas de donnée » (null), « traces » et « < x » une quantité négligeable (0).
+Les valeurs sont arrondies (kcal à l'unité, le reste au dixième) ; un aliment sans énergie dans la table est
+laissé de côté (l'app ne la recalcule pas).
 """
 import csv
 import json
@@ -86,7 +89,7 @@ def arrondi(x, n=1):
     return int(r) if r == int(r) else r
 
 
-def convertir(lignes, version):
+def convertir(lignes, version, date=""):
     """lignes : la table, en-têtes compris. Rend (catalogue, bilan)."""
     it = iter(lignes)
     entetes = next(it)
@@ -126,7 +129,7 @@ def convertir(lignes, version):
         aliments.append([code, nom, gi[g_nom], arrondi(k, 0), arrondi(valeur(get("p"))), arrondi(valeur(get("g"))), arrondi(valeur(get("l")))])
     aliments.sort(key=lambda a: (plat(a[1]), a[0]))
     bilan["gardees"] = len(aliments)
-    cat = {"source": SOURCE, "version": str(version or ""), "licence": LICENCE, "url": URL, "groupes": groupes, "aliments": aliments}
+    cat = {"source": SOURCE, "version": str(version or ""), "date": str(date or ""), "licence": LICENCE, "url": URL, "groupes": groupes, "aliments": aliments}
     return cat, bilan
 
 
@@ -152,6 +155,12 @@ def lire(chemin):
 def version_de(chemin):
     m = re.search(r"(20\d\d)", os.path.basename(chemin))
     return m.group(1) if m else ""
+
+
+def date_de(chemin):
+    """La date de publication écrite dans le nom du fichier (« …_FR_2025_11_03.xlsx » → 2025-11-03)."""
+    m = re.search(r"(20\d\d)[ _-](\d\d)[ _-](\d\d)(?!.*20\d\d[ _-]\d\d[ _-]\d\d)", os.path.basename(chemin))
+    return "-".join(m.groups()) if m else ""
 
 
 def auto_controle():
@@ -180,6 +189,8 @@ def auto_controle():
     except ValueError:
         pass
     assert version_de("Table Ciqual 2020_FR_2020 07 07.xls") == "2020"
+    assert date_de("Table Ciqual 2020_FR_2020 07 07.xls") == "2020-07-07"
+    assert date_de("Table_Ciqual_2025_FR_2025_11_03.xlsx") == "2025-11-03" and date_de("ciqual.xlsx") == ""
     print("ciqual.py : contrôles OK")
 
 
@@ -190,7 +201,7 @@ def main(argv):
     args = [a for a in argv if not a.startswith("--")]
     opts = {a.split("=")[0]: a.split("=", 1)[1] for a in argv if a.startswith("--") and "=" in a}
     for i, a in enumerate(argv):
-        if a in ("--version", "--out") and i + 1 < len(argv):
+        if a in ("--version", "--out", "--date") and i + 1 < len(argv):
             opts[a] = argv[i + 1]
             if argv[i + 1] in args:
                 args.remove(argv[i + 1])
@@ -198,7 +209,7 @@ def main(argv):
         print(__doc__)
         return 2
     chemin = args[0]
-    cat, bilan = convertir(lire(chemin), opts.get("--version") or version_de(chemin))
+    cat, bilan = convertir(lire(chemin), opts.get("--version") or version_de(chemin), opts.get("--date") or date_de(chemin))
     sortie = os.path.abspath(opts.get("--out") or SORTIE)
     os.makedirs(os.path.dirname(sortie), exist_ok=True)
     with open(sortie, "w", encoding="utf-8") as f:
@@ -206,7 +217,7 @@ def main(argv):
         f.write("\n")
     print(f"{bilan['gardees']} aliments gardés sur {bilan['lues']} lus "
           f"({bilan['infantiles']} infantiles, {bilan['sans_energie']} sans énergie, {bilan['doublons']} doublons) "
-          f"· {len(cat['groupes'])} sous-groupes · Ciqual {cat['version'] or '?'} → {sortie} ({os.path.getsize(sortie) // 1024} Ko)")
+          f"· {len(cat['groupes'])} sous-groupes · Ciqual {cat['version'] or '?'} du {cat['date'] or '?'} → {sortie} ({os.path.getsize(sortie) // 1024} Ko)")
     return 0
 
 

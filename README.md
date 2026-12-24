@@ -151,10 +151,12 @@ L’ancien `localStorage` n’est pas effacé : revenir à l’ancienne version 
   Open Food Facts, 10 recherches par minute au plus). Un aliment choisi s’ouvre sur la fiche du scanner
   (quantité, portions) et rejoint *Mes aliments* en étant noté, avec sa source (`ciq` : code Ciqual, `bc` :
   code-barres) : jamais deux fois, même choisi sur deux téléphones. Ren IA cherche aussi dans le catalogue et
-  peut proposer un de ses aliments ; il ne rejoint *Mes aliments* que si le repas est noté. La table vient du
-  fichier officiel (Licence Ouverte, source citée dans l’app) : `python3 scripts/ciqual.py <fichier .xls ou
-  .xlsx>` écrit `public/data/ciqual.json` (xlrd ou openpyxl ; `--self-test` pour ses contrôles). Les aliments
-  infantiles sont laissés de côté.
+  peut proposer un de ses aliments ; il ne rejoint *Mes aliments* que si le repas est noté. La table livrée est
+  **Ciqual 2025** (publiée le 3 novembre 2025, page *Téléchargement* de ciqual.anses.fr, Licence Ouverte : source
+  et version citées dans l’app) : 3 304 aliments, sans les 39 aliments infantiles ni les 141 aliments sans
+  valeur d’énergie dans la table (jamais recalculée) ; kcal à l’unité, le reste au dixième ; « traces » et
+  « < x » comptent 0. Pour la mettre à jour : `python3 scripts/ciqual.py <fichier .xls ou .xlsx>` réécrit
+  `public/data/ciqual.json` (xlrd ou openpyxl ; `--self-test` pour ses contrôles).
 - **Parler à Ren** (lot 5, première version, sans IA) : dans *Nutrition*, sous la phrase du coach. Ren (ou
   Aya) répond avec la journée calculée par Grind : ce qui reste (calories, protéines, glucides, lipides),
   le bilan, la part de chaque repas, l’activité comptée, les valeurs d’un aliment de *Mes aliments*

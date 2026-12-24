@@ -21,6 +21,8 @@ export function mots(texte) {
   return fold(texte).split(/[^a-z0-9]+/).filter(Boolean).map(singulier);
 }
 const motsCherches = (texte) => mots(texte).filter((w) => !VIDES.has(w));
+// les mots tels quels (sans accents, sans les ramener au singulier) : « pates » préfère « Pâtes » à « Pâté »
+const brut = (texte) => fold(texte).split(/[^a-z0-9]+/).filter((w) => w && !VIDES.has(w));
 
 // ---- La table Ciqual, telle que l'app la range ----
 // { source, version, licence, url, groupes: [noms], aliments: [[code, nom, groupe, kcal, p, g, l], …] } :
@@ -35,6 +37,7 @@ export function indexer(data) {
     if (code == null || typeof n !== 'string' || !n.trim() || num(k) == null) continue;
     const a = { code: String(code), n: n.trim(), grp: groupes[gi] || '', k: num(k), p: num(p), g: num(g), l: num(l) };
     a.mots = mots(a.n);
+    a.brut = brut(a.n);
     aliments.push(a);
   }
   return {
@@ -47,11 +50,12 @@ export function indexer(data) {
 }
 
 // Les aliments du catalogue qui répondent à la recherche : chaque mot cherché commence un mot du nom. Les noms
-// qui commencent par le premier mot cherché d'abord, puis ceux où les mots sont entiers, puis les plus courts
-// (« Riz blanc, cuit » avant « Riz blanc, cuit, au beurre »). exclure : les codes déjà dans Mes aliments.
+// qui commencent par le premier mot cherché d'abord, puis ceux qui ont les mots tels qu'on les a tapés (« pates »
+// : les pâtes avant le pâté), puis ceux où les mots sont entiers, puis les plus courts (« Riz blanc, cuit » avant
+// « Riz blanc, cuit, au beurre »). exclure : les codes déjà dans Mes aliments.
 export function chercher(cat, texte, { max = 12, exclure = null } = {}) {
   if (!cat || !Array.isArray(cat.aliments)) return [];
-  const q = motsCherches(texte);
+  const q = motsCherches(texte), qb = brut(texte);
   if (!q.length || q.join('').length < MIN_LETTRES) return [];
   const hits = [];
   for (const a of cat.aliments) {
@@ -60,11 +64,12 @@ export function chercher(cat, texte, { max = 12, exclure = null } = {}) {
     hits.push({
       a,
       debut: a.mots[0] && a.mots[0].startsWith(q[0]) ? 0 : 1,
+      tels: -qb.filter((w) => (a.brut || []).includes(w)).length,
       entiers: -q.filter((w) => a.mots.includes(w)).length,
       taille: a.mots.length,
     });
   }
-  hits.sort((x, y) => x.debut - y.debut || x.entiers - y.entiers || x.taille - y.taille || x.a.n.length - y.a.n.length
+  hits.sort((x, y) => x.debut - y.debut || x.tels - y.tels || x.entiers - y.entiers || x.taille - y.taille || x.a.n.length - y.a.n.length
     || x.a.n.localeCompare(y.a.n, 'fr'));
   return hits.slice(0, max).map((h) => h.a);
 }

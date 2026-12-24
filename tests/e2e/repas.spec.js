@@ -137,7 +137,8 @@ test('modifier un aliment déjà noté : corriger aussi les jours passés, ou se
   // le poulet, noté hier (2 × 100 g), est noté aussi aujourd'hui
   await page.click('#openpick');
   await page.fill('#foodsearch', 'blanc de poulet');
-  await page.locator('#foodresults .fr', { hasText: 'Blanc de poulet' }).click();
+  // (la ligne de Mes aliments : le catalogue, dessous, a aussi des « Blanc de poulet »)
+  await page.locator('#foodresults .fr:not(.fr-cat)', { hasText: 'Blanc de poulet' }).click();
   await page.click('#managetgl');
 
   // le nom seul : pas de question
@@ -178,7 +179,7 @@ test('modifier un aliment déjà noté : corriger aussi les jours passés, ou se
   // l'ancienne version n'est pas proposée ; le poulet reste en tête des aliments fréquents
   await page.click('#openpick');
   await page.fill('#foodsearch', 'poulet grille');
-  await expect(page.locator('#foodresults .frn')).toHaveCount(1);
+  await expect(page.locator('#foodresults .fr:not(.fr-cat) .frn')).toHaveCount(1);   // (Mes aliments ; le catalogue a sa section)
   await expect(page.locator('#quickrow .qchip', { hasText: 'Blanc de poulet grillé' })).toHaveCount(1);
 
   // le riz, noté hier seulement : « Oui, corriger aussi ces jours »
