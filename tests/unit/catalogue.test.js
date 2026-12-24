@@ -41,6 +41,11 @@ describe('chercher dans le catalogue', () => {
     expect(noms(C.chercher(cat, 'pois'))).toEqual(['Pois chiche, cuit', 'Poisson pané, frit']);
     expect(noms(C.chercher(cat, 'riz')).slice(0, 2)).toEqual(['Riz blanc, cuit', 'Riz complet, cuit']);
   });
+  it('les mots tels qu’on les tape d’abord : « pates » donne les pâtes avant le pâté', () => {
+    const c = C.indexer({ groupes: ['x'], aliments: [[1, 'Pâté breton', 0, 363, 11, 3, 34], [2, 'Pâtes sèches, cuites', 0, 167, 6, 31, 1], [3, 'Pâte de fruits', 0, 336, 2, 77, 2]] });
+    expect(noms(C.chercher(c, 'pates'))).toEqual(['Pâtes sèches, cuites', 'Pâté breton', 'Pâte de fruits']);
+    expect(noms(C.chercher(c, 'pate'))[0]).toBe('Pâté breton');
+  });
   it('rien sous deux lettres ni avec des mots vides ; les codes déjà dans Mes aliments sont écartés ; max', () => {
     expect(C.chercher(cat, 'r')).toEqual([]);
     expect(C.chercher(cat, 'de la')).toEqual([]);
